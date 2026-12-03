@@ -14,7 +14,7 @@ interface StudentExamViewProps {
 
 export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamViewProps) {
   const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
-  const [presetId, setPresetId] = useState<string>('default_20');
+  const [presetId, setPresetId] = useState<string>('personalized_20');
   const [className, setClassName] = useState('5-1');
   const [studentNumber, setStudentNumber] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -28,7 +28,15 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
     [presetId]
   );
 
-  const questions = useMemo(() => getPresetQuestions(presetId), [presetId]);
+  const studentCode = useMemo(
+    () => formatStudentCode(className, studentNumber || '01'),
+    [className, studentNumber]
+  );
+
+  const questions = useMemo(
+    () => getPresetQuestions(presetId, studentCode),
+    [presetId, studentCode]
+  );
   const totalPossiblePoints = useMemo(
     () => questions.reduce((acc, q) => acc + q.points, 0),
     [questions]

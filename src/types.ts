@@ -57,6 +57,8 @@ export interface ExamPreset {
   id: string;
   title: string;
   description: string;
+  mode?: 'personalized' | 'personalized_unit' | 'fixed';
+  unitNumber?: number;
   questionIds: string[];
 }
 

@@ -1,6 +1,10 @@
 import commentDbJson from '../../data/comment-db.json';
 import questionBankJson from '../../data/question-bank.json';
 import rubricJson from '../../data/rubric.json';
+import {
+  buildPersonalizedExam20,
+  buildPersonalizedUnitExam20,
+} from '../lib/personalizedExam';
 import type {
   CommentEntry,
   Question,
@@ -28,9 +32,21 @@ export function getQuestionById(id: string): Question | undefined {
   return questionMap.get(id);
 }
 
-export function getPresetQuestions(presetId: string): Question[] {
+export function getPresetQuestions(presetId: string, studentCode = ''): Question[] {
   const preset =
     questionBank.presets.find((p) => p.id === presetId) ?? questionBank.presets[0];
+
+  if (preset.mode === 'personalized') {
+    return buildPersonalizedExam20(questionBank.questions, studentCode);
+  }
+  if (preset.mode === 'personalized_unit' && preset.unitNumber) {
+    return buildPersonalizedUnitExam20(
+      questionBank.questions,
+      preset.unitNumber,
+      studentCode
+    );
+  }
+
   return preset.questionIds
     .map((id) => questionMap.get(id))
     .filter((q): q is Question => Boolean(q));
@@ -72,7 +88,8 @@ export function getRecommendedCommentsForStudent(
       unitNumber: std.unitNumber,
       percent: std.percent,
       level,
-      levelLabel: levelDetail?.label ?? (level === '상' ? '잘함' : level === '중' ? '보통' : '노력 요함'),
+      levelLabel:
+        levelDetail?.label ?? (level === '상' ? '잘함' : level === '중' ? '보통' : '노력 요함'),
       rubricCriteria: levelDetail?.criteria ?? std.description,
       comments: matchedComments,
     };

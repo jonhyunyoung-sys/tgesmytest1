@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   BookMarked,
   Plus,
+  Wand2,
 } from 'lucide-react';
 import {
   getQuestionById,
@@ -28,7 +29,6 @@ import {
   chunkSubmissions,
   exportRecordsToCsv,
   exportRecordsToXlsx,
-  findDuplicateSubmissionIds,
   generateRecordViaOpenAI,
   getStudentCode,
 } from '../lib/recordGenerator';
@@ -37,6 +37,10 @@ import {
   saveRecordToSheets,
   updateScoreInSheets,
 } from '../lib/sheetsApi';
+import {
+  auditGlobalUniqueness,
+  generateUniqueRecordsForAll,
+} from '../lib/uniqueRecordEngine';
 import type { Submission, TeacherSettings } from '../types';
 
 interface TeacherDashboardProps {
@@ -80,10 +84,11 @@ export function TeacherDashboard({
     [currentRecordText, settings.targetMaxBytes]
   );
 
-  const duplicateIds = useMemo(
-    () => findDuplicateSubmissionIds(submissions, recordDrafts),
+  const uniquenessReport = useMemo(
+    () => auditGlobalUniqueness(submissions, recordDrafts),
     [submissions, recordDrafts]
   );
+  const duplicateIds = uniquenessReport.duplicateSubmissionIds;
 
   const batches = useMemo(
     () => chunkSubmissions(submissions, settings.batchSize || 4),
@@ -97,6 +102,25 @@ export function TeacherDashboard({
 
   const showNotice = (text: string, type: 'info' | 'error' = 'info') => {
     setStatusBanner({ type, text });
+  };
+
+  const handleBatchGenerateUniqueDrafts = () => {
+    if (submissions.length === 0) return;
+    const generatedMap = generateUniqueRecordsForAll(submissions, recordDrafts, false);
+    const nextDrafts: Record<string, string> = { ...recordDrafts };
+    let newlyFilled = 0;
+    for (const [subId, item] of Object.entries(generatedMap)) {
+      const hadExisting = Boolean(
+        (recordDrafts[subId] ?? submissions.find((s) => s.submissionId === subId)?.record?.recordText ?? '').trim()
+      );
+      if (!hadExisting) newlyFilled++;
+      nextDrafts[subId] = item.fullText;
+    }
+    setRecordDrafts(nextDrafts);
+    const audit = auditGlobalUniqueness(submissions, nextDrafts);
+    showNotice(
+      `총 ${submissions.length}명 중 미작성 ${newlyFilled}명의 단원별 1문장(총 3문장) 무중복 초안을 생성했습니다. (전체 문단 중복: ${audit.fullRecordDuplicates}건 / 단원 문장 중복: ${audit.unitSentenceDuplicates}건)`
+    );
   };
 
   const handleAppendComment = (textToAdd: string) => {
@@ -251,7 +275,7 @@ export function TeacherDashboard({
             >
               {settings.googleScriptUrl ? '연결됨' : '미설정 · 로컬 테스트'}
             </span>
-            ) · 방식 C (선별 평어 DB 120문장 · 10개 성취기준 루브릭 · 60문항 은행 연동)
+            ) · 방식 C (180문항 은행 · 210명 단원별 무중복 평어 엔진 연동)
           </p>
         </div>
 
@@ -264,6 +288,16 @@ export function TeacherDashboard({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
             시트 불러오기
+          </button>
+
+          <button
+            type="button"
+            disabled={submissions.length === 0}
+            onClick={handleBatchGenerateUniqueDrafts}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            단원별 1문장 무중복 일괄 생성
           </button>
 
           <button
@@ -357,11 +391,21 @@ export function TeacherDashboard({
         <div className="grid gap-5 lg:grid-cols-12">
           {/* 왼쪽: 학생 목록 */}
           <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
               <h2 className="text-sm font-bold text-slate-800">응시 학생 ({submissions.length}명)</h2>
-              {duplicateIds.size > 0 && (
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                  중복 문장 {duplicateIds.size}건
+              {uniquenessReport.totalWritten > 0 && (
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                    uniquenessReport.unitSentenceDuplicates > 0 ||
+                    uniquenessReport.fullRecordDuplicates > 0
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {uniquenessReport.unitSentenceDuplicates > 0 ||
+                  uniquenessReport.fullRecordDuplicates > 0
+                    ? `중복 감지 (단원 ${uniquenessReport.unitSentenceDuplicates}건)`
+                    : `단원·전체 중복 0건`}
                 </span>
               )}
             </div>
