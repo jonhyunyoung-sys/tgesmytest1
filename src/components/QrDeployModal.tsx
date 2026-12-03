@@ -33,7 +33,14 @@ interface QrDeployModalProps {
 
 export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployModalProps) {
   const [presetId, setPresetId] = useState<string>('personalized_20');
-  const [fixedClass, setFixedClass] = useState<string>('');
+  const [fixedClass, setFixedClass] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('science_5_2_last_deploy_class');
+      return saved && CLASS_OPTIONS.includes(saved) ? saved : '5-1';
+    } catch {
+      return '5-1';
+    }
+  });
   const [accessCode, setAccessCode] = useState<string>(
     settings.examAccessCode || DEFAULT_EXAM_ACCESS_CODE
   );
@@ -88,6 +95,15 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
       active = false;
     };
   }, [deployUrl]);
+
+  const handleSelectClass = (cls: string) => {
+    setFixedClass(cls);
+    try {
+      localStorage.setItem('science_5_2_last_deploy_class', cls);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const handleGenerateRandomCode = () => {
     const nextCode = generateRandomAccessCode();
@@ -197,8 +213,8 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
 
         <p className="text-base font-semibold text-slate-700">
           {embedCodeInQr
-            ? '태블릿 카메라로 QR 코드를 스캔하면 입장 코드가 자동 입력됩니다. 학반·번호·이름만 입력해 시작하세요.'
-            : `QR 코드를 스캔한 뒤 위 입장 코드(${normalizedCode})를 입력하고 시험을 시작하세요.`}
+            ? '태블릿 카메라로 QR 코드를 스캔하면 학년반과 입장 코드가 자동 입력됩니다. 출석번호와 이름만 입력해 시작하세요.'
+            : `QR 코드를 스캔한 뒤 입장 코드(${normalizedCode})와 출석번호·이름을 입력하고 시험을 시작하세요.`}
         </p>
         <p className="mt-2 max-w-xl break-all font-mono text-xs text-slate-400">{deployUrl}</p>
       </div>
@@ -242,23 +258,34 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
             <p className="mt-1 text-xs text-slate-500">{selectedPreset.description}</p>
           </div>
 
-          {/* 2. 학반 사전 고정 (선택) */}
+          {/* 2. 배포 학년반 선택 (필수 · 학생 화면 자동 고정) */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-slate-700">
-              2. 학반 고정 여부 (선택 사항)
+              2. 배포할 학년반 선택 (학생은 출석번호·이름만 입력)
             </label>
-            <select
-              value={fixedClass}
-              onChange={(e) => setFixedClass(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-            >
-              <option value="">전체 학반 공용 (학생이 드롭다운에서 학반 선택)</option>
-              {CLASS_OPTIONS.map((cls) => (
-                <option key={cls} value={cls}>
-                  {cls.replace('-', '학년 ')}반 전용 QR (학반 자동 고정)
-                </option>
-              ))}
-            </select>
+            <div className="grid grid-cols-5 gap-1.5">
+              {CLASS_OPTIONS.map((cls) => {
+                const active = fixedClass === cls;
+                return (
+                  <button
+                    key={cls}
+                    type="button"
+                    onClick={() => handleSelectClass(cls)}
+                    className={`rounded-xl border py-2 text-xs font-bold transition ${
+                      active
+                        ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
+                        : 'border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:bg-blue-50'
+                    }`}
+                  >
+                    {cls.replace('-', '학년 ')}반
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              선택한 <strong>{fixedClass.replace('-', '학년 ')}반</strong>이 QR 코드에 고정되어,
+              학생은 학년반을 고를 필요 없이 <strong>출석번호와 이름만</strong> 입력하면 됩니다.
+            </p>
           </div>
 
           {/* 3. 수업 입장 코드 설정 (QR 자동 포함) */}
@@ -344,9 +371,14 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
             )}
 
             <p className="mt-3 text-xs font-semibold text-slate-800">{selectedPreset.title}</p>
-            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
-              <KeyRound className="h-3 w-3" />
-              입장 코드: {normalizedCode} {embedCodeInQr ? '(QR 자동 입력 포함)' : '(학생 직접 입력)'}
+            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-bold text-blue-800">
+                {fixedClass.replace('-', '학년 ')}반 전용
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
+                <KeyRound className="h-3 w-3" />
+                입장 코드: {normalizedCode} {embedCodeInQr ? '(QR 자동 포함)' : '(직접 입력)'}
+              </span>
             </div>
             <p className="mt-1.5 max-w-md break-all font-mono text-[11px] text-slate-500">
               {deployUrl}
@@ -393,9 +425,10 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
           </div>
 
           <p className="text-[11px] leading-relaxed text-slate-500">
-            ※ QR 코드에 입장 코드가 포함되어 있어 학생은 스캔만으로 자동 입장하며, 입장 코드 없이
-            주소로 직접 들어온 외부인은 시험 문항을 볼 수 없습니다. 수업이 끝난 뒤 입장 코드를
-            바꾸고 <strong>구글 시트에 코드 적용</strong>을 누르면 기존 QR 링크의 재접속도 차단됩니다.
+            ※ QR 코드에 <strong>{fixedClass.replace('-', '학년 ')}반</strong>과 입장 코드가 함께
+            포함되어, 학생은 QR 스캔 후 <strong>출석번호와 이름만 입력</strong>하면 바로 시험을
+            시작합니다. 수업이 끝나면 입장 코드를 바꾸고 <strong>구글 시트에 코드 적용</strong>을
+            눌러 재접속을 차단할 수 있습니다.
           </p>
         </div>
       </div>

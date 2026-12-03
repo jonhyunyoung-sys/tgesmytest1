@@ -63,9 +63,8 @@ export function StudentExamView({
   const [autoEnteredViaQr, setAutoEnteredViaQr] = useState(false);
   const [bankVersion, setBankVersion] = useState(0);
 
-  const [className, setClassName] = useState(
-    lockedClassName && CLASS_OPTIONS.includes(lockedClassName) ? lockedClassName : ''
-  );
+  const isClassLocked = Boolean(lockedClassName && CLASS_OPTIONS.includes(lockedClassName));
+  const [className, setClassName] = useState(isClassLocked ? lockedClassName! : '');
   const [studentNumber, setStudentNumber] = useState('');
   const [studentName, setStudentName] = useState('');
   const [responses, setResponses] = useState<Record<string, string | number>>({});
@@ -218,11 +217,11 @@ export function StudentExamView({
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
     if (!className) {
-      setErrorMessage('학반을 선택해 주세요.');
+      setErrorMessage('학년반을 선택해 주세요.');
       return;
     }
     if (!studentNumber) {
-      setErrorMessage('번호를 선택해 주세요.');
+      setErrorMessage('출석번호를 선택해 주세요.');
       return;
     }
     if (!studentName.trim()) {
@@ -448,64 +447,110 @@ export function StudentExamView({
                   <BookOpen className="h-4 w-4 text-blue-600" />
                   배정된 시험지 안내
                 </p>
-                <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
+                <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
                   <Lock className="h-3.5 w-3.5 shrink-0 text-blue-600" />
                   <span>{selectedPreset.title}</span>
+                  {isClassLocked && (
+                    <span className="ml-auto rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      {className.replace('-', '학년 ')}반
+                    </span>
+                  )}
                 </div>
                 <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-600">
                   <li>1단원. 혼합물의 분리 / 2단원. 날씨와 우리 생활 / 3단원. 열과 우리 생활</li>
                   <li>
                     총 <strong>{questions.length}문항</strong> ({totalPossiblePoints}점 만점)
                   </li>
-                  <li>학반과 번호를 정확히 선택하고 이름을 적은 뒤 시험을 시작하세요.</li>
+                  <li>
+                    {isClassLocked
+                      ? `${className.replace('-', '학년 ')}반이 자동 배정되었습니다. 출석번호와 이름만 입력하고 시험을 시작하세요.`
+                      : '학반과 출석번호를 정확히 선택하고 이름을 적은 뒤 시험을 시작하세요.'}
+                  </li>
                 </ul>
               </div>
 
               <form onSubmit={handleStart} className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">학반</label>
-                    <select
-                      value={className}
-                      disabled={Boolean(lockedClassName && CLASS_OPTIONS.includes(lockedClassName))}
-                      onChange={(e) => setClassName(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-700"
-                    >
-                      <option value="">학반 선택</option>
-                      {CLASS_OPTIONS.map((cls) => (
-                        <option key={cls} value={cls}>
-                          {cls.replace('-', '학년 ')}반 ({cls})
-                        </option>
-                      ))}
-                    </select>
+                {isClassLocked ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">
+                        출석번호
+                      </label>
+                      <select
+                        value={studentNumber}
+                        onChange={(e) => setStudentNumber(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      >
+                        <option value="">출석번호 선택</option>
+                        {NUMBER_OPTIONS.map((num) => (
+                          <option key={num} value={num}>
+                            {num}번
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">이름</label>
+                      <input
+                        type="text"
+                        value={studentName}
+                        onChange={(e) => setStudentName(e.target.value)}
+                        placeholder="이름을 입력하세요"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">번호</label>
-                    <select
-                      value={studentNumber}
-                      onChange={(e) => setStudentNumber(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                    >
-                      <option value="">번호 선택</option>
-                      {NUMBER_OPTIONS.map((num) => (
-                        <option key={num} value={num}>
-                          {num}번
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                          학년반
+                        </label>
+                        <select
+                          value={className}
+                          onChange={(e) => setClassName(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                        >
+                          <option value="">학년반 선택</option>
+                          {CLASS_OPTIONS.map((cls) => (
+                            <option key={cls} value={cls}>
+                              {cls.replace('-', '학년 ')}반 ({cls})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                          출석번호
+                        </label>
+                        <select
+                          value={studentNumber}
+                          onChange={(e) => setStudentNumber(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                        >
+                          <option value="">출석번호 선택</option>
+                          {NUMBER_OPTIONS.map((num) => (
+                            <option key={num} value={num}>
+                              {num}번
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">이름</label>
-                  <input
-                    type="text"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                    placeholder="이름을 입력하세요"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">이름</label>
+                      <input
+                        type="text"
+                        value={studentName}
+                        onChange={(e) => setStudentName(e.target.value)}
+                        placeholder="이름을 입력하세요"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                  </>
+                )}
 
                 {errorMessage && (
                   <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
