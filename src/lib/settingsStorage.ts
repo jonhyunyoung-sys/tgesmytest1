@@ -16,6 +16,7 @@ export function getDefaultSettings(): TeacherSettings {
   return {
     googleScriptUrl: configuredUrl,
     teacherPin: '',
+    examAccessCode: '5201',
     openaiApiKey: '',
     openaiModel: 'gpt-4o-mini',
     chatbotInstructions: CHATBOT_INSTRUCTIONS_RAW,
@@ -36,6 +37,7 @@ export function loadTeacherSettings(): TeacherSettings {
       ...defaults,
       ...parsed,
       googleScriptUrl: parsed.googleScriptUrl || defaults.googleScriptUrl,
+      examAccessCode: parsed.examAccessCode || defaults.examAccessCode,
       chatbotInstructions: parsed.chatbotInstructions || defaults.chatbotInstructions,
       chatbotKnowledge: parsed.chatbotKnowledge || defaults.chatbotKnowledge,
     };

@@ -9,21 +9,48 @@ import {
   Maximize2,
   Minimize2,
   ExternalLink,
+  KeyRound,
+  RefreshCw,
+  CloudUpload,
 } from 'lucide-react';
 import { questionBank } from '../data/assessmentBank';
+import {
+  computeQrAccessToken,
+  DEFAULT_EXAM_ACCESS_CODE,
+  generateRandomAccessCode,
+  normalizeAccessCode,
+} from '../lib/accessCode';
+import { setAccessCodeInSheets } from '../lib/sheetsApi';
+import type { TeacherSettings } from '../types';
 
 const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
 
 interface QrDeployModalProps {
+  settings: TeacherSettings;
+  onSaveSettings: (next: TeacherSettings) => void;
   onClose: () => void;
 }
 
-export function QrDeployModal({ onClose }: QrDeployModalProps) {
+export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployModalProps) {
   const [presetId, setPresetId] = useState<string>('personalized_20');
   const [fixedClass, setFixedClass] = useState<string>('');
+  const [accessCode, setAccessCode] = useState<string>(
+    settings.examAccessCode || DEFAULT_EXAM_ACCESS_CODE
+  );
+  const [embedCodeInQr, setEmbedCodeInQr] = useState<boolean>(true);
+  const [syncingCode, setSyncingCode] = useState<boolean>(false);
+  const [codeSyncMsg, setCodeSyncMsg] = useState<{
+    type: 'ok' | 'warn';
+    text: string;
+  } | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [fullscreenMode, setFullscreenMode] = useState(false);
+
+  const normalizedCode = useMemo(
+    () => normalizeAccessCode(accessCode) || DEFAULT_EXAM_ACCESS_CODE,
+    [accessCode]
+  );
 
   const selectedPreset = useMemo(
     () => questionBank.presets.find((p) => p.id === presetId) ?? questionBank.presets[0],
@@ -37,8 +64,12 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
     if (fixedClass) {
       url.searchParams.set('class', fixedClass);
     }
+    if (embedCodeInQr && normalizedCode) {
+      url.searchParams.set('code', normalizedCode);
+      url.searchParams.set('t', computeQrAccessToken(selectedPreset.id, normalizedCode));
+    }
     return url.toString();
-  }, [selectedPreset.id, fixedClass]);
+  }, [selectedPreset.id, fixedClass, embedCodeInQr, normalizedCode]);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +89,61 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
     };
   }, [deployUrl]);
 
+  const handleGenerateRandomCode = () => {
+    const nextCode = generateRandomAccessCode();
+    setAccessCode(nextCode);
+    setCodeSyncMsg(null);
+    onSaveSettings({ ...settings, examAccessCode: nextCode });
+  };
+
+  const handleApplyAccessCodeToSheet = async () => {
+    const clean = normalizeAccessCode(accessCode);
+    if (clean.length < 3) {
+      setCodeSyncMsg({
+        type: 'warn',
+        text: '입장 코드는 3자리 이상 입력해 주세요. (예: 5201)',
+      });
+      return;
+    }
+
+    setAccessCode(clean);
+    onSaveSettings({ ...settings, examAccessCode: clean });
+
+    if (!settings.googleScriptUrl.trim()) {
+      setCodeSyncMsg({
+        type: 'ok',
+        text: `입장 코드 [${clean}]가 QR 링크에 반영되었습니다.`,
+      });
+      return;
+    }
+
+    setSyncingCode(true);
+    setCodeSyncMsg(null);
+    const res = await setAccessCodeInSheets(
+      settings.googleScriptUrl,
+      settings.teacherPin,
+      clean
+    );
+    setSyncingCode(false);
+
+    if (res.ok) {
+      setCodeSyncMsg({
+        type: 'ok',
+        text: `Google 시트 '설정' 탭에 입장 코드 [${clean}] 적용 완료! 이제 모든 학생 기기에서 이 코드로 검증됩니다.`,
+      });
+    } else if (res.unsupported) {
+      setCodeSyncMsg({
+        type: 'warn',
+        text: `QR 링크에는 [${clean}]가 자동 포함되었습니다. (구글 시트 실시간 잠금은 Apps Script Code.gs를 새 버전으로 배포하면 활성화됩니다.)`,
+      });
+    } else {
+      setCodeSyncMsg({
+        type: 'warn',
+        text: res.error || '시트 적용 중 오류가 발생했습니다. 설정에서 교사 PIN을 확인해 주세요.',
+      });
+    }
+  };
+
   const handleCopyLink = async () => {
     await navigator.clipboard.writeText(deployUrl);
     setCopied(true);
@@ -69,7 +155,7 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
     const link = document.createElement('a');
     link.href = qrDataUrl;
     const clsSuffix = fixedClass ? `_${fixedClass}` : '_전체학반';
-    link.download = `과학평가_QR_${selectedPreset.id}${clsSuffix}.png`;
+    link.download = `과학평가_QR_${selectedPreset.id}${clsSuffix}_코드${normalizedCode}.png`;
     link.click();
   };
 
@@ -89,22 +175,30 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
         <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
           {selectedPreset.title}
         </h2>
-        {fixedClass && (
-          <span className="mt-2 rounded-full bg-blue-100 px-4 py-1 text-base font-bold text-blue-800">
-            {fixedClass.replace('-', '학년 ')}반 전용
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          {fixedClass && (
+            <span className="rounded-full bg-blue-100 px-4 py-1 text-base font-bold text-blue-800">
+              {fixedClass.replace('-', '학년 ')}반 전용
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-4 py-1 text-base font-extrabold text-emerald-900">
+            <KeyRound className="h-4 w-4" />
+            입장 코드: {normalizedCode}
           </span>
-        )}
+        </div>
 
         {qrDataUrl && (
           <img
             src={qrDataUrl}
             alt="시험지 배포 QR 코드"
-            className="my-6 h-80 w-80 rounded-2xl border-4 border-slate-900 p-2 shadow-md sm:h-96 sm:w-96"
+            className="my-5 h-76 w-76 rounded-2xl border-4 border-slate-900 p-2 shadow-md sm:h-96 sm:w-96"
           />
         )}
 
         <p className="text-base font-semibold text-slate-700">
-          태블릿 카메라로 QR 코드를 스캔한 뒤 학반·번호를 선택하고 이름을 입력해 주세요.
+          {embedCodeInQr
+            ? '태블릿 카메라로 QR 코드를 스캔하면 입장 코드가 자동 입력됩니다. 학반·번호·이름만 입력해 시작하세요.'
+            : `QR 코드를 스캔한 뒤 위 입장 코드(${normalizedCode})를 입력하고 시험을 시작하세요.`}
         </p>
         <p className="mt-2 max-w-xl break-all font-mono text-xs text-slate-400">{deployUrl}</p>
       </div>
@@ -114,7 +208,7 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
       <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-xl">
-        <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
           <div className="flex items-center gap-2">
             <QrCode className="h-5 w-5 text-blue-600" />
             <h2 className="text-lg font-bold text-slate-900">시험지 선택 및 QR 코드 배포</h2>
@@ -167,7 +261,75 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
             </select>
           </div>
 
-          {/* 3. 생성된 QR 코드 */}
+          {/* 3. 수업 입장 코드 설정 (QR 자동 포함) */}
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                <KeyRound className="h-3.5 w-3.5 text-emerald-600" />
+                3. 수업 입장 코드 설정 (외부 무단 접속 차단)
+              </label>
+              <button
+                type="button"
+                onClick={handleGenerateRandomCode}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50"
+              >
+                <RefreshCw className="h-3 w-3" />
+                랜덤 4자리
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={accessCode}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase().slice(0, 12);
+                  setAccessCode(val);
+                  setCodeSyncMsg(null);
+                  if (val.trim()) {
+                    onSaveSettings({ ...settings, examAccessCode: val.trim() });
+                  }
+                }}
+                placeholder="예: 5201"
+                className="min-w-[140px] flex-1 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 font-mono text-base font-bold tracking-widest text-slate-900 focus:border-emerald-600 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={syncingCode}
+                onClick={handleApplyAccessCodeToSheet}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <CloudUpload className="h-3.5 w-3.5" />
+                {syncingCode ? '시트 적용 중...' : '구글 시트에 코드 적용'}
+              </button>
+            </div>
+
+            <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-medium text-emerald-900">
+              <input
+                type="checkbox"
+                checked={embedCodeInQr}
+                onChange={(e) => setEmbedCodeInQr(e.target.checked)}
+                className="h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>
+                QR 코드에 입장 코드 자동 입력 포함 (학생은 스캔만으로 코드 확인 자동 통과)
+              </span>
+            </label>
+
+            {codeSyncMsg && (
+              <p
+                className={`mt-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed ${
+                  codeSyncMsg.type === 'ok'
+                    ? 'bg-emerald-100 text-emerald-900'
+                    : 'bg-amber-100 text-amber-900'
+                }`}
+              >
+                {codeSyncMsg.text}
+              </p>
+            )}
+          </div>
+
+          {/* 4. 생성된 QR 코드 */}
           <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center">
             {qrDataUrl ? (
               <img
@@ -182,7 +344,11 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
             )}
 
             <p className="mt-3 text-xs font-semibold text-slate-800">{selectedPreset.title}</p>
-            <p className="mt-1 max-w-md break-all font-mono text-[11px] text-slate-500">
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
+              <KeyRound className="h-3 w-3" />
+              입장 코드: {normalizedCode} {embedCodeInQr ? '(QR 자동 입력 포함)' : '(학생 직접 입력)'}
+            </div>
+            <p className="mt-1.5 max-w-md break-all font-mono text-[11px] text-slate-500">
               {deployUrl}
             </p>
 
@@ -227,8 +393,9 @@ export function QrDeployModal({ onClose }: QrDeployModalProps) {
           </div>
 
           <p className="text-[11px] leading-relaxed text-slate-500">
-            ※ 학생이 이 QR 코드로 접속하면 선생님이 선택한 시험지로 자동 고정되며, 학생은 학반과
-            번호를 드롭다운으로 고르고 이름만 입력해 바로 시험을 시작합니다.
+            ※ QR 코드에 입장 코드가 포함되어 있어 학생은 스캔만으로 자동 입장하며, 입장 코드 없이
+            주소로 직접 들어온 외부인은 시험 문항을 볼 수 없습니다. 수업이 끝난 뒤 입장 코드를
+            바꾸고 <strong>구글 시트에 코드 적용</strong>을 누르면 기존 QR 링크의 재접속도 차단됩니다.
           </p>
         </div>
       </div>

@@ -187,6 +187,7 @@ export interface AchievementLevelRule {
 export interface TeacherSettings {
   googleScriptUrl: string;
   teacherPin: string;
+  examAccessCode: string;
   openaiApiKey: string;
   openaiModel: string;
   chatbotInstructions: string;

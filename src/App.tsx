@@ -30,6 +30,8 @@ export function App() {
     return {
       exam: params.get('exam') || 'personalized_20',
       className: params.get('class') || undefined,
+      accessCode: params.get('code') || undefined,
+      accessToken: params.get('t') || undefined,
     };
   }, []);
 
@@ -130,6 +132,9 @@ export function App() {
             googleScriptUrl={settings.googleScriptUrl}
             presetId={qrParams.exam}
             lockedClassName={qrParams.className}
+            initialAccessCode={qrParams.accessCode}
+            initialAccessToken={qrParams.accessToken}
+            expectedAccessCode={settings.examAccessCode}
             onSubmitted={handleStudentSubmitted}
           />
         ) : !teacherAuthed ? (
@@ -165,7 +170,11 @@ export function App() {
       )}
 
       {showQrModal && teacherAuthed && (
-        <QrDeployModal onClose={() => setShowQrModal(false)} />
+        <QrDeployModal
+          settings={settings}
+          onSaveSettings={handleSaveSettings}
+          onClose={() => setShowQrModal(false)}
+        />
       )}
     </div>
   );

@@ -1,4 +1,10 @@
-import type { IntegrityTelemetry, SavedRecord, StandardSummaryItem, Submission } from '../types';
+import type {
+  IntegrityTelemetry,
+  QuestionBankData,
+  SavedRecord,
+  StandardSummaryItem,
+  Submission,
+} from '../types';
 
 const LOCAL_SUBMISSIONS_KEY = 'science_5_2_local_submissions_v1';
 
@@ -218,5 +224,134 @@ export async function updateScoreInSheets(
     return (await res.json()) as { ok: boolean; error?: string };
   } catch (err) {
     return { ok: false, error: `점수 반영 실패: ${String(err)}` };
+  }
+}
+
+export async function fetchExamBankFromSheets(
+  scriptUrl: string,
+  accessCode: string
+): Promise<{
+  ok: boolean;
+  verified?: boolean;
+  invalidCode?: boolean;
+  unsupported?: boolean;
+  hasPrivateBank?: boolean;
+  bank?: QuestionBankData | null;
+  error?: string;
+}> {
+  if (!scriptUrl.trim()) {
+    return { ok: false, unsupported: true, error: 'Apps Script URL 미설정' };
+  }
+
+  try {
+    const url = new URL(scriptUrl.trim());
+    url.searchParams.set('action', 'get_exam');
+    url.searchParams.set('accessCode', accessCode.trim());
+
+    const res = await fetch(url.toString(), { method: 'GET' });
+    const data = (await res.json()) as {
+      ok: boolean;
+      verified?: boolean;
+      invalidCode?: boolean;
+      hasPrivateBank?: boolean;
+      bank?: QuestionBankData | null;
+      error?: string;
+    };
+
+    if (!data.ok && data.error && data.error.includes('알 수 없는 요청')) {
+      return { ok: false, unsupported: true, error: data.error };
+    }
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      unsupported: true,
+      error: `서버 입장 코드 확인 중 연결 오류: ${String(err)}`,
+    };
+  }
+}
+
+export async function setAccessCodeInSheets(
+  scriptUrl: string,
+  teacherPin: string,
+  accessCode: string
+): Promise<{ ok: boolean; accessCode?: string; updatedAt?: string; unsupported?: boolean; error?: string }> {
+  if (!scriptUrl.trim()) {
+    return { ok: false, error: 'Google Apps Script 웹 앱 URL이 설정되지 않았습니다.' };
+  }
+
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'set_access_code',
+        teacherPin,
+        accessCode: accessCode.trim(),
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      accessCode?: string;
+      updatedAt?: string;
+      error?: string;
+    };
+    if (!data.ok && data.error && data.error.includes('알 수 없는 요청')) {
+      return {
+        ok: false,
+        unsupported: true,
+        error: 'Apps Script가 구버전입니다. Code.gs 최신 코드를 붙여넣고 새 버전으로 배포해 주세요.',
+      };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: `입장 코드 시트 적용 실패: ${String(err)}` };
+  }
+}
+
+export async function uploadQuestionBankToSheets(
+  scriptUrl: string,
+  teacherPin: string,
+  bank: QuestionBankData
+): Promise<{
+  ok: boolean;
+  totalQuestions?: number;
+  chunkCount?: number;
+  updatedAt?: string;
+  unsupported?: boolean;
+  error?: string;
+}> {
+  if (!scriptUrl.trim()) {
+    return { ok: false, error: 'Google Apps Script 웹 앱 URL이 설정되지 않았습니다.' };
+  }
+
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upload_bank',
+        teacherPin,
+        totalQuestions: bank.questions.length,
+        bankJson: JSON.stringify(bank),
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      totalQuestions?: number;
+      chunkCount?: number;
+      updatedAt?: string;
+      error?: string;
+    };
+    if (!data.ok && data.error && data.error.includes('알 수 없는 요청')) {
+      return {
+        ok: false,
+        unsupported: true,
+        error: 'Apps Script가 구버전입니다. Code.gs 최신 코드를 붙여넣고 새 버전으로 배포해 주세요.',
+      };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: `문항 은행 시트 업로드 실패: ${String(err)}` };
   }
 }

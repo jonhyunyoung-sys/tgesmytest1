@@ -13,14 +13,17 @@ import type {
   StandardSummaryItem,
 } from '../types';
 
-export const questionBank: QuestionBankData = questionBankJson as QuestionBankData;
+export const bundledQuestionBank: QuestionBankData = questionBankJson as QuestionBankData;
+export let questionBank: QuestionBankData = bundledQuestionBank;
 export const commentDatabase: CommentEntry[] = commentDbJson.comments as CommentEntry[];
 export const rubricStandards: RubricStandardItem[] =
   rubricJson.standards as RubricStandardItem[];
 
-const questionMap = new Map<string, Question>(
+let questionMap = new Map<string, Question>(
   questionBank.questions.map((q) => [q.id, q])
 );
+let activeBankSource: 'bundled' | 'private_sheets' = 'bundled';
+
 const commentMap = new Map<string, CommentEntry>(
   commentDatabase.map((c) => [c.id, c])
 );
@@ -28,13 +31,35 @@ const rubricMap = new Map<string, RubricStandardItem>(
   rubricStandards.map((r) => [r.standardCode, r])
 );
 
+/**
+ * 비공개 Google Sheets 문항은행에서 불러온 데이터로 런타임 문제은행 교체
+ */
+export function setRuntimeQuestionBank(bank: QuestionBankData): void {
+  if (!bank || !Array.isArray(bank.questions) || bank.questions.length === 0) {
+    return;
+  }
+  questionBank = bank;
+  questionMap = new Map<string, Question>(bank.questions.map((q) => [q.id, q]));
+  activeBankSource = 'private_sheets';
+}
+
+export function getActiveBankSource(): 'bundled' | 'private_sheets' {
+  return activeBankSource;
+}
+
 export function getQuestionById(id: string): Question | undefined {
   return questionMap.get(id);
 }
 
+export function getPresetById(presetId: string) {
+  const normalizedId = presetId === 'all_180' ? 'all_210' : presetId;
+  return (
+    questionBank.presets.find((p) => p.id === normalizedId) ?? questionBank.presets[0]
+  );
+}
+
 export function getPresetQuestions(presetId: string, studentCode = ''): Question[] {
-  const preset =
-    questionBank.presets.find((p) => p.id === presetId) ?? questionBank.presets[0];
+  const preset = getPresetById(presetId);
 
   if (preset.mode === 'personalized') {
     return buildPersonalizedExam20(questionBank.questions, studentCode);

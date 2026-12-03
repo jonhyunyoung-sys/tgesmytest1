@@ -20,8 +20,10 @@ import {
   LogOut,
   ShieldAlert,
   Clock,
+  CloudUpload,
 } from 'lucide-react';
 import {
+  bundledQuestionBank,
   getQuestionById,
   getRecommendedCommentsForStudent,
 } from '../data/assessmentBank';
@@ -44,6 +46,7 @@ import {
   fetchSubmissionsFromSheets,
   saveRecordToSheets,
   updateScoreInSheets,
+  uploadQuestionBankToSheets,
 } from '../lib/sheetsApi';
 import {
   auditGlobalUniqueness,
@@ -70,6 +73,7 @@ export function TeacherDashboard({
 }: TeacherDashboardProps) {
   const [selectedId, setSelectedId] = useState<string>(submissions[0]?.submissionId ?? '');
   const [syncing, setSyncing] = useState(false);
+  const [uploadingBank, setUploadingBank] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [savingRecord, setSavingRecord] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string>('');
@@ -198,6 +202,29 @@ export function TeacherDashboard({
     showNotice(`Google Sheets에서 ${list.length}명의 응시 결과를 불러왔습니다.`);
   };
 
+  const handleUploadBankToSheets = async () => {
+    setUploadingBank(true);
+    setStatusBanner(null);
+    const res = await uploadQuestionBankToSheets(
+      settings.googleScriptUrl,
+      settings.teacherPin,
+      bundledQuestionBank
+    );
+    setUploadingBank(false);
+
+    if (!res.ok) {
+      showNotice(
+        res.error || '비공개 문항은행 시트 동기화에 실패했습니다.',
+        'error'
+      );
+      return;
+    }
+
+    showNotice(
+      `비공개 Google 시트 '문항은행' 탭에 총 ${res.totalQuestions || bundledQuestionBank.questions.length}문항을 안전하게 분할 저장했습니다 (${res.chunkCount || 1}개 청크). 이제 올바른 입장 코드를 입력한 학생에게만 시트 문항이 전달됩니다.`
+    );
+  };
+
   const handleCopyText = async (key: string, text: string, label: string) => {
     await navigator.clipboard.writeText(text);
     setCopiedKey(key);
@@ -323,7 +350,7 @@ export function TeacherDashboard({
             >
               {settings.googleScriptUrl ? '연결됨' : '미설정 · 로컬 테스트'}
             </span>
-            ) · 방식 C (180문항 은행 · 210명 단원별 무중복 평어 엔진 연동)
+            ) · 방식 C (210문항 은행 · 210명 단원별 무중복 평어 엔진 연동)
           </p>
         </div>
 
@@ -335,6 +362,17 @@ export function TeacherDashboard({
           >
             <QrCode className="h-3.5 w-3.5" />
             시험지 QR 배포
+          </button>
+
+          <button
+            type="button"
+            onClick={handleUploadBankToSheets}
+            disabled={uploadingBank || !settings.googleScriptUrl}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+            title="210문항 전체를 비공개 Google Sheets 문항은행 탭에 업로드합니다"
+          >
+            <CloudUpload className="h-3.5 w-3.5" />
+            {uploadingBank ? '문항 업로드 중...' : '비공개 시트 문항 동기화'}
           </button>
 
           <button
