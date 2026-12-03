@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FlaskConical, Send, BookOpen, Layers } from 'lucide-react';
+import { CheckCircle2, FlaskConical, Send, BookOpen, Lock } from 'lucide-react';
 import { getPresetQuestions, questionBank } from '../data/assessmentBank';
 import { getUnitTitle } from '../data/curriculum';
 import { gradeSubmission } from '../lib/grading';
@@ -7,15 +7,26 @@ import { formatStudentCode } from '../lib/recordGenerator';
 import { submitExamToSheets } from '../lib/sheetsApi';
 import type { Submission } from '../types';
 
+const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
+const NUMBER_OPTIONS = Array.from({ length: 35 }, (_, i) => String(i + 1));
+
 interface StudentExamViewProps {
   googleScriptUrl: string;
+  presetId: string;
+  lockedClassName?: string;
   onSubmitted: (submission: Submission) => void;
 }
 
-export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamViewProps) {
+export function StudentExamView({
+  googleScriptUrl,
+  presetId,
+  lockedClassName,
+  onSubmitted,
+}: StudentExamViewProps) {
   const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
-  const [presetId, setPresetId] = useState<string>('personalized_20');
-  const [className, setClassName] = useState('5-1');
+  const [className, setClassName] = useState(
+    lockedClassName && CLASS_OPTIONS.includes(lockedClassName) ? lockedClassName : ''
+  );
   const [studentNumber, setStudentNumber] = useState('');
   const [studentName, setStudentName] = useState('');
   const [responses, setResponses] = useState<Record<string, string | number>>({});
@@ -29,14 +40,15 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
   );
 
   const studentCode = useMemo(
-    () => formatStudentCode(className, studentNumber || '01'),
+    () => formatStudentCode(className || '5-1', studentNumber || '01'),
     [className, studentNumber]
   );
 
   const questions = useMemo(
-    () => getPresetQuestions(presetId, studentCode),
-    [presetId, studentCode]
+    () => getPresetQuestions(selectedPreset.id, studentCode),
+    [selectedPreset.id, studentCode]
   );
+
   const totalPossiblePoints = useMemo(
     () => questions.reduce((acc, q) => acc + q.points, 0),
     [questions]
@@ -50,8 +62,16 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!className.trim() || !studentNumber.trim() || !studentName.trim()) {
-      setErrorMessage('학반, 번호, 이름을 모두 입력해 주세요.');
+    if (!className) {
+      setErrorMessage('학반을 선택해 주세요.');
+      return;
+    }
+    if (!studentNumber) {
+      setErrorMessage('번호를 선택해 주세요.');
+      return;
+    }
+    if (!studentName.trim()) {
+      setErrorMessage('이름을 입력해 주세요.');
       return;
     }
     setErrorMessage('');
@@ -125,60 +145,53 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
           <div className="mb-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
             <p className="mb-2 flex items-center gap-1.5 font-semibold text-slate-800">
               <BookOpen className="h-4 w-4 text-blue-600" />
-              평가 범위 및 안내
+              배정된 시험지 안내
             </p>
+            <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+              <span>{selectedPreset.title}</span>
+            </div>
             <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-600">
               <li>1단원. 혼합물의 분리 / 2단원. 날씨와 우리 생활 / 3단원. 열과 우리 생활</li>
               <li>
-                선택 세트: <strong>{selectedPreset.title}</strong> (총 {questions.length}문항 ·{' '}
-                {totalPossiblePoints}점 만점)
+                총 <strong>{questions.length}문항</strong> ({totalPossiblePoints}점 만점)
               </li>
-              <li>모든 문항을 차근차근 읽고 답을 작성한 뒤 마지막에 제출 버튼을 눌러 주세요.</li>
+              <li>학반과 번호를 정확히 선택하고 이름을 적은 뒤 시험을 시작하세요.</li>
             </ul>
           </div>
 
           <form onSubmit={handleStart} className="space-y-4">
-            <div>
-              <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
-                <Layers className="h-4 w-4 text-slate-500" />
-                평가 시험지 선택
-              </label>
-              <select
-                value={presetId}
-                onChange={(e) => setPresetId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-              >
-                {questionBank.presets.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-slate-500">{selectedPreset.description}</p>
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">학반</label>
-                <input
-                  type="text"
+                <select
                   value={className}
+                  disabled={Boolean(lockedClassName && CLASS_OPTIONS.includes(lockedClassName))}
                   onChange={(e) => setClassName(e.target.value)}
-                  placeholder="예: 5-1"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                />
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-700"
+                >
+                  <option value="">학반 선택</option>
+                  {CLASS_OPTIONS.map((cls) => (
+                    <option key={cls} value={cls}>
+                      {cls.replace('-', '학년 ')}반 ({cls})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">번호</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={40}
+                <select
                   value={studentNumber}
                   onChange={(e) => setStudentNumber(e.target.value)}
-                  placeholder="예: 12"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                />
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">번호 선택</option>
+                  {NUMBER_OPTIONS.map((num) => (
+                    <option key={num} value={num}>
+                      {num}번
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 

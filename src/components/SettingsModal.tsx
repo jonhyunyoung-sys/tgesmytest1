@@ -8,12 +8,17 @@ import {
   Database,
   RotateCcw,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import {
   CHATBOT_INSTRUCTIONS_RAW,
   CHATBOT_KNOWLEDGE_FILES,
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
 } from '../data/chatbotKnowledge';
+import {
+  resetTeacherPasswordToDefault,
+  updateTeacherPassword,
+} from '../lib/teacherAuth';
 import type { TeacherSettings } from '../types';
 
 interface SettingsModalProps {
@@ -24,11 +29,22 @@ interface SettingsModalProps {
 
 export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
   const [draft, setDraft] = useState<TeacherSettings>(settings);
+  const [newDashboardPw, setNewDashboardPw] = useState('');
+  const [pwNotice, setPwNotice] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newDashboardPw.trim().length > 0) {
+      await updateTeacherPassword(newDashboardPw.trim());
+    }
     onSave(draft);
     onClose();
+  };
+
+  const handleResetDashboardPw = () => {
+    resetTeacherPasswordToDefault();
+    setNewDashboardPw('');
+    setPwNotice('교사 대시보드 비밀번호가 초기값으로 복원되었습니다.');
   };
 
   const handleResetChatbotDefaults = () => {
@@ -78,7 +94,7 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">
-                교사 비밀번호 (Code.gs의 TEACHER_PIN)
+                Google Sheets 교사 비밀번호 (Code.gs의 TEACHER_PIN)
               </label>
               <input
                 type="password"
@@ -86,6 +102,37 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
                 onChange={(e) => setDraft({ ...draft, teacherPin: e.target.value })}
                 className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
               />
+            </div>
+          </section>
+
+          {/* 교사 대시보드 접속 비밀번호 변경 */}
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-slate-800">
+                <Lock className="h-4 w-4 text-slate-700" />
+                <span>교사 대시보드 접속 비밀번호 변경 (선택)</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetDashboardPw}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                <RotateCcw className="h-3 w-3" />
+                초기 비밀번호 복원
+              </button>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                새 비밀번호 (변경할 때만 입력 · 현재 브라우저에 SHA-256 해시로 보관)
+              </label>
+              <input
+                type="password"
+                value={newDashboardPw}
+                onChange={(e) => setNewDashboardPw(e.target.value)}
+                placeholder="변경하지 않으려면 비워 두세요"
+                className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              />
+              {pwNotice && <p className="mt-1 text-xs text-emerald-700">{pwNotice}</p>}
             </div>
           </section>
 

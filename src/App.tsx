@@ -1,19 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GraduationCap, Shield, FlaskConical } from 'lucide-react';
+import { QrDeployModal } from './components/QrDeployModal';
 import { SettingsModal } from './components/SettingsModal';
 import { StudentExamView } from './components/StudentExamView';
 import { TeacherDashboard } from './components/TeacherDashboard';
+import { TeacherLoginGate } from './components/TeacherLoginGate';
 import { loadLocalSubmissions } from './lib/sheetsApi';
 import { loadTeacherSettings, saveTeacherSettings } from './lib/settingsStorage';
+import {
+  isTeacherSessionAuthenticated,
+  setTeacherSessionAuthenticated,
+} from './lib/teacherAuth';
 import type { Submission, TeacherSettings } from './types';
 
 export function App() {
   const [mode, setMode] = useState<'student' | 'teacher'>(() =>
     window.location.hash === '#teacher' ? 'teacher' : 'student'
   );
+  const [teacherAuthed, setTeacherAuthed] = useState<boolean>(() =>
+    isTeacherSessionAuthenticated()
+  );
   const [settings, setSettings] = useState<TeacherSettings>(() => loadTeacherSettings());
   const [submissions, setSubmissions] = useState<Submission[]>(() => loadLocalSubmissions());
   const [showSettings, setShowSettings] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+
+  const qrParams = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      exam: params.get('exam') || 'personalized_20',
+      className: params.get('class') || undefined,
+    };
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -30,6 +48,25 @@ export function App() {
 
   const handleStudentSubmitted = (sub: Submission) => {
     setSubmissions((prev) => [sub, ...prev.filter((s) => s.submissionId !== sub.submissionId)]);
+  };
+
+  const handleTeacherAuthenticated = (enteredPassword: string) => {
+    setTeacherAuthed(true);
+    // If Google Sheets teacherPin has not been set yet, use entered password as initial convenience value
+    if (!settings.teacherPin) {
+      const next = { ...settings, teacherPin: enteredPassword };
+      setSettings(next);
+      saveTeacherSettings(next);
+    }
+  };
+
+  const handleLockDashboard = () => {
+    setTeacherSessionAuthenticated(false);
+    setTeacherAuthed(false);
+    setShowSettings(false);
+    setShowQrModal(false);
+    setMode('student');
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
 
   return (
@@ -49,7 +86,11 @@ export function App() {
               type="button"
               onClick={() => {
                 setMode('student');
-                window.history.replaceState(null, '', '#');
+                window.history.replaceState(
+                  null,
+                  '',
+                  window.location.pathname + window.location.search
+                );
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 mode === 'student'
@@ -64,7 +105,11 @@ export function App() {
               type="button"
               onClick={() => {
                 setMode('teacher');
-                window.history.replaceState(null, '', '#teacher');
+                window.history.replaceState(
+                  null,
+                  '',
+                  `${window.location.pathname}${window.location.search}#teacher`
+                );
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 mode === 'teacher'
@@ -83,7 +128,21 @@ export function App() {
         {mode === 'student' ? (
           <StudentExamView
             googleScriptUrl={settings.googleScriptUrl}
+            presetId={qrParams.exam}
+            lockedClassName={qrParams.className}
             onSubmitted={handleStudentSubmitted}
+          />
+        ) : !teacherAuthed ? (
+          <TeacherLoginGate
+            onAuthenticated={handleTeacherAuthenticated}
+            onCancel={() => {
+              setMode('student');
+              window.history.replaceState(
+                null,
+                '',
+                window.location.pathname + window.location.search
+              );
+            }}
           />
         ) : (
           <TeacherDashboard
@@ -91,16 +150,22 @@ export function App() {
             setSubmissions={setSubmissions}
             settings={settings}
             onOpenSettings={() => setShowSettings(true)}
+            onOpenQrDeploy={() => setShowQrModal(true)}
+            onLockDashboard={handleLockDashboard}
           />
         )}
       </main>
 
-      {showSettings && (
+      {showSettings && teacherAuthed && (
         <SettingsModal
           settings={settings}
           onSave={handleSaveSettings}
           onClose={() => setShowSettings(false)}
         />
+      )}
+
+      {showQrModal && teacherAuthed && (
+        <QrDeployModal onClose={() => setShowQrModal(false)} />
       )}
     </div>
   );
