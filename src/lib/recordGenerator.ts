@@ -464,7 +464,8 @@ function sanitizeExcelFormula(value: string): string {
 export function exportRecordsToXlsx(
   submissions: Submission[],
   drafts: Record<string, string>,
-  settings: TeacherSettings
+  settings: TeacherSettings,
+  classLabel?: string
 ): void {
   const wb = XLSX.utils.book_new();
   const today = new Date().toISOString().slice(0, 10);
@@ -588,12 +589,14 @@ export function exportRecordsToXlsx(
   XLSX.utils.book_append_sheet(wb, wsDetail, '작성내역');
   XLSX.utils.book_append_sheet(wb, wsInfo, '내보내기안내');
 
-  XLSX.writeFile(wb, `5-2_과학_교과학습발달상황_${today}.xlsx`);
+  const suffix = classLabel && classLabel !== 'all' ? `_${classLabel}` : '_전체';
+  XLSX.writeFile(wb, `5-2_과학_교과학습발달상황${suffix}_${today}.xlsx`);
 }
 
 export function exportRecordsToCsv(
   submissions: Submission[],
-  drafts: Record<string, string>
+  drafts: Record<string, string>,
+  classLabel?: string
 ): void {
   const headers = [
     '학생코드',
@@ -654,7 +657,8 @@ export function exportRecordsToCsv(
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `5-2_과학_교과학습발달상황_${new Date().toISOString().slice(0, 10)}.csv`;
+  const suffix = classLabel && classLabel !== 'all' ? `_${classLabel}` : '_전체';
+  link.download = `5-2_과학_교과학습발달상황${suffix}_${new Date().toISOString().slice(0, 10)}.csv`;
   link.click();
   URL.revokeObjectURL(url);
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   RefreshCw,
   Settings,
@@ -21,6 +21,9 @@ import {
   ShieldAlert,
   Clock,
   CloudUpload,
+  Loader2,
+  Square,
+  GraduationCap,
 } from 'lucide-react';
 import {
   bundledQuestionBank,
@@ -64,6 +67,35 @@ interface TeacherDashboardProps {
   onLockDashboard: () => void;
 }
 
+function parseClassParts(cls: string): [number, number] {
+  const m = String(cls || '').match(/(\d+)\D+(\d+)/);
+  if (m) return [Number(m[1]), Number(m[2])];
+  const n = Number(String(cls || '').replace(/\D/g, ''));
+  return [5, Number.isFinite(n) ? n : 999];
+}
+
+function compareClassName(a: string, b: string): number {
+  const [ga, ca] = parseClassParts(a);
+  const [gb, cb] = parseClassParts(b);
+  if (ga !== gb) return ga - gb;
+  if (ca !== cb) return ca - cb;
+  return a.localeCompare(b);
+}
+
+function formatClassDisplay(cls: string): string {
+  const m = String(cls || '').match(/^(\d+)-(\d+)$/);
+  return m ? `${m[1]}학년 ${m[2]}반` : cls || '미지정';
+}
+
+function compareStudentOrder(a: Submission, b: Submission): number {
+  const clsDiff = compareClassName(a.className, b.className);
+  if (clsDiff !== 0) return clsDiff;
+  const na = Number(a.studentNumber) || 999;
+  const nb = Number(b.studentNumber) || 999;
+  if (na !== nb) return na - nb;
+  return a.studentName.localeCompare(b.studentName, 'ko');
+}
+
 export function TeacherDashboard({
   submissions,
   setSubmissions,
@@ -72,10 +104,21 @@ export function TeacherDashboard({
   onOpenQrDeploy,
   onLockDashboard,
 }: TeacherDashboardProps) {
+  const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedId, setSelectedId] = useState<string>(submissions[0]?.submissionId ?? '');
   const [syncing, setSyncing] = useState(false);
   const [uploadingBank, setUploadingBank] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [batchAiProgress, setBatchAiProgress] = useState<{
+    current: number;
+    total: number;
+    label: string;
+  } | null>(null);
+  const [batchSaveProgress, setBatchSaveProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
+  const stopBatchRef = useRef<boolean>(false);
   const [savingRecord, setSavingRecord] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string>('');
   const [showCommentDb, setShowCommentDb] = useState<boolean>(true);
@@ -86,8 +129,63 @@ export function TeacherDashboard({
   const [recordDrafts, setRecordDrafts] = useState<Record<string, string>>({});
   const [reviewStates, setReviewStates] = useState<Record<string, 'draft' | 'approved'>>({});
 
+  // 반별 목록 및 요약 통계 (자연 정렬: 5-1, 5-2, ..., 5-10)
+  const classTabs = useMemo(() => {
+    const map = new Map<string, Submission[]>();
+    for (const s of submissions) {
+      const cls = (s.className || '미지정').trim();
+      const arr = map.get(cls) ?? [];
+      arr.push(s);
+      map.set(cls, arr);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => compareClassName(a, b))
+      .map(([className, list]) => {
+        const writtenCount = list.filter((s) =>
+          Boolean((recordDrafts[s.submissionId] ?? s.record?.recordText ?? '').trim())
+        ).length;
+        const avgPct =
+          list.length > 0
+            ? Math.round(list.reduce((acc, s) => acc + s.percentage, 0) / list.length)
+            : 0;
+        return { className, count: list.length, writtenCount, avgPct };
+      });
+  }, [submissions, recordDrafts]);
+
+  const effectiveClass =
+    selectedClass === 'all' || classTabs.some((t) => t.className === selectedClass)
+      ? selectedClass
+      : 'all';
+
+  const activeScopeLabel =
+    effectiveClass === 'all' ? '전체 학급' : formatClassDisplay(effectiveClass);
+
+  // 현재 선택된 반(또는 전체)의 학생 목록 (학년반 -> 출석번호 오름차순 정렬)
+  const scopedSubmissions = useMemo(() => {
+    const filtered =
+      effectiveClass === 'all'
+        ? submissions
+        : submissions.filter((s) => (s.className || '미지정').trim() === effectiveClass);
+    return [...filtered].sort(compareStudentOrder);
+  }, [submissions, effectiveClass]);
+
+  const scopeStats = useMemo(() => {
+    const total = scopedSubmissions.length;
+    const written = scopedSubmissions.filter((s) =>
+      Boolean((recordDrafts[s.submissionId] ?? s.record?.recordText ?? '').trim())
+    ).length;
+    const avgPct =
+      total > 0
+        ? Math.round(scopedSubmissions.reduce((acc, s) => acc + s.percentage, 0) / total)
+        : 0;
+    const highCount = scopedSubmissions.filter((s) => s.achievementLevel === '잘함').length;
+    const midCount = scopedSubmissions.filter((s) => s.achievementLevel === '보통').length;
+    const lowCount = total - highCount - midCount;
+    return { total, written, avgPct, highCount, midCount, lowCount };
+  }, [scopedSubmissions, recordDrafts]);
+
   const selected =
-    submissions.find((s) => s.submissionId === selectedId) ?? submissions[0] ?? null;
+    scopedSubmissions.find((s) => s.submissionId === selectedId) ?? scopedSubmissions[0] ?? null;
 
   const currentRecordText = selected
     ? (recordDrafts[selected.submissionId] ?? selected.record?.recordText ?? '')
@@ -128,24 +226,27 @@ export function TeacherDashboard({
 
   const flaggedCount = useMemo(
     () =>
-      submissions.filter((s) => (combinedFlagsBySub[s.submissionId]?.flags.length ?? 0) > 0)
-        .length,
-    [submissions, combinedFlagsBySub]
+      scopedSubmissions.filter(
+        (s) => (combinedFlagsBySub[s.submissionId]?.flags.length ?? 0) > 0
+      ).length,
+    [scopedSubmissions, combinedFlagsBySub]
   );
 
   const visibleSubmissions = useMemo(
     () =>
       filterMode === 'flagged'
-        ? submissions.filter((s) => (combinedFlagsBySub[s.submissionId]?.flags.length ?? 0) > 0)
-        : submissions,
-    [submissions, filterMode, combinedFlagsBySub]
+        ? scopedSubmissions.filter(
+            (s) => (combinedFlagsBySub[s.submissionId]?.flags.length ?? 0) > 0
+          )
+        : scopedSubmissions,
+    [scopedSubmissions, filterMode, combinedFlagsBySub]
   );
 
   const selectedIntegrityInfo = selected ? combinedFlagsBySub[selected.submissionId] : null;
 
   const batches = useMemo(
-    () => chunkSubmissions(submissions, settings.batchSize || 4),
-    [submissions, settings.batchSize]
+    () => chunkSubmissions(scopedSubmissions, settings.batchSize || 4),
+    [scopedSubmissions, settings.batchSize]
   );
 
   const recommendedComments = useMemo(
@@ -158,22 +259,167 @@ export function TeacherDashboard({
   };
 
   const handleBatchGenerateUniqueDrafts = () => {
-    if (submissions.length === 0) return;
+    if (scopedSubmissions.length === 0) return;
+    // 전체 학년 기준으로 무중복을 계산하되, 현재 선택된 반의 미작성 학생만 채움
+    const scopedIds = new Set(scopedSubmissions.map((s) => s.submissionId));
     const generatedMap = generateUniqueRecordsForAll(submissions, recordDrafts, false);
     const nextDrafts: Record<string, string> = { ...recordDrafts };
     let newlyFilled = 0;
     for (const [subId, item] of Object.entries(generatedMap)) {
+      if (!scopedIds.has(subId)) continue;
       const hadExisting = Boolean(
         (recordDrafts[subId] ?? submissions.find((s) => s.submissionId === subId)?.record?.recordText ?? '').trim()
       );
-      if (!hadExisting) newlyFilled++;
-      nextDrafts[subId] = item.fullText;
+      if (!hadExisting) {
+        newlyFilled++;
+        nextDrafts[subId] = item.fullText;
+      }
     }
     setRecordDrafts(nextDrafts);
     const audit = auditGlobalUniqueness(submissions, nextDrafts);
     showNotice(
-      `총 ${submissions.length}명 중 미작성 ${newlyFilled}명의 단원별 1문장(총 3문장) 무중복 초안을 생성했습니다. (전체 문단 중복: ${audit.fullRecordDuplicates}건 / 단원 문장 중복: ${audit.unitSentenceDuplicates}건)`
+      `[${activeScopeLabel}] ${scopedSubmissions.length}명 중 미작성 ${newlyFilled}명의 단원별 1문장(총 3문장) 무중복 초안을 생성했습니다. (전교 전체 문단 중복: ${audit.fullRecordDuplicates}건 / 단원 문장 중복: ${audit.unitSentenceDuplicates}건)`
     );
+  };
+
+  const handleBatchGenerateWithAI = async () => {
+    if (scopedSubmissions.length === 0 || batchAiProgress) return;
+
+    let targets = scopedSubmissions.filter(
+      (s) => !(recordDrafts[s.submissionId] ?? s.record?.recordText ?? '').trim()
+    );
+    if (targets.length === 0) {
+      const overwrite = window.confirm(
+        `${activeScopeLabel}의 모든 학생(${scopedSubmissions.length}명)에 이미 작성된 평어가 있습니다. ${getAiProviderLabel(settings.aiProvider)}로 전체를 새로 다시 생성할까요?`
+      );
+      if (!overwrite) return;
+      targets = [...scopedSubmissions];
+    }
+
+    stopBatchRef.current = false;
+    setStatusBanner(null);
+
+    const workingDrafts: Record<string, string> = { ...recordDrafts };
+    let successCount = 0;
+    let failCount = 0;
+    let lastError = '';
+
+    for (let i = 0; i < targets.length; i++) {
+      if (stopBatchRef.current) break;
+      const student = targets[i];
+      const code = getStudentCode(student);
+      setBatchAiProgress({
+        current: i + 1,
+        total: targets.length,
+        label: `${code} ${student.studentName}`,
+      });
+
+      const otherTexts = submissions
+        .filter((s) => s.submissionId !== student.submissionId)
+        .map((s) => (workingDrafts[s.submissionId] ?? s.record?.recordText ?? '').trim())
+        .filter(Boolean);
+
+      try {
+        const generated = await generateRecordViaAI(student, settings, otherTexts);
+        workingDrafts[student.submissionId] = generated;
+        setRecordDrafts((prev) => ({ ...prev, [student.submissionId]: generated }));
+        setReviewStates((prev) => ({ ...prev, [student.submissionId]: 'draft' }));
+        successCount++;
+      } catch (err) {
+        failCount++;
+        lastError = String(err);
+        // API 연결 자체가 안 되는 경우(첫 학생 실패 등) 불필요한 반복 방지
+        if (i === 0 && targets.length > 1) {
+          break;
+        }
+      }
+    }
+
+    const wasStopped = stopBatchRef.current;
+    setBatchAiProgress(null);
+
+    if (failCount > 0 && successCount === 0) {
+      showNotice(
+        `[${getAiProviderLabel(settings.aiProvider)}] 일괄 생성 실패: ${lastError}`,
+        'error'
+      );
+      return;
+    }
+
+    const audit = auditGlobalUniqueness(submissions, workingDrafts);
+    showNotice(
+      `[${activeScopeLabel} · ${getAiProviderLabel(settings.aiProvider)}] ${
+        wasStopped ? '중단됨 — ' : ''
+      }총 ${successCount}명 평어 일괄 생성 완료${
+        failCount > 0 ? ` (실패 ${failCount}명)` : ''
+      } · 전교 중복 ${audit.fullRecordDuplicates}건. 검토 후 '시트 일괄 저장'을 눌러 보관하세요.`
+    );
+  };
+
+  const handleBatchSaveRecordsToSheets = async () => {
+    if (batchSaveProgress) return;
+    const toSave = scopedSubmissions.filter((s) =>
+      Boolean((recordDrafts[s.submissionId] ?? s.record?.recordText ?? '').trim())
+    );
+    if (toSave.length === 0) {
+      showNotice(`${activeScopeLabel}에 저장할 작성된 평어가 아직 없습니다.`, 'error');
+      return;
+    }
+
+    setStatusBanner(null);
+    let savedCount = 0;
+    let failedCount = 0;
+    let lastError = '';
+
+    for (let i = 0; i < toSave.length; i++) {
+      const sub = toSave[i];
+      setBatchSaveProgress({ current: i + 1, total: toSave.length });
+      const text = (recordDrafts[sub.submissionId] ?? sub.record?.recordText ?? '').trim();
+      const reviewStatus = reviewStates[sub.submissionId] ?? sub.record?.reviewStatus ?? 'draft';
+
+      const res = await saveRecordToSheets(
+        settings.googleScriptUrl,
+        settings.teacherPin,
+        sub,
+        text,
+        'hybrid',
+        reviewStatus
+      );
+      if (res.ok) {
+        savedCount++;
+        const updatedAt = res.updatedAt || new Date().toLocaleString('ko-KR');
+        setSubmissions((prev) =>
+          prev.map((item) =>
+            item.submissionId === sub.submissionId
+              ? {
+                  ...item,
+                  record: {
+                    updatedAt,
+                    recordText: text,
+                    generationMethod: 'hybrid',
+                    reviewStatus,
+                  },
+                }
+              : item
+          )
+        );
+      } else {
+        failedCount++;
+        lastError = res.error || '저장 오류';
+        if (i === 0 && toSave.length > 1) break;
+      }
+    }
+
+    setBatchSaveProgress(null);
+    if (failedCount > 0 && savedCount === 0) {
+      showNotice(`시트 일괄 저장 실패: ${lastError}`, 'error');
+    } else {
+      showNotice(
+        `[${activeScopeLabel}] ${savedCount}명의 교과학습발달사항을 Google Sheets에 일괄 저장했습니다.${
+          failedCount > 0 ? ` (실패 ${failedCount}명: ${lastError})` : ''
+        }`
+      );
+    }
   };
 
   const handleAppendComment = (textToAdd: string) => {
@@ -392,28 +638,65 @@ export function TeacherDashboard({
 
           <button
             type="button"
-            disabled={submissions.length === 0}
-            onClick={handleBatchGenerateUniqueDrafts}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            disabled={scopedSubmissions.length === 0 || Boolean(batchAiProgress)}
+            onClick={handleBatchGenerateWithAI}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+            title={`선택한 반(${activeScopeLabel}) 학생들의 평어를 ${getAiProviderLabel(settings.aiProvider)}로 일괄 생성합니다`}
           >
-            <Wand2 className="h-3.5 w-3.5" />
-            단원별 1문장 무중복 일괄 생성
+            {batchAiProgress ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            {batchAiProgress
+              ? `AI 생성 중 (${batchAiProgress.current}/${batchAiProgress.total})`
+              : `${getAiProviderLabel(settings.aiProvider)} 일괄 생성`}
           </button>
 
           <button
             type="button"
-            disabled={submissions.length === 0}
-            onClick={() => exportRecordsToXlsx(submissions, recordDrafts, settings)}
+            disabled={scopedSubmissions.length === 0 || Boolean(batchAiProgress)}
+            onClick={handleBatchGenerateUniqueDrafts}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            title={`선택한 반(${activeScopeLabel}) 미작성 학생의 무중복 초안을 즉시 생성합니다`}
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            즉시 무중복 일괄 생성
+          </button>
+
+          <button
+            type="button"
+            disabled={scopeStats.written === 0 || Boolean(batchSaveProgress)}
+            onClick={handleBatchSaveRecordsToSheets}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+            title={`선택한 반(${activeScopeLabel})의 작성된 평어 ${scopeStats.written}건을 시트에 일괄 저장합니다`}
+          >
+            {batchSaveProgress ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            {batchSaveProgress
+              ? `저장 중 (${batchSaveProgress.current}/${batchSaveProgress.total})`
+              : `시트 일괄 저장 (${scopeStats.written})`}
+          </button>
+
+          <button
+            type="button"
+            disabled={scopedSubmissions.length === 0}
+            onClick={() =>
+              exportRecordsToXlsx(scopedSubmissions, recordDrafts, settings, effectiveClass)
+            }
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            엑셀(.xlsx 3시트)
+            엑셀(.xlsx)
           </button>
 
           <button
             type="button"
-            disabled={submissions.length === 0}
-            onClick={() => exportRecordsToCsv(submissions, recordDrafts)}
+            disabled={scopedSubmissions.length === 0}
+            onClick={() => exportRecordsToCsv(scopedSubmissions, recordDrafts, effectiveClass)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
@@ -441,19 +724,105 @@ export function TeacherDashboard({
         </div>
       </div>
 
-      {/* 챗봇 지침 [8] 권장 3~5명 묶음 분할 복사 바 */}
+      {/* 반별 학생 관리 탭 바 */}
       {submissions.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 inline-flex items-center gap-1 text-xs font-bold text-slate-700">
+                <GraduationCap className="h-4 w-4 text-blue-600" />
+                학급별 관리:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedClass('all')}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  effectiveClass === 'all'
+                    ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+                }`}
+              >
+                전체 학급 ({submissions.length}명)
+              </button>
+              {classTabs.map((tab) => {
+                const active = effectiveClass === tab.className;
+                return (
+                  <button
+                    key={tab.className}
+                    type="button"
+                    onClick={() => setSelectedClass(tab.className)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+                    }`}
+                  >
+                    {formatClassDisplay(tab.className)} ({tab.count}명 · 작성 {tab.writtenCount}/
+                    {tab.count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1">
+                {activeScopeLabel} 평균 <strong className="text-blue-700">{scopeStats.avgPct}%</strong>
+              </span>
+              <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-800">
+                잘함 {scopeStats.highCount} · 보통 {scopeStats.midCount} · 노력요함{' '}
+                {scopeStats.lowCount}
+              </span>
+              <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-indigo-800">
+                평어 작성 {scopeStats.written}/{scopeStats.total}명
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI 평어 일괄 생성 진행 바 */}
+      {batchAiProgress && (
+        <div className="rounded-2xl border border-violet-300 bg-violet-50 p-4 shadow-xs">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-violet-900">
+            <span className="inline-flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
+              [{activeScopeLabel} · {getAiProviderLabel(settings.aiProvider)}] 평어 일괄 생성 중...{' '}
+              {batchAiProgress.current} / {batchAiProgress.total}명 ({batchAiProgress.label})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                stopBatchRef.current = true;
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+            >
+              <Square className="h-3 w-3 fill-current" />
+              중단
+            </button>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-200">
+            <div
+              className="h-full rounded-full bg-violet-600 transition-all duration-300"
+              style={{
+                width: `${Math.round((batchAiProgress.current / batchAiProgress.total) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* 챗봇 지침 [8] 권장 3~5명 묶음 분할 복사 바 */}
+      {scopedSubmissions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-xs">
           <span className="flex items-center gap-1.5 font-semibold text-violet-900">
             <ShieldCheck className="h-4 w-4 text-violet-600" />
-            AI 챗봇용 분할 복사 (ChatGPT·Gemini·Antigravity · 실명 제외 · {settings.batchSize}명씩
-            묶음):
+            [{activeScopeLabel}] AI 챗봇용 분할 복사 (실명 제외 · {settings.batchSize}명씩 묶음):
           </span>
           {batches.map((batch, idx) => {
             const start = idx * settings.batchSize + 1;
             const end = start + batch.length - 1;
-            const label = `묶음 ${idx + 1} (${start}~${end}번째)`;
-            const key = `batch-${idx}`;
+            const label = `${activeScopeLabel} 묶음 ${idx + 1} (${start}~${end}번째)`;
+            const key = `batch-${effectiveClass}-${idx}`;
             return (
               <button
                 key={key}
@@ -503,7 +872,9 @@ export function TeacherDashboard({
           {/* 왼쪽: 학생 목록 */}
           <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
-              <h2 className="text-sm font-bold text-slate-800">응시 학생 ({submissions.length}명)</h2>
+              <h2 className="text-sm font-bold text-slate-800">
+                {activeScopeLabel} 학생 ({scopedSubmissions.length}명)
+              </h2>
               {uniquenessReport.totalWritten > 0 && (
                 <span
                   className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
@@ -532,7 +903,7 @@ export function TeacherDashboard({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                전체 ({submissions.length})
+                전체 ({scopedSubmissions.length})
               </button>
               <button
                 type="button"
