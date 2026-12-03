@@ -9,6 +9,8 @@ import {
   RotateCcw,
   CheckCircle2,
   Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   CHATBOT_INSTRUCTIONS_RAW,
@@ -29,6 +31,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
   const [draft, setDraft] = useState<TeacherSettings>(settings);
+  const [showPin, setShowPin] = useState(false);
   const [newDashboardPw, setNewDashboardPw] = useState('');
   const [pwNotice, setPwNotice] = useState('');
 
@@ -94,14 +97,30 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">
-                Google Sheets 교사 비밀번호 (Code.gs의 TEACHER_PIN)
+                Google Sheets 교사 비밀번호 (Apps Script Code.gs의 TEACHER_PIN)
               </label>
-              <input
-                type="password"
-                value={draft.teacherPin}
-                onChange={(e) => setDraft({ ...draft, teacherPin: e.target.value })}
-                className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-              />
+              <div className="flex max-w-xs items-center gap-1.5">
+                <input
+                  type={showPin ? 'text' : 'password'}
+                  value={draft.teacherPin}
+                  onChange={(e) => setDraft({ ...draft, teacherPin: e.target.value })}
+                  placeholder="예: 5200"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPin((v) => !v)}
+                  className="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                  title={showPin ? '숨기기' : '비밀번호 보기'}
+                >
+                  {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                ※ Apps Script 편집기 <code>Code.gs</code> 상단의 <code>TEACHER_PIN</code> 값과
+                정확히 일치해야 합니다. (기본 코드를 그대로 배포했다면 <code>5200</code>을
+                입력하세요.)
+              </p>
             </div>
           </section>
 

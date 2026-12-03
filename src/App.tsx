@@ -52,14 +52,8 @@ export function App() {
     setSubmissions((prev) => [sub, ...prev.filter((s) => s.submissionId !== sub.submissionId)]);
   };
 
-  const handleTeacherAuthenticated = (enteredPassword: string) => {
+  const handleTeacherAuthenticated = () => {
     setTeacherAuthed(true);
-    // If Google Sheets teacherPin has not been set yet, use entered password as initial convenience value
-    if (!settings.teacherPin) {
-      const next = { ...settings, teacherPin: enteredPassword };
-      setSettings(next);
-      saveTeacherSettings(next);
-    }
   };
 
   const handleLockDashboard = () => {

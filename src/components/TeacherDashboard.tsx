@@ -190,7 +190,11 @@ export function TeacherDashboard({
     setSyncing(false);
 
     if (!res.ok) {
-      showNotice(res.error || 'Google Sheets 동기화에 실패했습니다.', 'error');
+      const msg = res.error || 'Google Sheets 동기화에 실패했습니다.';
+      const pinHint = msg.includes('비밀번호')
+        ? ' → 우측 상단 [연동 설정]에서 "Google Sheets 교사 비밀번호"가 Apps Script Code.gs 상단의 TEACHER_PIN(기본값 5200)과 일치하는지 확인해 주세요.'
+        : '';
+      showNotice(`${msg}${pinHint}`, 'error');
       return;
     }
 

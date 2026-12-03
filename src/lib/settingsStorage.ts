@@ -15,7 +15,7 @@ export function getDefaultSettings(): TeacherSettings {
 
   return {
     googleScriptUrl: configuredUrl,
-    teacherPin: '',
+    teacherPin: '5200',
     examAccessCode: '5201',
     openaiApiKey: '',
     openaiModel: 'gpt-4o-mini',
