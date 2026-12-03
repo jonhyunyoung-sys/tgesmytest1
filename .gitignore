@@ -1,0 +1,24 @@
+# 의존성 및 빌드 산출물
+node_modules/
+dist/
+.vite/
+
+# 환경 변수 및 API 키 (절대 커밋 금지)
+.env
+.env.local
+.env.*.local
+
+# 학생 개인정보 및 시험 결과 데이터 (개인정보 보호)
+data/students.csv
+data/results/
+*.local.json
+
+# 대용량 원본 문서 (로컬 보관용 · 공개 저장소 제외, 요약본 knowledge_science_summary.md만 반영)
+data/gpt-chatbot/knowledge/*.pdf
+data/gpt-chatbot/knowledge/*.pptx
+data/gpt-chatbot/knowledge/*.hwpx
+data/gpt-chatbot/knowledge/*.zip
+
+# OS / 에디터 파일
+.DS_Store
+Thumbs.db

@@ -1,0 +1,48 @@
+{
+  "_comment": "시험 문항 스키마 예시입니다. 실제 문항은 data/questions.json 으로 저장하여 사용합니다.",
+  "examTitle": "5학년 2학기 과학 교과 평가 (1~3단원)",
+  "questions": [
+    {
+      "id": "Q01",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "type": "multiple_choice",
+      "points": 10,
+      "difficulty": "하",
+      "prompt": "알갱이의 크기가 다른 콩과 좁쌀이 섞인 혼합물을 분리할 때 사용하기에 가장 알맞은 도구는 무엇인가요?",
+      "image": null,
+      "choices": ["체", "스포이트", "거름종이", "증발 접시"],
+      "answer": 0,
+      "explanation": "알갱이의 크기가 다른 고체 혼합물은 알갱이 크기 차이를 이용해 체로 걸러 분리할 수 있습니다.",
+      "recordTag": "알갱이 크기 차이를 이용한 고체 혼합물 분리 원리 이해"
+    },
+    {
+      "id": "Q02",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "type": "short_answer",
+      "points": 10,
+      "difficulty": "중",
+      "prompt": "공기 중의 수증기가 차가운 물체 표면이나 공기 중에서 식어 작은 물방울로 변해 맺히는 현상으로, 이슬·안개·구름이 만들어지는 공통 원리를 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": ["응결", "수증기의 응결"],
+      "explanation": "이슬, 안개, 구름은 모두 공기 중의 수증기가 식어 물방울로 변하는 응결 현상으로 만들어집니다.",
+      "recordTag": "이슬·안개·구름의 공통 생성 원리(응결) 파악"
+    },
+    {
+      "id": "Q03",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "type": "descriptive",
+      "points": 15,
+      "difficulty": "상",
+      "prompt": "뜨거운 국이 담긴 그릇에 쇠숟가락을 넣어 두었을 때 숟가락 손잡이가 뜨거워지는 이유를 열의 이동 방식과 관련지어 설명해 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": ["열", "이동", "전도", "고체", "높은 온도", "낮은 온도"],
+        "sampleAnswer": "뜨거운 국의 열이 온도가 낮은 쇠숟가락으로 이동하며, 고체인 쇠숟가락을 따라 열이 전도되어 손잡이까지 뜨거워집니다."
+      },
+      "recordTag": "고체에서의 열의 이동(전도)을 일상 현상과 연결하여 설명"
+    }
+  ]
+}

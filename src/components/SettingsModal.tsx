@@ -1,0 +1,255 @@
+import { useState } from 'react';
+import {
+  X,
+  Save,
+  ShieldCheck,
+  KeyRound,
+  FileText,
+  Database,
+  RotateCcw,
+  CheckCircle2,
+} from 'lucide-react';
+import {
+  CHATBOT_INSTRUCTIONS_RAW,
+  CHATBOT_KNOWLEDGE_FILES,
+  CHATBOT_KNOWLEDGE_SUMMARY_RAW,
+} from '../data/chatbotKnowledge';
+import type { TeacherSettings } from '../types';
+
+interface SettingsModalProps {
+  settings: TeacherSettings;
+  onSave: (next: TeacherSettings) => void;
+  onClose: () => void;
+}
+
+export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
+  const [draft, setDraft] = useState<TeacherSettings>(settings);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(draft);
+    onClose();
+  };
+
+  const handleResetChatbotDefaults = () => {
+    setDraft((prev) => ({
+      ...prev,
+      chatbotInstructions: CHATBOT_INSTRUCTIONS_RAW,
+      chatbotKnowledge: CHATBOT_KNOWLEDGE_SUMMARY_RAW,
+    }));
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+        <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+          <h2 className="text-lg font-bold text-slate-900">연동 및 평어 생성 설정</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6 p-6">
+          {/* Google Sheets (방식 1) */}
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center gap-2 font-semibold text-slate-800">
+              <Database className="h-4 w-4 text-emerald-600" />
+              <span>1. Google Sheets 연동 (방식 1)</span>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Google Apps Script 웹 앱 URL
+              </label>
+              <input
+                type="url"
+                value={draft.googleScriptUrl}
+                onChange={(e) => setDraft({ ...draft, googleScriptUrl: e.target.value })}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                비워두면 브라우저 로컬 테스트 모드로 동작합니다. 배포 방법은{' '}
+                <code>google-apps-script/SETUP.md</code>를 참고하세요.
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                교사 비밀번호 (Code.gs의 TEACHER_PIN)
+              </label>
+              <input
+                type="password"
+                value={draft.teacherPin}
+                onChange={(e) => setDraft({ ...draft, teacherPin: e.target.value })}
+                className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+          </section>
+
+          {/* 분량 및 묶음 복사 기준 (2026 기재요령 + 챗봇 지침 [6], [8]) */}
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center gap-2 font-semibold text-slate-800">
+              <KeyRound className="h-4 w-4 text-blue-600" />
+              <span>2. 분량 목표 · 묶음 크기 · API 설정 (방식 C)</span>
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-emerald-700">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              실명은 외부 AI 프롬프트/API에 절대 전송되지 않으며 학년-반-번호 코드(예: 5-2-13)만
+              사용됩니다.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  목표 문장 수
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={draft.targetSentences}
+                  onChange={(e) =>
+                    setDraft({ ...draft, targetSentences: Number(e.target.value) || 3 })
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  목표 바이트 (2026기준)
+                </label>
+                <input
+                  type="number"
+                  min={300}
+                  max={3000}
+                  step={50}
+                  value={draft.targetMaxBytes}
+                  onChange={(e) =>
+                    setDraft({ ...draft, targetMaxBytes: Number(e.target.value) || 900 })
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  챗봇 묶음 복사 인원 (권장 3~5명)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={draft.batchSize}
+                  onChange={(e) =>
+                    setDraft({ ...draft, batchSize: Number(e.target.value) || 4 })
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  OpenAI API Key (선택 · 브라우저 로컬 저장)
+                </label>
+                <input
+                  type="password"
+                  value={draft.openaiApiKey}
+                  onChange={(e) => setDraft({ ...draft, openaiApiKey: e.target.value })}
+                  placeholder="sk-... (미입력 시 프롬프트 복사 사용)"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">모델</label>
+                <select
+                  value={draft.openaiModel}
+                  onChange={(e) => setDraft({ ...draft, openaiModel: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="gpt-4o-mini">gpt-4o-mini (빠름 · 저비용 추천)</option>
+                  <option value="gpt-4o">gpt-4o (고품질)</option>
+                  <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                  <option value="gpt-4.1">gpt-4.1</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* 기존 ChatGPT 챗봇 지침 & 지식 */}
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-slate-800">
+                <FileText className="h-4 w-4 text-violet-600" />
+                <span>3. 기존 ChatGPT 챗봇 지침 & 지식 연동 완료</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetChatbotDefaults}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                <RotateCcw className="h-3 w-3" />
+                원본 지침·지식 복원
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+              <p className="mb-1 flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                프로젝트에 연결된 지식 백업 파일 ({CHATBOT_KNOWLEDGE_FILES.length}개)
+              </p>
+              <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-emerald-800">
+                {CHATBOT_KNOWLEDGE_FILES.map((file) => (
+                  <li key={file}>{file}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                챗봇 지침 (data/gpt-chatbot/instructions.md 자동 반영)
+              </label>
+              <textarea
+                rows={5}
+                value={draft.chatbotInstructions}
+                onChange={(e) => setDraft({ ...draft, chatbotInstructions: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                2026 초등 기재요령 핵심 지식 (data/gpt-chatbot/knowledge_science_summary.md 자동
+                반영)
+              </label>
+              <textarea
+                rows={4}
+                value={draft.chatbotKnowledge}
+                onChange={(e) => setDraft({ ...draft, chatbotKnowledge: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+          </section>
+
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              <Save className="h-4 w-4" />
+              설정 저장
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

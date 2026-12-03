@@ -1,0 +1,453 @@
+import * as XLSX from 'xlsx';
+import {
+  CHATBOT_INSTRUCTIONS_RAW,
+  CHATBOT_KNOWLEDGE_SUMMARY_RAW,
+} from '../data/chatbotKnowledge';
+import { getUnitTitle } from '../data/curriculum';
+import type { Submission, TeacherSettings } from '../types';
+
+export function formatStudentCode(className: string, studentNumber: string): string {
+  const cleanClass = className.trim().replace(/\s+/g, '');
+  const cleanNum = studentNumber.trim().padStart(2, '0');
+  if (!cleanClass && !cleanNum) return '미지정';
+  return `${cleanClass}-${cleanNum}`;
+}
+
+export function getStudentCode(submission: Submission): string {
+  return submission.studentCode || formatStudentCode(submission.className, submission.studentNumber);
+}
+
+/**
+ * 2026 초등 학교생활기록부 기재요령(p.150) 공식 바이트 기준:
+ * - 한글(비ASCII) 1자 = 3 Byte
+ * - 영문·숫자·일반 공백 1자 = 1 Byte
+ * - 엔터(Enter, \n) = 1 Byte (\r\n은 1개의 엔터로 계산)
+ */
+export function countNeisBytes(text: string): number {
+  const normalized = text.replace(/\r\n/g, '\n');
+  let bytes = 0;
+  for (const ch of normalized) {
+    if (ch === '\n') {
+      bytes += 1;
+    } else {
+      bytes += ch.charCodeAt(0) > 127 ? 3 : 1;
+    }
+  }
+  return bytes;
+}
+
+/**
+ * 날짜(2026.12.03.)나 소수점(36.5)의 마침표를 문장 끝으로 잘못 세지 않는 문장 수 계산
+ */
+export function countSentences(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  const masked = trimmed.replace(/(\d)\.(\d)/g, '$1_$2').replace(/(\d)\.\s*(?=\d)/g, '$1_ ');
+  const parts = masked
+    .split(/(?:[.!?]+(?:\s+|$)|\n+)/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  return parts.length;
+}
+
+export interface TextMetrics {
+  sentences: number;
+  charsWithSpaces: number;
+  neisBytes: number;
+  withinByteTarget: boolean;
+}
+
+export function analyzeRecordText(text: string, targetMaxBytes: number): TextMetrics {
+  const clean = text.trim();
+  const neisBytes = countNeisBytes(clean);
+  return {
+    sentences: countSentences(clean),
+    charsWithSpaces: clean.length,
+    neisBytes,
+    withinByteTarget: targetMaxBytes <= 0 || neisBytes <= targetMaxBytes,
+  };
+}
+
+function mapToThreeTierLevel(percentage: number): '상' | '중' | '하' {
+  if (percentage >= 80) return '상';
+  if (percentage >= 50) return '중';
+  return '하';
+}
+
+/**
+ * 개인정보 보호 원칙([1. 학생 식별 및 개인정보 보호]):
+ * 외부 AI(ChatGPT 챗봇 / OpenAI API)에 전달할 데이터에는 실명을 절대 포함하지 않고
+ * 학년-반-번호 학생코드(예: 5-2-13)만 포함합니다.
+ */
+export function formatStudentResultBlockForAI(submission: Submission): string {
+  const code = getStudentCode(submission);
+  const tier = mapToThreeTierLevel(submission.percentage);
+
+  const lines: string[] = [
+    `학생코드: ${code}`,
+    `확인된 성취수준(참고용·본문 직접 표기 금지): ${tier} (${submission.achievementLevel}, ${submission.totalScore}/${submission.maxScore}점, ${submission.percentage}%)`,
+    `단원별 점수: 1단원 혼합물의 분리(${submission.unitScores[1] ?? '-'}), 2단원 날씨와 우리 생활(${submission.unitScores[2] ?? '-'}), 3단원 열과 우리 생활(${submission.unitScores[3] ?? '-'})`,
+    `성취기준별 실제 수행 근거:`,
+  ];
+
+  const standards = Object.values(submission.standardSummary).sort((a, b) =>
+    a.code.localeCompare(b.code)
+  );
+
+  for (const std of standards) {
+    const unitLabel = getUnitTitle(std.unitNumber);
+    const strong = std.achievedTags.length > 0 ? `성취 확인: ${std.achievedTags.join(', ')}` : '';
+    const weak = std.missedTags.length > 0 ? `보완 필요: ${std.missedTags.join(', ')}` : '';
+    const detail = [strong, weak].filter(Boolean).join(' / ');
+    lines.push(
+      `- [${std.code}] (${unitLabel}) ${std.earnedPoints}/${std.maxPoints}점 (${std.percent}%) | ${detail || std.description}`
+    );
+  }
+
+  const descriptiveAnswers = submission.answers.filter((a) => a.type === 'descriptive');
+  if (descriptiveAnswers.length > 0) {
+    lines.push(`서술형 실제 학생 응답:`);
+    for (const ans of descriptiveAnswers) {
+      lines.push(
+        `- ${ans.questionId} [${ans.standardCode}] (${ans.earnedPoints}/${ans.maxPoints}점): "${String(ans.studentResponse || '(미작성)')}"`
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
+export function buildSingleChatbotPrompt(
+  submission: Submission,
+  settings: TeacherSettings
+): string {
+  return [
+    `항목: 교과학습발달상황 (성취수준 및 특기사항 / 학기말 교과별 평가 의견)`,
+    `학교급/학년도/학년/교과: 초등학교 / 2026학년도 / 5학년 2학기 / 과학 (2022 개정 아이스크림 미디어 1~3단원)`,
+    `분량 요청: 약 ${settings.targetSentences}문장, 공백 포함 ${settings.targetMaxBytes}바이트 이내 (한글 3바이트·영문/숫자/공백/줄바꿈 1바이트 기준으로 검산 포함)`,
+    `작성 조건:`,
+    `- 1단원(혼합물의 분리), 2단원(날씨와 우리 생활), 3단원(열과 우리 생활)의 실제 평가 근거만 반영하여 명사형 종결('~함.', '~임.')로 작성`,
+    `- 성취수준 등급(상/중/하)을 본문에 직접 쓰지 말고, 평가 근거에 없는 노력·성실성·끈기·성장을 지어내지 말 것`,
+    `- 순수 기재용 본문과 설명·검산 결과를 명확히 분리하여 출력`,
+    ``,
+    `[평가 근거]`,
+    formatStudentResultBlockForAI(submission),
+  ].join('\n');
+}
+
+export function buildBatchChatbotPrompt(
+  submissions: Submission[],
+  settings: TeacherSettings,
+  batchLabel?: string
+): string {
+  const header = [
+    `공통 항목: 교과학습발달상황 (성취수준 및 특기사항 / 학기말 교과별 평가 의견)`,
+    `학교급/학년도/학년/교과: 초등학교 / 2026학년도 / 5학년 2학기 / 과학 (2022 개정 아이스크림 미디어 1~3단원)`,
+    `대상: ${batchLabel ? `${batchLabel} — ` : ''}총 ${submissions.length}명 (실명 제외, 학년-반-번호 학생코드 기준)`,
+    `분량 요청: 학생당 약 ${settings.targetSentences}문장, ${settings.targetMaxBytes}바이트 이내`,
+    `작성 조건:`,
+    `- 각 학생의 실제 평가 근거만 바탕으로 작성하고, 학생 간 완전 일치 문장이 생기지 않도록 표현을 자연스럽게 변주`,
+    `- 성취수준 등급(상/중/하)을 본문에 직접 쓰지 말고, 확인되지 않은 노력·성장을 지어내지 말 것`,
+    `- 학생코드별로 [기재용 본문]과 [문장 수/글자 수/바이트 검산]을 분리해 정리`,
+    ``,
+  ].join('\n');
+
+  const body = submissions
+    .map((s, idx) => `### ${idx + 1})\n${formatStudentResultBlockForAI(s)}`)
+    .join('\n\n---\n\n');
+
+  return `${header}${body}`;
+}
+
+export function chunkSubmissions<T>(items: T[], chunkSize: number): T[][] {
+  const safeSize = Math.max(1, chunkSize);
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += safeSize) {
+    chunks.push(items.slice(i, i + safeSize));
+  }
+  return chunks;
+}
+
+export function findDuplicateSubmissionIds(
+  submissions: Submission[],
+  drafts: Record<string, string>
+): Set<string> {
+  const textToIds = new Map<string, string[]>();
+  for (const s of submissions) {
+    const text = (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim();
+    if (!text) continue;
+    const normalized = text.replace(/\s+/g, ' ');
+    const arr = textToIds.get(normalized) ?? [];
+    arr.push(s.submissionId);
+    textToIds.set(normalized, arr);
+  }
+
+  const duplicates = new Set<string>();
+  for (const ids of textToIds.values()) {
+    if (ids.length > 1) {
+      ids.forEach((id) => duplicates.add(id));
+    }
+  }
+  return duplicates;
+}
+
+export async function generateRecordViaOpenAI(
+  submission: Submission,
+  settings: TeacherSettings,
+  existingTextsToAvoid: string[] = []
+): Promise<string> {
+  if (!settings.openaiApiKey.trim()) {
+    throw new Error('OpenAI API 키가 설정되어 있지 않습니다. 연동 설정에서 API 키를 입력해 주세요.');
+  }
+
+  const systemContent = [
+    settings.chatbotInstructions.trim() || CHATBOT_INSTRUCTIONS_RAW,
+    `\n\n[2026 초등 기재요령 핵심 요약]\n${settings.chatbotKnowledge.trim() || CHATBOT_KNOWLEDGE_SUMMARY_RAW}`,
+    `\n\n[웹앱 API 응답 형식 지시]\n순수 기재용 본문 텍스트만 출력하세요. 제목, 학생코드, 마크다운 기호, 부가 설명, 바이트 수 안내는 앱이 별도로 계산하므로 본문만 깔끔하게 반환하세요.`,
+  ].join('');
+
+  const avoidBlock =
+    existingTextsToAvoid.length > 0
+      ? `\n\n[표현 변주 참고 — 아래 기존 작성 문장과 완전히 동일한 표현은 피할 것]\n${existingTextsToAvoid
+          .slice(0, 5)
+          .map((t, i) => `${i + 1}. ${t}`)
+          .join('\n')}`
+      : '';
+
+  const userContent = buildSingleChatbotPrompt(submission, settings) + avoidBlock;
+
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${settings.openaiApiKey.trim()}`,
+    },
+    body: JSON.stringify({
+      model: settings.openaiModel || 'gpt-4o-mini',
+      temperature: 0.45,
+      messages: [
+        { role: 'system', content: systemContent },
+        { role: 'user', content: userContent },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`OpenAI API 오류 (${response.status}): ${errText}`);
+  }
+
+  const data = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data.choices?.[0]?.message?.content?.trim();
+  if (!content) {
+    throw new Error('API 응답에서 교과학습발달사항 텍스트를 받지 못했습니다.');
+  }
+  return content;
+}
+
+function sanitizeExcelFormula(value: string): string {
+  if (/^[=+\-@]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+export function exportRecordsToXlsx(
+  submissions: Submission[],
+  drafts: Record<string, string>,
+  settings: TeacherSettings
+): void {
+  const wb = XLSX.utils.book_new();
+  const today = new Date().toISOString().slice(0, 10);
+
+  const summaryRows = submissions.map((s) => {
+    const code = getStudentCode(s);
+    const text = (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim();
+    const reviewLabel =
+      !text
+        ? '미작성'
+        : s.record?.reviewStatus === 'approved'
+          ? '교사 검토 완료(채택)'
+          : '검토 필요(초안)';
+    return {
+      '학반': s.className,
+      '번호': String(s.studentNumber),
+      '학생코드': code,
+      '이름(교사확인용)': s.studentName || '',
+      '교과학습발달상황(과학 5-2)': sanitizeExcelFormula(text),
+      '검토 상태': reviewLabel,
+    };
+  });
+
+  const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+  wsSummary['!cols'] = [
+    { wch: 10 },
+    { wch: 8 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 75 },
+    { wch: 20 },
+  ];
+
+  for (let r = 1; r <= summaryRows.length; r++) {
+    const codeCell = wsSummary[XLSX.utils.encode_cell({ r, c: 2 })];
+    if (codeCell) codeCell.t = 's';
+    const numCell = wsSummary[XLSX.utils.encode_cell({ r, c: 1 })];
+    if (numCell) numCell.t = 's';
+  }
+
+  const detailRows = submissions.map((s) => {
+    const code = getStudentCode(s);
+    const text = (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim();
+    const metrics = analyzeRecordText(text, settings.targetMaxBytes);
+    const status =
+      !text
+        ? '미작성'
+        : s.record?.reviewStatus === 'approved'
+          ? '채택(검토완료)'
+          : '초안(검토필요)';
+    return {
+      '학생코드': code,
+      '항목': '교과학습발달상황(성취수준 및 특기사항)',
+      '교과·영역': '5-2 과학 (1~3단원)',
+      '본문': sanitizeExcelFormula(text),
+      '버전·채택 상태': status,
+      '문장 수': metrics.sentences,
+      '글자 수(공백포함)': metrics.charsWithSpaces,
+      '바이트 수(2026기준)': metrics.neisBytes,
+      '목표 분량 충족': !text ? '-' : metrics.withinByteTarget ? '충족' : '초과 확인 필요',
+      '점수/성취수준': `${s.totalScore}/${s.maxScore} (${s.percentage}%, ${s.achievementLevel})`,
+      '검토 사항': s.gradingStatus,
+    };
+  });
+
+  const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+  wsDetail['!cols'] = [
+    { wch: 14 },
+    { wch: 32 },
+    { wch: 20 },
+    { wch: 75 },
+    { wch: 16 },
+    { wch: 10 },
+    { wch: 16 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 24 },
+    { wch: 18 },
+  ];
+  for (let r = 1; r <= detailRows.length; r++) {
+    const codeCell = wsDetail[XLSX.utils.encode_cell({ r, c: 0 })];
+    if (codeCell) codeCell.t = 's';
+  }
+
+  const approvedCount = submissions.filter(
+    (s) =>
+      s.record?.reviewStatus === 'approved' &&
+      (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim()
+  ).length;
+  const writtenCount = submissions.filter((s) =>
+    Boolean((drafts[s.submissionId] ?? s.record?.recordText ?? '').trim())
+  ).length;
+
+  const infoRows = [
+    { '구분': '내보내기 일자', '내용': today },
+    {
+      '구분': '포함 범위',
+      '내용': `2026학년도 5학년 2학기 과학(아이스크림 1~3단원) — 총 ${submissions.length}명 (작성 ${writtenCount}명 / 교사검토완료 ${approvedCount}명)`,
+    },
+    {
+      '구분': '적용 기재요령',
+      '내용': '2026 초등 학교생활기록부 기재요령 (교과학습발달상황 — 성취수준 및 특기사항, p.100·p.150)',
+    },
+    {
+      '구분': '바이트 검산 기준',
+      '내용': '한글 3바이트, 영문·숫자·공백 1바이트, 엔터(줄바꿈) 1바이트 (2026 초등 기재요령 p.150 기준)',
+    },
+    {
+      '구분': '교사 목표 분량',
+      '내용': `약 ${settings.targetSentences}문장 / ${settings.targetMaxBytes}바이트 이내 (2026년 초등 성취수준 및 특기사항 공식 상한 제한 없음)`,
+    },
+    {
+      '구분': '필수 확인 사항',
+      '내용': '본 파일은 교사 정리·검토용이며 NEIS 자동 등록 파일이 아닙니다. 최종 입력 전 실제 수행과의 일치, 허위·과장 여부, 기재 금지 사항 준수 여부를 반드시 확인해 주세요.',
+    },
+  ];
+  const wsInfo = XLSX.utils.json_to_sheet(infoRows);
+  wsInfo['!cols'] = [{ wch: 22 }, { wch: 90 }];
+
+  XLSX.utils.book_append_sheet(wb, wsSummary, '학생별정리');
+  XLSX.utils.book_append_sheet(wb, wsDetail, '작성내역');
+  XLSX.utils.book_append_sheet(wb, wsInfo, '내보내기안내');
+
+  XLSX.writeFile(wb, `5-2_과학_교과학습발달상황_${today}.xlsx`);
+}
+
+export function exportRecordsToCsv(
+  submissions: Submission[],
+  drafts: Record<string, string>
+): void {
+  const headers = [
+    '학생코드',
+    '학반',
+    '번호',
+    '이름(교사확인용)',
+    '총점',
+    '만점',
+    '정답률(%)',
+    '성취수준',
+    '1단원',
+    '2단원',
+    '3단원',
+    '교과학습발달상황',
+    '문장수',
+    '글자수',
+    '나이스바이트',
+    '검토상태',
+  ];
+
+  const escapeCsv = (val: string | number) => {
+    const str = String(val ?? '');
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+
+  const rows = submissions.map((s) => {
+    const text = (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim();
+    const review =
+      !text
+        ? '미작성'
+        : s.record?.reviewStatus === 'approved'
+          ? '교사검토완료'
+          : '초안(검토필요)';
+    return [
+      getStudentCode(s),
+      s.className,
+      s.studentNumber,
+      s.studentName,
+      s.totalScore,
+      s.maxScore,
+      s.percentage,
+      s.achievementLevel,
+      s.unitScores[1] ?? '-',
+      s.unitScores[2] ?? '-',
+      s.unitScores[3] ?? '-',
+      text,
+      countSentences(text),
+      text.length,
+      countNeisBytes(text),
+      review,
+    ]
+      .map(escapeCsv)
+      .join(',');
+  });
+
+  const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `5-2_과학_교과학습발달상황_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}

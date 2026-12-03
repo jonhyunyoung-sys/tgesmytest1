@@ -1,0 +1,189 @@
+import type { SavedRecord, Submission } from '../types';
+
+const LOCAL_SUBMISSIONS_KEY = 'science_5_2_local_submissions_v1';
+
+export function loadLocalSubmissions(): Submission[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_SUBMISSIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Submission[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalSubmission(submission: Submission): void {
+  const existing = loadLocalSubmissions();
+  const idx = existing.findIndex((s) => s.submissionId === submission.submissionId);
+  if (idx >= 0) {
+    existing[idx] = submission;
+  } else {
+    existing.unshift(submission);
+  }
+  localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(existing));
+}
+
+export function updateLocalSubmissionRecord(
+  submissionId: string,
+  record: SavedRecord
+): void {
+  const existing = loadLocalSubmissions();
+  const idx = existing.findIndex((s) => s.submissionId === submissionId);
+  if (idx >= 0) {
+    existing[idx] = { ...existing[idx], record };
+    localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(existing));
+  }
+}
+
+export async function submitExamToSheets(
+  scriptUrl: string,
+  submission: Submission
+): Promise<{ ok: boolean; submissionId?: string; submittedAt?: string; error?: string }> {
+  // Always back up locally first
+  saveLocalSubmission({ ...submission, source: 'local' });
+
+  if (!scriptUrl.trim()) {
+    return {
+      ok: true,
+      submissionId: submission.submissionId,
+      submittedAt: submission.submittedAt,
+    };
+  }
+
+  try {
+    // Use text/plain to avoid CORS preflight failures with Google Apps Script Web Apps
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'submit',
+        ...submission,
+      }),
+    });
+
+    const data = (await res.json()) as {
+      ok: boolean;
+      submissionId?: string;
+      submittedAt?: string;
+      error?: string;
+    };
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Google Sheets 전송 실패(로컬에는 백업됨): ${String(err)}`,
+    };
+  }
+}
+
+export async function fetchSubmissionsFromSheets(
+  scriptUrl: string,
+  teacherPin: string
+): Promise<{ ok: boolean; submissions?: Submission[]; error?: string }> {
+  if (!scriptUrl.trim()) {
+    return { ok: false, error: 'Google Apps Script 웹 앱 URL이 설정되지 않았습니다.' };
+  }
+
+  try {
+    const url = new URL(scriptUrl.trim());
+    url.searchParams.set('action', 'list');
+    url.searchParams.set('teacherPin', teacherPin);
+
+    const res = await fetch(url.toString(), { method: 'GET' });
+    const data = (await res.json()) as {
+      ok: boolean;
+      submissions?: Submission[];
+      error?: string;
+    };
+
+    if (!data.ok) {
+      return { ok: false, error: data.error || '결과를 불러오지 못했습니다.' };
+    }
+
+    const withSource = (data.submissions ?? []).map((s) => ({
+      ...s,
+      source: 'sheets' as const,
+    }));
+    return { ok: true, submissions: withSource };
+  } catch (err) {
+    return { ok: false, error: `Google Sheets 연결 오류: ${String(err)}` };
+  }
+}
+
+export async function saveRecordToSheets(
+  scriptUrl: string,
+  teacherPin: string,
+  submission: Submission,
+  recordText: string,
+  generationMethod: SavedRecord['generationMethod'],
+  reviewStatus: SavedRecord['reviewStatus'] = 'draft'
+): Promise<{ ok: boolean; updatedAt?: string; error?: string }> {
+  const now = new Date().toLocaleString('ko-KR');
+  updateLocalSubmissionRecord(submission.submissionId, {
+    updatedAt: now,
+    recordText,
+    generationMethod,
+    reviewStatus,
+  });
+
+  if (!scriptUrl.trim()) {
+    return { ok: true, updatedAt: now };
+  }
+
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'save_record',
+        teacherPin,
+        submissionId: submission.submissionId,
+        className: submission.className,
+        studentNumber: submission.studentNumber,
+        studentName: submission.studentName,
+        achievementLevel: submission.achievementLevel,
+        recordText,
+        generationMethod: `${generationMethod}/${reviewStatus}`,
+      }),
+    });
+    return (await res.json()) as { ok: boolean; updatedAt?: string; error?: string };
+  } catch (err) {
+    return { ok: false, error: `Google Sheets 저장 실패: ${String(err)}` };
+  }
+}
+
+export async function updateScoreInSheets(
+  scriptUrl: string,
+  teacherPin: string,
+  submission: Submission
+): Promise<{ ok: boolean; error?: string }> {
+  saveLocalSubmission(submission);
+
+  if (!scriptUrl.trim()) {
+    return { ok: true };
+  }
+
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'update_score',
+        teacherPin,
+        submissionId: submission.submissionId,
+        totalScore: submission.totalScore,
+        maxScore: submission.maxScore,
+        percentage: submission.percentage,
+        achievementLevel: submission.achievementLevel,
+        unitScores: submission.unitScores,
+        standardSummary: submission.standardSummary,
+        answers: submission.answers,
+        gradingStatus: submission.gradingStatus,
+      }),
+    });
+    return (await res.json()) as { ok: boolean; error?: string };
+  } catch (err) {
+    return { ok: false, error: `점수 반영 실패: ${String(err)}` };
+  }
+}

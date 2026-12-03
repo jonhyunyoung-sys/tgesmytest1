@@ -1,0 +1,41 @@
+{
+  "projectName": "5-2 과학 교과 평가 웹앱",
+  "curriculum": {
+    "version": "2022 개정",
+    "publisher": "아이스크림 미디어",
+    "grade": 5,
+    "semester": 2,
+    "units": [1, 2, 3]
+  },
+  "examSettings": {
+    "timeLimitMinutes": null,
+    "allowRetry": false,
+    "showResultToStudent": false,
+    "studentIdentifier": "number_and_name",
+    "_studentIdentifierOptions": ["number_and_name", "number_only", "code"]
+  },
+  "achievementLevels": [
+    { "id": "A", "label": "매우 잘함", "minPercent": 85 },
+    { "id": "B", "label": "잘함", "minPercent": 70 },
+    { "id": "C", "label": "보통", "minPercent": 50 },
+    { "id": "D", "label": "노력 요함", "minPercent": 0 }
+  ],
+  "storageMode": "google_sheets",
+  "_storageModeOptions": ["google_sheets", "firebase", "supabase", "local_file"],
+  "googleSheets": {
+    "webAppUrl": "",
+    "sheetNames": {
+      "submissions": "응시결과",
+      "records": "교과학습발달사항"
+    }
+  },
+  "recordGeneration": {
+    "mode": "hybrid",
+    "_modeOptions": ["prompt_export_only", "api_direct", "hybrid"],
+    "provider": "openai",
+    "model": "gpt-4o-mini",
+    "targetMaxChars": 350,
+    "endingStyle": "명사형 종결(~함, ~임)",
+    "combineUnitsIntoOneParagraph": true
+  }
+}
