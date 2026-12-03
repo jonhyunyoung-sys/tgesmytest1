@@ -20,6 +20,7 @@ import {
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
 } from '../data/chatbotKnowledge';
 import { testAiApiConnection } from '../lib/recordGenerator';
+import { fetchSubmissionsFromSheets } from '../lib/sheetsApi';
 import {
   resetTeacherPasswordToDefault,
   updateTeacherPassword,
@@ -34,8 +35,12 @@ interface SettingsModalProps {
 
 export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
   const [draft, setDraft] = useState<TeacherSettings>(settings);
-  const [showPin, setShowPin] = useState(false);
+  const [showPin, setShowPin] = useState(true);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [testingSheet, setTestingSheet] = useState(false);
+  const [sheetTestResult, setSheetTestResult] = useState<{ ok: boolean; message: string } | null>(
+    null
+  );
   const [testingApi, setTestingApi] = useState(false);
   const [apiTestResult, setApiTestResult] = useState<{ ok: boolean; message: string } | null>(
     null
@@ -43,20 +48,56 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
   const [newDashboardPw, setNewDashboardPw] = useState('');
   const [pwNotice, setPwNotice] = useState('');
 
+  const buildCleanedDraft = (): TeacherSettings => ({
+    ...draft,
+    googleScriptUrl: draft.googleScriptUrl.trim(),
+    teacherPin: draft.teacherPin.trim(),
+    examAccessCode: draft.examAccessCode.trim(),
+    geminiApiKey: draft.geminiApiKey.trim(),
+    customApiBaseUrl: draft.customApiBaseUrl.trim(),
+    customApiKey: draft.customApiKey.trim(),
+    customModel: draft.customModel.trim(),
+    openaiApiKey: draft.openaiApiKey.trim(),
+  });
+
+  const handleTestSheetConnection = async () => {
+    const cleaned = buildCleanedDraft();
+    setDraft(cleaned);
+    onSave(cleaned);
+    setTestingSheet(true);
+    setSheetTestResult(null);
+    const res = await fetchSubmissionsFromSheets(cleaned.googleScriptUrl, cleaned.teacherPin);
+    setTestingSheet(false);
+    if (res.ok) {
+      setSheetTestResult({
+        ok: true,
+        message: `Google Sheets 연결 성공! (비밀번호 [${cleaned.teacherPin}] 저장 완료 · 현재 응시자 ${res.submissions?.length ?? 0}명)`,
+      });
+    } else {
+      setSheetTestResult({
+        ok: false,
+        message: `${res.error || '연결 실패'} (현재 저장·전송한 비밀번호: [${cleaned.teacherPin || '비어 있음'}] — Apps Script Code.gs 상단의 TEACHER_PIN이 따옴표 포함 '${cleaned.teacherPin}'인지, 수정 후 '배포 관리 → 새 버전' 배포를 했는지 확인하세요.)`,
+      });
+    }
+  };
+
   const handleTestAiConnection = async () => {
+    const cleaned = buildCleanedDraft();
+    setDraft(cleaned);
     setTestingApi(true);
     setApiTestResult(null);
-    const res = await testAiApiConnection(draft);
+    const res = await testAiApiConnection(cleaned);
     setTestingApi(false);
     setApiTestResult(res);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleaned = buildCleanedDraft();
     if (newDashboardPw.trim().length > 0) {
       await updateTeacherPassword(newDashboardPw.trim());
     }
-    onSave(draft);
+    onSave(cleaned);
     onClose();
   };
 
@@ -88,19 +129,35 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6 p-6">
+        <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-6 p-6">
           {/* Google Sheets (방식 1) */}
           <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex items-center gap-2 font-semibold text-slate-800">
-              <Database className="h-4 w-4 text-emerald-600" />
-              <span>1. Google Sheets 연동 (방식 1)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-slate-800">
+                <Database className="h-4 w-4 text-emerald-600" />
+                <span>1. Google Sheets 연동 (방식 1)</span>
+              </div>
+              <button
+                type="button"
+                disabled={testingSheet}
+                onClick={handleTestSheetConnection}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                {testingSheet ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-3 w-3" />
+                )}
+                {testingSheet ? '연결 확인 중...' : '시트 연결 확인 & 즉시 저장'}
+              </button>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 Google Apps Script 웹 앱 URL
               </label>
               <input
-                type="url"
+                type="text"
+                autoComplete="off"
                 value={draft.googleScriptUrl}
                 onChange={(e) => setDraft({ ...draft, googleScriptUrl: e.target.value })}
                 placeholder="https://script.google.com/macros/s/.../exec"
@@ -118,10 +175,15 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
               <div className="flex max-w-xs items-center gap-1.5">
                 <input
                   type={showPin ? 'text' : 'password'}
+                  name="sheets_teacher_pin_custom"
+                  autoComplete="new-password"
                   value={draft.teacherPin}
-                  onChange={(e) => setDraft({ ...draft, teacherPin: e.target.value })}
+                  onChange={(e) => {
+                    setDraft({ ...draft, teacherPin: e.target.value });
+                    setSheetTestResult(null);
+                  }}
                   placeholder="예: 5200"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-semibold focus:border-blue-500 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -134,9 +196,20 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
                 ※ Apps Script 편집기 <code>Code.gs</code> 상단의 <code>TEACHER_PIN</code> 값과
-                정확히 일치해야 합니다. (기본 코드를 그대로 배포했다면 <code>5200</code>을
-                입력하세요.)
+                정확히 일치해야 합니다. 입력 후 오른쪽 위{' '}
+                <strong>시트 연결 확인 & 즉시 저장</strong> 버튼을 누르면 바로 검증·저장됩니다.
               </p>
+              {sheetTestResult && (
+                <p
+                  className={`mt-2 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    sheetTestResult.ok
+                      ? 'bg-emerald-100 text-emerald-900'
+                      : 'bg-red-50 text-red-700'
+                  }`}
+                >
+                  {sheetTestResult.message}
+                </p>
+              )}
             </div>
           </section>
 
@@ -160,14 +233,35 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 새 비밀번호 (변경할 때만 입력 · 현재 브라우저에 SHA-256 해시로 보관)
               </label>
-              <input
-                type="password"
-                value={newDashboardPw}
-                onChange={(e) => setNewDashboardPw(e.target.value)}
-                placeholder="변경하지 않으려면 비워 두세요"
-                className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-              />
-              {pwNotice && <p className="mt-1 text-xs text-emerald-700">{pwNotice}</p>}
+              <div className="flex max-w-md flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  name="dashboard_new_password_custom"
+                  autoComplete="new-password"
+                  value={newDashboardPw}
+                  onChange={(e) => {
+                    setNewDashboardPw(e.target.value);
+                    setPwNotice('');
+                  }}
+                  placeholder="변경하지 않으려면 비워 두세요"
+                  className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!newDashboardPw.trim()}
+                  onClick={async () => {
+                    const nextPw = newDashboardPw.trim();
+                    if (!nextPw) return;
+                    await updateTeacherPassword(nextPw);
+                    setNewDashboardPw('');
+                    setPwNotice('교사 대시보드 접속 비밀번호가 즉시 변경·저장되었습니다.');
+                  }}
+                  className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-40"
+                >
+                  즉시 변경
+                </button>
+              </div>
+              {pwNotice && <p className="mt-1 text-xs font-medium text-emerald-700">{pwNotice}</p>}
             </div>
           </section>
 
@@ -342,7 +436,8 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
                         API Base URL (OpenAI 호환 /v1 주소)
                       </label>
                       <input
-                        type="url"
+                        type="text"
+                        autoComplete="off"
                         value={draft.customApiBaseUrl}
                         onChange={(e) => setDraft({ ...draft, customApiBaseUrl: e.target.value })}
                         placeholder="http://localhost:8045/v1 또는 https://openrouter.ai/api/v1"
@@ -497,7 +592,7 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+          <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur-xs">
             <button
               type="button"
               onClick={onClose}
