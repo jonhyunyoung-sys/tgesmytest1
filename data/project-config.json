@@ -22,7 +22,7 @@
   "storageMode": "google_sheets",
   "_storageModeOptions": ["google_sheets", "firebase", "supabase", "local_file"],
   "googleSheets": {
-    "webAppUrl": "",
+    "webAppUrl": "https://script.google.com/macros/s/AKfycbz7B5Loa1qNG5RmlQRhT0XgtiRiDSQTxUQTSZRVAoFfssSjJj2NQ9m0WYnwwtQXgM04yw/exec",
     "sheetNames": {
       "submissions": "응시결과",
       "records": "교과학습발달사항"

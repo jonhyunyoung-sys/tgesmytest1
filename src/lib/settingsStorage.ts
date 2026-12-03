@@ -1,3 +1,4 @@
+import projectConfigJson from '../../data/project-config.json';
 import {
   CHATBOT_INSTRUCTIONS_RAW,
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
@@ -7,9 +8,14 @@ import type { TeacherSettings } from '../types';
 const SETTINGS_STORAGE_KEY = 'science_5_2_teacher_settings_v2';
 
 export function getDefaultSettings(): TeacherSettings {
+  const configuredUrl =
+    (import.meta.env.VITE_GOOGLE_SCRIPT_URL as string) ||
+    projectConfigJson.googleSheets?.webAppUrl ||
+    '';
+
   return {
-    googleScriptUrl: (import.meta.env.VITE_GOOGLE_SCRIPT_URL as string) || '',
-    teacherPin: '5200',
+    googleScriptUrl: configuredUrl,
+    teacherPin: '',
     openaiApiKey: '',
     openaiModel: 'gpt-4o-mini',
     chatbotInstructions: CHATBOT_INSTRUCTIONS_RAW,
