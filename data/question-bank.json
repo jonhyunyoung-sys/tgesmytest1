@@ -1,0 +1,1759 @@
+{
+  "version": "1.0",
+  "examTitle": "5학년 2학기 과학 교과 평가 (아이스크림 1~3단원)",
+  "curriculum": "2022 개정 교육과정 · 초등학교 5학년 2학기 과학 (1~3단원)",
+  "presets": [
+    {
+      "id": "default_20",
+      "title": "종합 평가 기본 세트 (20문항 · 100점)",
+      "description": "1~3단원 10개 성취기준별 2문항씩 균형 배치 (객관식 10 · O/X 4 · 단답형 3 · 서술형 3)",
+      "questionIds": [
+        "Q01",
+        "Q04",
+        "Q08",
+        "Q12",
+        "Q13",
+        "Q17",
+        "Q19",
+        "Q23",
+        "Q26",
+        "Q28",
+        "Q32",
+        "Q36",
+        "Q37",
+        "Q39",
+        "Q44",
+        "Q45",
+        "Q51",
+        "Q52",
+        "Q57",
+        "Q60"
+      ]
+    },
+    {
+      "id": "unit_1",
+      "title": "1단원 집중 평가 — 혼합물의 분리 (18문항)",
+      "description": "[6과05-01]~[6과05-03] 기초·표준·심화 및 서술형 전체",
+      "questionIds": [
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q04",
+        "Q05",
+        "Q06",
+        "Q07",
+        "Q08",
+        "Q09",
+        "Q10",
+        "Q11",
+        "Q12",
+        "Q13",
+        "Q14",
+        "Q15",
+        "Q16",
+        "Q17",
+        "Q18"
+      ]
+    },
+    {
+      "id": "unit_2",
+      "title": "2단원 집중 평가 — 날씨와 우리 생활 (18문항)",
+      "description": "[6과06-01]~[6과06-03] 기초·표준·심화 및 서술형 전체",
+      "questionIds": [
+        "Q19",
+        "Q20",
+        "Q21",
+        "Q22",
+        "Q23",
+        "Q24",
+        "Q25",
+        "Q26",
+        "Q27",
+        "Q28",
+        "Q29",
+        "Q30",
+        "Q31",
+        "Q32",
+        "Q33",
+        "Q34",
+        "Q35",
+        "Q36"
+      ]
+    },
+    {
+      "id": "unit_3",
+      "title": "3단원 집중 평가 — 열과 우리 생활 (24문항)",
+      "description": "[6과07-01]~[6과07-04] 기초·표준·심화 및 서술형 전체",
+      "questionIds": [
+        "Q37",
+        "Q38",
+        "Q39",
+        "Q40",
+        "Q41",
+        "Q42",
+        "Q43",
+        "Q44",
+        "Q45",
+        "Q46",
+        "Q47",
+        "Q48",
+        "Q49",
+        "Q50",
+        "Q51",
+        "Q52",
+        "Q53",
+        "Q54",
+        "Q55",
+        "Q56",
+        "Q57",
+        "Q58",
+        "Q59",
+        "Q60"
+      ]
+    },
+    {
+      "id": "all_60",
+      "title": "전체 문제은행 (60문항)",
+      "description": "1~3단원 10개 성취기준 전체 60문항 (객관식 30 · O/X 10 · 단답형 10 · 서술형 10)",
+      "questionIds": [
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q04",
+        "Q05",
+        "Q06",
+        "Q07",
+        "Q08",
+        "Q09",
+        "Q10",
+        "Q11",
+        "Q12",
+        "Q13",
+        "Q14",
+        "Q15",
+        "Q16",
+        "Q17",
+        "Q18",
+        "Q19",
+        "Q20",
+        "Q21",
+        "Q22",
+        "Q23",
+        "Q24",
+        "Q25",
+        "Q26",
+        "Q27",
+        "Q28",
+        "Q29",
+        "Q30",
+        "Q31",
+        "Q32",
+        "Q33",
+        "Q34",
+        "Q35",
+        "Q36",
+        "Q37",
+        "Q38",
+        "Q39",
+        "Q40",
+        "Q41",
+        "Q42",
+        "Q43",
+        "Q44",
+        "Q45",
+        "Q46",
+        "Q47",
+        "Q48",
+        "Q49",
+        "Q50",
+        "Q51",
+        "Q52",
+        "Q53",
+        "Q54",
+        "Q55",
+        "Q56",
+        "Q57",
+        "Q58",
+        "Q59",
+        "Q60"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "두 가지 이상의 물질이 각각의 성질이 변하지 않은 채 섞여 있는 것을 무엇이라고 하며, 그 예로 알맞은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "혼합물 — 사탕수수, 흙탕물",
+        "순물질 — 공기, 소금물",
+        "혼합물 — 순수한 금, 산소",
+        "용액 — 모래와 자갈"
+      ],
+      "answer": 0,
+      "explanation": "혼합물은 두 가지 이상의 물질이 본래 성질을 유지한 채 섞여 있는 물질이며 사탕수수·흙탕물·공기·소금물 등이 해당합니다.",
+      "recordTag": "혼합물의 의미와 생활 속 예시 파악",
+      "linkedCommentIds": [
+        "C-0501-L1",
+        "C-0501-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q02",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "category": "지식·이해",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 모래와 자갈처럼 알갱이의 크기가 다른 고체 혼합물을 체로 걸렀을 때, 체의 눈 크기보다 작은 알갱이는 체 위에 남고 큰 알갱이가 아래로 빠져나간다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "체의 눈 크기보다 큰 알갱이(자갈)가 체 위에 남고, 눈 크기보다 작은 알갱이(모래)가 아래로 빠져나갑니다.",
+      "recordTag": "체의 눈 크기와 고체 알갱이 크기 관계 판별",
+      "linkedCommentIds": [
+        "C-0501-M2",
+        "C-0501-L2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q03",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "비커에 담긴 물과 기름의 혼합물을 분리하는 방법으로 가장 알맞은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "기름이 물 위에 뜨므로 스포이트로 위층의 기름을 조심스럽게 빨아들여 옮긴다.",
+        "물이 기름 위에 뜨므로 스포이트로 위층의 물을 먼저 덜어 낸다.",
+        "체의 눈 크기를 이용해 기름 알갱이만 체 위에 걸러 낸다.",
+        "자석을 비커 벽에 대어 기름만 끌어당겨 분리한다."
+      ],
+      "answer": 0,
+      "explanation": "물과 기름은 골고루 섞이지 않고 기름이 위층에 뜨므로 스포이트나 흡착포로 위층의 기름을 분리할 수 있습니다.",
+      "recordTag": "물과 기름 혼합물의 층 나뉨과 스포이트 분리 방법 이해",
+      "linkedCommentIds": [
+        "C-0501-M3",
+        "C-0501-L3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q04",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "category": "가치·태도",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "페트리 접시에 얇게 퍼진 기름이나 바다에 유출된 기름을 기름만 빨아들이는 성질을 이용해 제거할 때 사용하는 도구를 세 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "흡착포",
+        "기름흡착포"
+      ],
+      "explanation": "넓고 얕게 퍼진 기름막이나 바다에 유출된 기름은 기름을 잘 흡수하는 흡착포를 이용해 분리합니다.",
+      "recordTag": "상황에 맞는 액체 분리 도구(흡착포) 파악",
+      "linkedCommentIds": [
+        "C-0501-H3",
+        "C-0501-H4"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q05",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[탐구 설계] 알갱이 크기가 '팥 > 쌀 > 좁쌀' 순으로 다른 세 고체 혼합물을 눈이 큰 체(A)와 눈이 작은 체(B)로 분리하려고 합니다. 가장 효율적인 순서와 결과로 옳은 것은?",
+      "image": null,
+      "choices": [
+        "먼저 눈이 큰 체(A)로 팥을 걸러 낸 뒤, 아래로 빠진 쌀과 좁쌀을 눈이 작은 체(B)로 걸러 쌀과 좁쌀을 분리한다.",
+        "먼저 눈이 작은 체(B)로 걸러 팥만 아래로 빠지게 한 뒤, 체 위에 남은 쌀과 좁쌀을 손으로 고른다.",
+        "두 체의 순서를 어떻게 바꾸어도 체 위에 남는 알갱이는 항상 똑같다.",
+        "눈이 큰 체(A) 하나만 두 번 흔들면 세 가지 물질이 모두 따로 분리된다."
+      ],
+      "answer": 0,
+      "explanation": "눈이 큰 체를 먼저 써서 가장 큰 팥을 분리한 다음, 남은 혼합물을 눈이 작은 체로 거르면 3가지 고체를 단계별로 깔끔하게 분리할 수 있습니다.",
+      "recordTag": "두 종류의 체를 활용한 다단계 고체 혼합물 분리 설계",
+      "linkedCommentIds": [
+        "C-0501-H2",
+        "C-0501-H1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q06",
+      "unitNumber": 1,
+      "standardCode": "6과05-01",
+      "category": "과정·기능",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "비커에 담긴 물과 기름의 혼합물과, 페트리 접시에 얇고 넓게 퍼진 기름막을 각각 분리할 때 어떤 도구를 쓰면 더 알맞은지 선택하고, 그렇게 생각한 까닭을 물과 기름의 성질과 연결해 써 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "스포이트",
+          "흡착포",
+          "섞이지 않",
+          "위층",
+          "얇"
+        ],
+        "sampleAnswer": "물과 기름은 골고루 섞이지 않고 기름이 물 위에 뜹니다. 깊은 비커에서는 기름층이 뚜렷하므로 스포이트로 위층 기름을 빨아들이는 것이 알맞고, 페트리 접시에 얇게 퍼진 기름은 스포이트로 빨아들이기 어려우므로 기름만 흡수하는 흡착포를 쓰는 것이 알맞습니다.",
+        "scoringGuide": "상(8~9점): 두 도구를 상황에 맞게 고르고 섞이지 않는 성질+두께/형태 근거 제시 | 중(5~7점): 도구 2가지는 맞으나 까닭 설명 부족 | 하(1~4점): 도구 1가지만 제시"
+      },
+      "recordTag": "상황에 맞는 액체 혼합물 분리 도구 선택 및 과학적 근거 서술",
+      "linkedCommentIds": [
+        "C-0501-H3",
+        "C-0501-H4"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q07",
+      "unitNumber": 1,
+      "standardCode": "6과05-02",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "소금과 모래가 섞인 혼합물을 분리할 때 가장 먼저 이용하는 두 물질의 성질 차이는 무엇인가요?",
+      "image": null,
+      "choices": [
+        "물에 용해되는(녹는) 성질의 차이",
+        "자석에 붙는 성질의 차이",
+        "색깔의 차이",
+        "냄새의 차이"
+      ],
+      "answer": 0,
+      "explanation": "소금은 물에 잘 녹고(용해), 모래는 물에 녹지 않는 성질의 차이를 이용해 분리합니다.",
+      "recordTag": "소금과 모래의 용해 성질 차이 이해",
+      "linkedCommentIds": [
+        "C-0502-L1",
+        "C-0502-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q08",
+      "unitNumber": 1,
+      "standardCode": "6과05-02",
+      "category": "과정·기능",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 소금과 모래의 혼합물을 물에 녹여 거름 장치로 거르면 물에 녹은 소금은 거름종이 위에 남고, 물에 녹지 않는 모래가 거름종이를 빠져나간다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "물에 녹지 않는 모래가 거름종이 위에 남고, 물에 녹은 소금물이 거름종이를 빠져나갑니다.",
+      "recordTag": "거름 과정에서 걸러지는 물질과 통과하는 물질 구별",
+      "linkedCommentIds": [
+        "C-0502-M1",
+        "C-0502-L2"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q09",
+      "unitNumber": 1,
+      "standardCode": "6과05-02",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "소금과 모래의 혼합물을 거름 장치로 거를 때의 올바른 실험 방법으로 옳지 않은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "혼합물을 거름종이 끝까지 가득 차도록 빠르게 한꺼번에 붓는다.",
+        "깔때기에 물을 소량 묻혀 거름종이를 깔때기 안쪽에 밀착시킨다.",
+        "혼합물이 튀거나 넘치지 않도록 유리 막대를 대고 천천히 흘려보낸다.",
+        "깔때기 끝부분을 아래 비커 안쪽 벽면에 닿게 설치한다."
+      ],
+      "answer": 0,
+      "explanation": "거름종이 위로 넘치지 않도록 유리 막대를 타고 천천히 조금씩 부어야 정확하게 거를 수 있습니다.",
+      "recordTag": "거름 장치의 올바른 조작 방법 파악",
+      "linkedCommentIds": [
+        "C-0502-H2",
+        "C-0502-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q10",
+      "unitNumber": 1,
+      "standardCode": "6과05-02",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "거름종이를 통과한 소금물을 증발 접시에 담아 가열해 물을 날려 보내고 하얀 소금 결정을 얻는 과정을 두 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "증발",
+        "증발법"
+      ],
+      "explanation": "물을 가열해 수증기로 날려 보내고 물에 녹아 있던 고체(소금)를 분리하는 과정을 '증발'이라고 합니다.",
+      "recordTag": "증발을 통한 용해된 고체 물질 분리 개념 파악",
+      "linkedCommentIds": [
+        "C-0502-M1",
+        "C-0502-H1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q11",
+      "unitNumber": 1,
+      "standardCode": "6과05-02",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[원리 적용] 염전에서 바닷물로 소금을 얻는 과정과 전통 장(된장·간장)을 만들 때 메주를 건져 내는 과정에 각각 적용된 혼합물 분리 원리를 바르게 짝지은 것은?",
+      "image": null,
+      "choices": [
+        "염전: 증발 / 메주 건지기: 거름",
+        "염전: 거름 / 메주 건지기: 증발",
+        "염전: 체로 거르기 / 메주 건지기: 자석 분리",
+        "염전: 층 나뉨 / 메주 건지기: 증발"
+      ],
+      "answer": 0,
+      "explanation": "염전은 햇빛과 바람으로 바닷물의 물을 증발시켜 소금을 얻고, 메주를 건져 된장과 간장을 나누는 과정은 거름 원리를 이용합니다.",
+      "recordTag": "염전과 전통 장 만들기에 용해·거름·증발 원리 적용",
+      "linkedCommentIds": [
+        "C-0502-H3",
+        "C-0502-L3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q12",
+      "unitNumber": 1,
+      "standardCode": "6과05-02",
+      "category": "과정·기능",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "소금과 모래가 섞인 혼합물을 분리할 때 '거름' 단계를 빼먹고 바로 물에 녹인 채로 가열(증발)하면 어떤 결과가 나오는지 쓰고, 소금과 모래를 각각 깨끗하게 분리하기 위한 올바른 순서와 가열 시 주의할 안전 수칙 1가지를 함께 써 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "모래",
+          "소금",
+          "섞여",
+          "물에 녹이",
+          "거름",
+          "증발",
+          "보안경",
+          "면장갑",
+          "온도"
+        ],
+        "sampleAnswer": "거름 단계를 빼고 바로 증발시키면 물만 날아가고 모래와 소금이 다시 섞인 채 남게 됩니다. 따라서 '물에 녹이기 → 거름 장치로 모래 분리 → 증발 장치로 소금 분리' 순서로 해야 하며, 가열할 때는 보안경과 면장갑을 착용하고 소금물이 튀지 않도록 온도를 알맞게 조절해야 합니다.",
+        "scoringGuide": "상(8~9점): 거름 생략 결과+3단계 순서+안전 수칙 모두 정확 | 중(5~7점): 순서와 결과는 맞으나 안전 수칙 누락 또는 부분 미흡 | 하(1~4점): 일부 단계만 서술"
+      },
+      "recordTag": "용해·거름·증발 단계의 필요성 추론 및 가열 안전 수칙 서술",
+      "linkedCommentIds": [
+        "C-0502-H2",
+        "C-0502-H4"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q13",
+      "unitNumber": 1,
+      "standardCode": "6과05-03",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "다음 중 지속가능한 삶을 위해 혼합물의 분리 원리를 이용한 과학기술 장치로 알맞은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "휴대용 정수 장치, 공기 청정기, 해수 담수화 장치",
+        "돋보기, 자, 연필깎이",
+        "망원경, 나침반, 시계",
+        "풍선, 줄넘기, 주사위"
+      ],
+      "answer": 0,
+      "explanation": "정수 장치·공기 청정기·해수 담수화 장치·폐기물 선별 장치·하수 처리 시설은 모두 혼합물 분리 기술을 이용합니다.",
+      "recordTag": "생활 속 혼합물 분리 과학기술 장치 인식",
+      "linkedCommentIds": [
+        "C-0503-L1",
+        "C-0503-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q14",
+      "unitNumber": 1,
+      "standardCode": "6과05-03",
+      "category": "가치·태도",
+      "type": "true_false",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "[O/X] 우리가 일상에서 하는 재활용품 분리배출과 버려진 페트병에 새 기능을 더하는 새활용은 혼합물 분리와 자원 순환을 통해 지속가능한 삶에 기여한다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 0,
+      "explanation": "분리배출과 새활용은 폐기물을 줄이고 한정된 자원을 효율적으로 재사용하게 하여 지속가능한 삶에 기여합니다.",
+      "recordTag": "재활용 분리배출과 새활용의 환경적 가치 인식",
+      "linkedCommentIds": [
+        "C-0503-H3",
+        "C-0503-M3",
+        "C-0503-L4"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q15",
+      "unitNumber": 1,
+      "standardCode": "6과05-03",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "바닷물에서 소금 성분을 분리해 사람이 마실 수 있는 물(식수)을 얻는 장치와 그 필요성으로 가장 옳은 것은?",
+      "image": null,
+      "choices": [
+        "해수 담수화 장치 — 물 부족 지역에서 깨끗한 식수를 얻기 위해 필요하다.",
+        "공기 청정기 — 바닷물 속 미세먼지를 자석으로 끌어내기 위해 필요하다.",
+        "인공지능 폐기물 선별 장치 — 바닷물에서 쇠붙이만 녹이기 위해 필요하다.",
+        "새활용 전등 — 바닷물을 얼려 전기를 만들기 위해 필요하다."
+      ],
+      "answer": 0,
+      "explanation": "해수 담수화 장치는 바닷물에서 소금과 이물질을 분리해 마실 수 있는 물로 정화하여 물 부족 문제 해결에 기여합니다.",
+      "recordTag": "해수 담수화 장치의 원리와 필요성 이해",
+      "linkedCommentIds": [
+        "C-0503-H1",
+        "C-0503-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q16",
+      "unitNumber": 1,
+      "standardCode": "6과05-03",
+      "category": "가치·태도",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "버려지는 물건(예: 페트병)에 아이디어나 디자인을 더해 원래보다 새로운 가치와 기능을 가진 물건(예: 파티용 전등)으로 다시 만드는 친환경 실천을 세 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "새활용",
+        "업사이클",
+        "업사이클링"
+      ],
+      "explanation": "버려지는 물건에 새로운 디자인과 기능을 더해 가치를 높이는 활동을 '새활용'이라고 합니다.",
+      "recordTag": "새활용 개념과 친환경 실천 이해",
+      "linkedCommentIds": [
+        "C-0503-M3",
+        "C-0503-H3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q17",
+      "unitNumber": 1,
+      "standardCode": "6과05-03",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[원리 분류] 다음 혼합물 분리 장치와 주로 이용하는 분리 원리가 바르게 연결되지 않은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "공기 청정기 — 물을 증발시켜 먼지를 녹이는 원리",
+        "휴대용 정수 장치 — 크기가 다른 필터·층으로 오염 물질을 거르는 원리",
+        "인공지능 재활용 선별 장치 — 재질과 성질에 따라 자원을 분류하는 원리",
+        "하수 처리 시설 — 큰 쓰레기를 거르고 가라앉혀 오염 물질을 분리하는 원리"
+      ],
+      "answer": 0,
+      "explanation": "공기 청정기는 공기 중의 미세먼지 등 이물질을 필터로 걸러 내는 '거름' 원리를 이용합니다.",
+      "recordTag": "과학기술 분리 장치와 실험 속 분리 원리 연계 분류",
+      "linkedCommentIds": [
+        "C-0503-H1",
+        "C-0503-H2"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q18",
+      "unitNumber": 1,
+      "standardCode": "6과05-03",
+      "category": "가치·태도",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "지속가능한 삶을 위해 혼합물 분리 기술을 사용하는 장치(정수 장치, 해수 담수화 장치, 공기 청정기, 폐기물 선별 장치, 하수 처리 시설 중) 한 가지를 골라 ① 어떤 분리 원리가 쓰이는지 ② 우리 삶과 환경에 어떤 도움을 주는지 구체적으로 설명해 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "원리",
+          "거름",
+          "증발",
+          "분리",
+          "환경",
+          "자원",
+          "식수",
+          "오염",
+          "지속가능"
+        ],
+        "sampleAnswer": "인공지능 폐기물 선별 장치는 섞여 있는 쓰레기에서 플라스틱, 캔, 종이 등을 재질과 성질에 따라 빠르게 분류하는 혼합물 분리 원리를 이용합니다. 이를 통해 재활용률을 높여 한정된 자원을 절약하고 쓰레기 매립으로 인한 환경오염을 줄여 지속가능한 삶에 기여합니다.",
+        "scoringGuide": "상(8~9점): 장치명+구체적 분리 원리+환경/삶 기여도 모두 논리적 서술 | 중(5~7점): 장치와 도움은 썼으나 분리 원리 설명 부족 | 하(1~4점): 장치 이름이나 단편적 기능만 서술"
+      },
+      "recordTag": "혼합물 분리 장치의 원리와 지속가능한 삶 기여도 설명",
+      "linkedCommentIds": [
+        "C-0503-H2",
+        "C-0503-H3",
+        "C-0503-H4"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q19",
+      "unitNumber": 2,
+      "standardCode": "6과06-01",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "날씨를 표현할 때 사용하는 대표적인 5가지 기상 요소로 바르게 묶인 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "기온, 바람, 습도, 구름의 양, 강수량",
+        "기온, 지진, 화산, 파도, 밀물",
+        "무게, 길이, 부피, 넓이, 속력",
+        "혼합물, 용해, 거름, 증발, 단열"
+      ],
+      "answer": 0,
+      "explanation": "날씨를 표현하는 대표적인 기상 요소는 기온, 바람, 습도, 구름의 양, 강수량입니다.",
+      "recordTag": "5대 기상 요소 종류 파악",
+      "linkedCommentIds": [
+        "C-0601-L1",
+        "C-0601-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q20",
+      "unitNumber": 2,
+      "standardCode": "6과06-01",
+      "category": "지식·이해",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 공기 중에 수증기가 포함된 정도를 '습도'라고 하며, 여러 날의 기상 자료를 비교하면 비가 오는 날은 대체로 맑은 날보다 습도가 높다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 0,
+      "explanation": "습도는 공기 중 수증기가 포함된 정도이며, 비가 오는 날은 맑은 날보다 습도가 높고 구름이 많아 하루 기온 변화(일교차)가 작습니다.",
+      "recordTag": "습도 개념과 비 오는 날의 기상 특징 판별",
+      "linkedCommentIds": [
+        "C-0601-M1",
+        "C-0601-H1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q21",
+      "unitNumber": 2,
+      "standardCode": "6과06-01",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "기상 요소 중 '바람'과 '강수량'이 각각 무엇을 나타내는지 바르게 짝지은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "바람: 공기가 불어오는 방향과 빠르기 / 강수량: 비나 눈 등이 내린 정도",
+        "바람: 공기의 따뜻하고 차가운 정도 / 강수량: 하늘에 떠 있는 구름의 양",
+        "바람: 공기 중 수증기가 포함된 정도 / 강수량: 공기의 무게",
+        "바람: 하늘이 맑거나 흐린 정도 / 강수량: 하루 중 가장 높은 기온"
+      ],
+      "answer": 0,
+      "explanation": "바람은 불어오는 방향과 빠르기로 공기의 움직임을 나타내고, 강수량은 비나 눈 등이 내린 양을 나타냅니다.",
+      "recordTag": "기상 요소별 의미 정확히 구분",
+      "linkedCommentIds": [
+        "C-0601-M1",
+        "C-0601-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q22",
+      "unitNumber": 2,
+      "standardCode": "6과06-01",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "기온, 바람, 습도, 구름의 양, 강수량 등 기상 요소의 변화를 미리 예측하여 사람들이 옷차림과 야외 활동을 준비할 수 있게 알려 주는 일을 네 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "일기예보",
+        "일기 예보"
+      ],
+      "explanation": "기상 요소의 변화를 예측해 미리 알리는 일을 '일기예보'라고 합니다.",
+      "recordTag": "일기예보의 의미와 생활 속 역할 이해",
+      "linkedCommentIds": [
+        "C-0601-M3",
+        "C-0601-L4"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q23",
+      "unitNumber": 2,
+      "standardCode": "6과06-01",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[자료 분석] A 날(최고 26℃, 최저 22℃, 습도 88%, 구름 많음, 강수량 30mm)과 B 날(최고 29℃, 최저 17℃, 습도 42%, 구름 적음, 강수량 0mm)의 기상 자료를 바르게 해석한 것은?",
+      "image": null,
+      "choices": [
+        "A 날은 비가 오고 구름이 많아 B 날보다 일교차(4℃)가 작고 습도가 높다.",
+        "B 날은 구름이 많아 A 날보다 하루 동안의 기온 변화가 더 작다.",
+        "A 날은 건조하므로 산불 예방에 특히 주의하고 가습기를 틀어야 한다.",
+        "B 날은 강수량이 많아 우산과 장화를 꼭 챙겨야 한다."
+      ],
+      "answer": 0,
+      "explanation": "A 날은 최고·최저 기온 차(일교차)가 4℃로 B 날(12℃)보다 작고 습도가 88%로 높습니다.",
+      "recordTag": "기상 자료 비교를 통한 맑은 날과 비 오는 날의 일교차·습도 규칙성 분석",
+      "linkedCommentIds": [
+        "C-0601-H1",
+        "C-0601-H3"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q24",
+      "unitNumber": 2,
+      "standardCode": "6과06-01",
+      "category": "과정·기능",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "내일 우리 반 야외 체험학습 날 일기예보가 '최저 14℃ / 최고 24℃, 습도 85%, 오후 강수량 15mm, 바람 강함'으로 발표되었습니다. 이 날씨 정보를 반영해 ① 어떤 옷차림과 준비물을 챙겨야 하는지 ② 날씨 애플리케이션 화면에 가장 눈에 띄게 넣어야 할 기상 요소 2가지와 그 까닭을 써 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "겉옷",
+          "우산",
+          "우비",
+          "일교차",
+          "강수량",
+          "기온",
+          "바람",
+          "습도"
+        ],
+        "sampleAnswer": "아침과 낮의 기온 차(일교차)가 10℃로 크고 오후에 비와 강한 바람이 예보되어 있으므로 벗고 입기 편한 겉옷과 튼튼한 우산(또는 우비)을 챙겨야 합니다. 날씨 앱 화면에는 비 대비를 위한 '강수량(시간별)'과 옷차림 결정을 위한 '최고·최저 기온(및 바람)'을 가장 눈에 띄게 배치해야 안전하고 편리하게 활동할 수 있습니다.",
+        "scoringGuide": "상(8~9점): 자료 근거 준비물+앱 핵심 기상 요소 2가지+까닭 모두 타당 | 중(5~7점): 준비물이나 앱 요소 중 한쪽 설명 미흡 | 하(1~4점): 단순 준비물만 나열"
+      },
+      "recordTag": "기상 자료 기반 생활 대비 및 날씨 앱 핵심 기상 요소 설계",
+      "linkedCommentIds": [
+        "C-0601-H2",
+        "C-0601-H3",
+        "C-0601-H4"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q25",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "이슬, 안개, 구름이 만들어지는 공통적인 원리는 무엇인가요?",
+      "image": null,
+      "choices": [
+        "공기 중의 수증기가 차가워져 작은 물방울로 변하는 응결 현상",
+        "땅속의 지하수가 위로 솟아오르는 현상",
+        "물방울이 뜨거워져 수증기로 사라지는 증발 현상",
+        "공기의 무게가 가벼워져 바람이 부는 현상"
+      ],
+      "answer": 0,
+      "explanation": "이슬, 안개, 구름은 모두 공기 중의 수증기가 식어 물방울로 변하는 '응결' 현상으로 만들어집니다.",
+      "recordTag": "이슬·안개·구름의 공통 원리(응결) 이해",
+      "linkedCommentIds": [
+        "C-0602-L1",
+        "C-0602-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q26",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "category": "지식·이해",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 안개와 구름은 모두 공기 중에 작은 물방울이 떠 있는 현상이지만, 안개는 지표면 가까이에 생기고 구름은 하늘 높은 곳에 생긴다는 차이점이 있다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 0,
+      "explanation": "이슬은 물체 표면에 맺히고, 안개는 지표면 가까이, 구름은 하늘 높은 곳에 떠 있으며 구름에서는 비나 눈이 내릴 수 있습니다.",
+      "recordTag": "이슬·안개·구름의 생성 위치 차이 판별",
+      "linkedCommentIds": [
+        "C-0602-M1",
+        "C-0602-H1",
+        "C-0602-L3"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q27",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "집기병에 미지근한 물과 향 연기를 넣고 위를 얼음 지퍼 백으로 덮는 '안개 발생 실험'에서, 얼음 지퍼 백과 향 연기의 역할로 바른 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "얼음 지퍼 백은 집기병 속 공기를 차갑게 식혀 수증기가 응결하게 하고, 향 연기는 수증기가 잘 뭉쳐 물방울이 되도록 돕는다.",
+        "얼음 지퍼 백은 집기병 안을 따뜻하게 데우고, 향 연기는 물방울을 증발시킨다.",
+        "얼음 지퍼 백에서 녹은 물이 병 안으로 새어 들어가 안개가 된다.",
+        "향 연기 자체가 하얀 물방울로 변해 바닥에 가라앉는다."
+      ],
+      "answer": 0,
+      "explanation": "얼음은 수증기를 식혀 응결을 일으키고, 향 연기의 미세 입자는 수증기가 달라붙어 안개(물방울)를 쉽게 만들도록 돕습니다.",
+      "recordTag": "안개 발생 모형실험의 조건과 원리 이해",
+      "linkedCommentIds": [
+        "C-0602-H2",
+        "C-0602-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q28",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "공기 중의 수증기가 차가워져 작은 물방울로 변하는 현상으로, 이슬·안개·구름이 생기는 공통 원리를 두 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "응결",
+        "수증기의 응결",
+        "수증기응결"
+      ],
+      "explanation": "공기 중의 수증기가 차가워져 물방울로 변하는 현상을 '응결'이라고 합니다.",
+      "recordTag": "응결 핵심 개념어 정확히 표기",
+      "linkedCommentIds": [
+        "C-0602-H1",
+        "C-0602-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q29",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[오개념 판별] 차가운 음료수 캔을 책상에 올려두었더니 겉면에 물방울이 맺혔습니다. '캔 안의 차가운 음료수가 벽을 뚫고 밖으로 스며 나왔다'는 친구의 생각을 바로잡는 과학적 근거로 가장 옳은 것은?",
+      "image": null,
+      "choices": [
+        "밀봉된 색깔 있는 음료수 캔 겉면의 물방울을 닦아 보면 무색투명한 물이며, 공기 중의 수증기가 차가운 캔 표면에 닿아 응결한 것이다.",
+        "음료수 캔은 금속이라 구멍이 매우 많아 천천히 새어 나온 것이 맞다.",
+        "마른 수건으로 닦아 내면 다시는 물방울이 생기지 않는다.",
+        "책상 위의 물이 캔을 타고 위로 기어올라간 것이다."
+      ],
+      "answer": 0,
+      "explanation": "유색 음료 캔 겉면에 맺힌 물방울이 투명한 물이라는 사실은 캔 내부 음료가 아니라 공기 중 수증기가 차가운 표면에서 응결했음을 증명합니다.",
+      "recordTag": "캔 표면 응결 현상에 대한 과학적 오개념 교정",
+      "linkedCommentIds": [
+        "C-0602-H3",
+        "C-0602-H2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q30",
+      "unitNumber": 2,
+      "standardCode": "6과06-02",
+      "category": "지식·이해",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "이슬, 안개, 구름의 ① 공통점 한 가지와 ② 생성 위치 및 비·눈과 관련된 차이점을 각각 구체적으로 비교하여 써 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "수증기",
+          "응결",
+          "물체 표면",
+          "지표면",
+          "하늘",
+          "구름",
+          "비",
+          "눈"
+        ],
+        "sampleAnswer": "공통점: 이슬, 안개, 구름은 모두 공기 중의 수증기가 차가워져 물방울로 변하는 응결 현상으로 생깁니다. 차이점: 이슬은 차가워진 물체의 표면에 맺혀 있고, 안개는 지표면 가까이에 떠 있으며, 구름은 하늘 높은 곳에 작은 물방울이나 얼음 알갱이로 떠 있어 비나 눈이 내릴 수 있습니다.",
+        "scoringGuide": "상(8~9점): 응결 공통점+3가지 생성 위치+구름의 강수(비·눈) 차이 모두 정확 | 중(5~7점): 공통점과 위치 차이는 맞으나 강수 차이 누락 | 하(1~4점): 일부만 단편 서술"
+      },
+      "recordTag": "이슬·안개·구름의 공통점과 차이점 구조화 서술",
+      "linkedCommentIds": [
+        "C-0602-H1",
+        "C-0602-M3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q31",
+      "unitNumber": 2,
+      "standardCode": "6과06-03",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "공기의 무게로 생기는 힘을 무엇이라고 하며, 고기압과 저기압 지역의 날씨 특징으로 바른 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "기압 — 고기압은 대체로 맑고, 저기압은 구름이 많아 흐리거나 비·눈이 올 수 있다.",
+        "습도 — 고기압은 비가 많이 오고, 저기압은 항상 맑다.",
+        "기압 — 고기압과 저기압 모두 날씨와 전혀 관계가 없다.",
+        "기온 — 고기압은 구름이 가득하고, 저기압은 바람이 절대 불지 않는다."
+      ],
+      "answer": 0,
+      "explanation": "기압은 공기의 무게로 생기는 힘이며, 고기압 지역은 구름이 적어 대체로 맑고 저기압 지역은 구름이 많아 흐리거나 비·눈이 옵니다.",
+      "recordTag": "기압 개념 및 고기압·저기압 날씨 특징 이해",
+      "linkedCommentIds": [
+        "C-0603-L1",
+        "C-0603-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q32",
+      "unitNumber": 2,
+      "standardCode": "6과06-03",
+      "category": "지식·이해",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 바람은 온도가 다른 두 지역 사이에 기압 차이가 생겨서 발생하며, 공기는 항상 기압이 낮은 저기압에서 기압이 높은 고기압 쪽으로 이동한다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "바람은 기압이 높은 '고기압'에서 기압이 낮은 '저기압' 쪽으로 붑니다.",
+      "recordTag": "기압 차이에 따른 바람 이동 방향(고기압→저기압) 판별",
+      "linkedCommentIds": [
+        "C-0603-L1",
+        "C-0603-M2",
+        "C-0603-H2"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q33",
+      "unitNumber": 2,
+      "standardCode": "6과06-03",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "바람 발생 모형실험에서 투명 상자 한쪽에는 차가운 모래, 반대쪽에는 따뜻한 물을 넣고 가운데에 향을 피웠을 때 향 연기가 이동하는 방향과 그 까닭으로 옳은 것은?",
+      "image": null,
+      "choices": [
+        "차가운 모래 쪽(고기압)에서 따뜻한 물 쪽(저기압)으로 이동한다.",
+        "따뜻한 물 쪽(고기압)에서 차가운 모래 쪽(저기압)으로 이동한다.",
+        "모래와 물의 온도 차이가 없으므로 향 연기는 움직이지 않는다.",
+        "향 연기는 항상 아래쪽 바닥으로만 가라앉는다."
+      ],
+      "answer": 0,
+      "explanation": "차가운 모래 쪽 공기는 무거워 고기압이 되고, 따뜻한 물 쪽 공기는 가벼워 저기압이 되므로 향 연기는 모래 쪽에서 따뜻한 물 쪽으로 이동합니다.",
+      "recordTag": "바람 발생 모형실험의 향 연기 이동 방향과 기압 차이 추리",
+      "linkedCommentIds": [
+        "C-0603-H2",
+        "C-0603-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q34",
+      "unitNumber": 2,
+      "standardCode": "6과06-03",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "바닷가에서 낮에는 바다에서 육지 쪽으로 부는 바람을 '해풍'이라고 합니다. 반대로 밤에 육지에서 바다 쪽으로 부는 바람을 두 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "육풍"
+      ],
+      "explanation": "밤에는 육지가 바다보다 빨리 식어 육지(고기압)에서 바다(저기압)로 바람이 불며, 이를 '육풍'이라고 합니다.",
+      "recordTag": "바닷가 밤에 부는 육풍 개념 파악",
+      "linkedCommentIds": [
+        "C-0603-M3",
+        "C-0603-H3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q35",
+      "unitNumber": 2,
+      "standardCode": "6과06-03",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[자료 판독] 우리나라 기상 위성 사진에서 중부 지방 상공에는 구름이 거의 없이 땅이 또렷하게 보이고, 남부 지방 상공에는 두꺼운 흰 구름이 넓게 덮여 있습니다. 두 지역의 기압과 예상 날씨를 바르게 분석한 것은?",
+      "image": null,
+      "choices": [
+        "중부 지방은 고기압의 영향으로 맑고, 남부 지방은 저기압의 영향으로 흐리거나 비가 오고 습도가 높을 것이다.",
+        "중부 지방은 저기압의 영향으로 비가 오고, 남부 지방은 고기압의 영향으로 맑을 것이다.",
+        "두 지역 모두 고기압이므로 전국에 많은 비가 내릴 것이다.",
+        "위성 사진의 흰 구름은 고기압 중심에서만 생긴다."
+      ],
+      "answer": 0,
+      "explanation": "구름이 적은 중부 지방은 고기압(맑음), 두꺼운 구름이 덮인 남부 지방은 저기압(흐림·강수·높은 습도)의 영향을 받습니다.",
+      "recordTag": "기상 위성 사진 판독을 통한 고기압·저기압 날씨 특징 추론",
+      "linkedCommentIds": [
+        "C-0603-H1",
+        "C-0603-L2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q36",
+      "unitNumber": 2,
+      "standardCode": "6과06-03",
+      "category": "지식·이해",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 8,
+      "prompt": "맑은 날 바닷가에서 낮과 밤에 바람의 방향이 반대로 바뀌는 까닭을 '육지와 바다의 온도 변화', '고기압과 저기압', '해풍과 육풍'을 모두 포함해 설명해 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "육지",
+          "바다",
+          "온도",
+          "고기압",
+          "저기압",
+          "해풍",
+          "육풍"
+        ],
+        "sampleAnswer": "낮에는 육지가 바다보다 빨리 데워져 온도가 높으므로 육지 위가 저기압, 바다 위가 고기압이 되어 바다에서 육지로 해풍이 붑니다. 밤에는 육지가 바다보다 빨리 식어 온도가 낮으므로 육지 위가 고기압, 바다 위가 저기압이 되어 육지에서 바다로 육풍이 붑니다.",
+        "scoringGuide": "상(7~8점): 낮(해풍)과 밤(육풍) 모두 온도차→기압차→바람방향 인과관계 정확 | 중(4~6점): 방향은 맞으나 온도/기압 인과 설명 일부 누락 | 하(1~3점): 낮/밤 중 한 가지만 서술"
+      },
+      "recordTag": "해풍과 육풍의 형성 원리를 온도·기압 차이로 논리적 서술",
+      "linkedCommentIds": [
+        "C-0603-H3",
+        "C-0603-H2"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q37",
+      "unitNumber": 3,
+      "standardCode": "6과07-01",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "물체의 따뜻하거나 차가운 정도를 나타내는 말과 우리나라에서 주로 사용하는 단위를 바르게 짝지은 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "온도 — ℃ (섭씨도)",
+        "기압 — mm",
+        "습도 — %",
+        "열 — cm"
+      ],
+      "answer": 0,
+      "explanation": "물체의 따뜻하고 차가운 정도를 '온도'라고 하며, 단위는 ℃(섭씨도)를 사용합니다.",
+      "recordTag": "온도의 개념과 단위(℃) 이해",
+      "linkedCommentIds": [
+        "C-0701-L1",
+        "C-0701-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q38",
+      "unitNumber": 3,
+      "standardCode": "6과07-01",
+      "category": "과정·기능",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 알코올 온도계로 물의 온도를 측정할 때는 빨간색 액체 기둥이 움직이는 도중에 위에서 내려다보며 빠르게 눈금을 읽어야 정확하다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "알코올 온도계는 액체 기둥이 완전히 멈춘 뒤, 액체 기둥 끝부분과 눈높이를 수평으로 맞추어 읽어야 정확합니다.",
+      "recordTag": "알코올 온도계의 올바른 눈금 읽기 방법 판별",
+      "linkedCommentIds": [
+        "C-0701-H2",
+        "C-0701-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q39",
+      "unitNumber": 3,
+      "standardCode": "6과07-01",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "다음 중 온도계의 종류와 올바른 사용법 및 안전 수칙이 바르게 연결된 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "적외선 온도계 — 물체 표면에 레이저 빛을 비추어 재되, 사람의 눈을 향하지 않도록 주의한다.",
+        "탐침 온도계 — 정확한 측정을 위해 뾰족한 탐침을 컵 바닥과 벽면에 꼭 대고 잰다.",
+        "탐침 온도계 — 화씨도(℉)로만 측정해야 과학적으로 올바르다.",
+        "적외선 온도계 — 물체에서 최대한 멀리 떨어질수록 정확하게 측정된다."
+      ],
+      "answer": 0,
+      "explanation": "탐침 온도계는 컵 벽·바닥에 닿지 않게 하고 ℃로 측정하며, 적외선 온도계는 권장 거리를 지키고 레이저가 눈을 향하지 않게 주의해야 합니다.",
+      "recordTag": "온도계별 올바른 사용법과 안전 수칙 파악",
+      "linkedCommentIds": [
+        "C-0701-H2",
+        "C-0701-H4"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q40",
+      "unitNumber": 3,
+      "standardCode": "6과07-01",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "장소나 물체의 온도 분포를 색깔과 숫자로 한눈에 보여 주어 건물 열 손실이나 체온 확인 등에 쓰이는 장치를 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "열화상 사진기",
+        "열화상사진기",
+        "열화상 카메라",
+        "열화상카메라"
+      ],
+      "explanation": "물체와 장소의 온도를 색깔과 숫자로 시각적으로 보여 주는 장치는 '열화상 사진기'입니다.",
+      "recordTag": "열화상 사진기의 원리와 쓰임새 파악",
+      "linkedCommentIds": [
+        "C-0701-H3",
+        "C-0701-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q41",
+      "unitNumber": 3,
+      "standardCode": "6과07-01",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[상황 적용] ① 화단 흙 속 온도 ② 펄펄 끓어 가까이 다가가기 위험한 냄비 표면 온도 ③ 과학실 공기 온도를 측정할 때 가장 알맞은 온도계를 차례대로 고른 것은?",
+      "image": null,
+      "choices": [
+        "① 탐침 온도계 — ② 적외선 온도계 — ③ 알코올 온도계",
+        "① 알코올 온도계 — ② 탐침 온도계 — ③ 적외선 온도계",
+        "① 적외선 온도계 — ② 알코올 온도계 — ③ 탐침 온도계",
+        "① 열화상 사진기 — ② 알코올 온도계 — ③ 탐침 온도계"
+      ],
+      "answer": 0,
+      "explanation": "흙 속·액체 내부는 탐침 온도계, 뜨겁거나 닿기 어려운 표면은 적외선 온도계, 교실 공기는 알코올 온도계로 측정하는 것이 알맞습니다.",
+      "recordTag": "측정 대상과 상황에 알맞은 온도계 선택",
+      "linkedCommentIds": [
+        "C-0701-H1",
+        "C-0701-H2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q42",
+      "unitNumber": 3,
+      "standardCode": "6과07-01",
+      "category": "지식·이해",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "손으로 만져 보아도 따뜻하거나 차가운 느낌을 알 수 있는데, 굳이 온도계를 사용하여 온도를 측정해야 하는 까닭을 쓰고, 탐침 온도계로 비커 속 물의 온도를 잴 때 지켜야 할 주의 사항 2가지를 적어 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "느낌",
+          "다르",
+          "정확",
+          "객관",
+          "벽",
+          "바닥",
+          "뾰족",
+          "안전",
+          "℃"
+        ],
+        "sampleAnswer": "사람마다 또는 직전에 만진 물체에 따라 따뜻하고 차가운 정도를 다르게 느끼므로, 누구에게나 정확하고 객관적으로 전달하기 위해 온도계를 사용합니다. 탐침 온도계를 쓸 때는 ① 탐침이 비커의 벽면이나 바닥에 닿지 않게 하고, ② 뾰족한 부분이 사람을 향하지 않도록 안전하게 다루어야 합니다(단위는 ℃ 확인).",
+        "scoringGuide": "상(8~9점): 감각의 한계(객관성) 까닭+탐침 주의 사항 2가지 정확 | 중(5~7점): 까닭과 주의 사항 1가지만 정확 | 하(1~4점): 단편적 서술"
+      },
+      "recordTag": "온도계의 필요성 및 탐침 온도계 측정·안전 수칙 서술",
+      "linkedCommentIds": [
+        "C-0701-H1",
+        "C-0701-H4"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q43",
+      "unitNumber": 3,
+      "standardCode": "6과07-02",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "따뜻한 물이 담긴 원통 안에 차가운 물이 담긴 알루미늄 캔을 넣어 접촉시켰을 때 일어나는 온도 변화로 옳은 것은?",
+      "image": null,
+      "choices": [
+        "따뜻한 물의 온도는 낮아지고, 차가운 물의 온도는 높아져 시간이 지나면 같아진다.",
+        "따뜻한 물은 더 뜨거워지고, 차가운 물은 더 차가워진다.",
+        "두 물의 온도는 처음과 똑같이 변하지 않는다.",
+        "차가운 물의 온도만 올라가고 따뜻한 물의 온도는 변하지 않는다."
+      ],
+      "answer": 0,
+      "explanation": "온도가 다른 두 물체가 접촉하면 온도가 높은 물체는 낮아지고, 온도가 낮은 물체는 높아져 결국 온도가 같아집니다.",
+      "recordTag": "접촉한 두 물체의 온도 변화 양상 파악",
+      "linkedCommentIds": [
+        "C-0702-L1",
+        "C-0702-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q44",
+      "unitNumber": 3,
+      "standardCode": "6과07-02",
+      "category": "지식·이해",
+      "type": "true_false",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[O/X] 뜨거운 이마에 차가운 얼음 주머니를 대면 시원해지는 까닭은 얼음의 '차가운 기운'이 이마로 이동하기 때문이다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "차가운 기운이 이동하는 것이 아니라, 온도가 높은 이마에서 온도가 낮은 얼음 주머니로 '열'이 이동하기 때문에 이마가 시원해집니다.",
+      "recordTag": "'차가운 기운 이동' 오개념 교정 및 열의 이동 방향 판별",
+      "linkedCommentIds": [
+        "C-0702-H1",
+        "C-0702-H3"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q45",
+      "unitNumber": 3,
+      "standardCode": "6과07-02",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "다음 일상 상황 중 열이 이동하는 방향이 바르게 표시된 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "갓 삶은 뜨거운 국수를 찬물에 헹굴 때: 국수 → 찬물",
+        "미지근한 음료수 캔을 얼음에 담글 때: 얼음 → 음료수 캔",
+        "겨울철 뜨거운 손난로를 차가운 손으로 쥘 때: 손 → 손난로",
+        "뜨거운 국에 차가운 쇠숟가락을 넣었을 때: 쇠숟가락 → 뜨거운 국"
+      ],
+      "answer": 0,
+      "explanation": "열은 항상 온도가 높은 물체에서 온도가 낮은 물체로 이동하므로 국수 → 찬물 방향이 옳습니다.",
+      "recordTag": "일상 사례에서 열의 이동 방향(고온→저온) 정확히 적용",
+      "linkedCommentIds": [
+        "C-0702-H3",
+        "C-0702-M3"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q46",
+      "unitNumber": 3,
+      "standardCode": "6과07-02",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "온도가 다른 두 물체가 접촉했을 때 두 물체의 온도가 변하는 까닭은 온도가 높은 물체에서 온도가 낮은 물체로 '이것'이 이동하기 때문입니다. 한 글자로 무엇인가요?",
+      "image": null,
+      "acceptedAnswers": [
+        "열"
+      ],
+      "explanation": "온도가 높은 물체에서 온도가 낮은 물체로 '열'이 이동하기 때문에 두 물체의 온도가 변합니다.",
+      "recordTag": "접촉 시 온도 변화의 원인(열의 이동) 파악",
+      "linkedCommentIds": [
+        "C-0702-M1",
+        "C-0702-H1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q47",
+      "unitNumber": 3,
+      "standardCode": "6과07-02",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[그래프 해석] 60℃의 따뜻한 물과 10℃의 차가운 물을 접촉시켜 1분마다 온도를 잰 꺾은선그래프를 분석했습니다. 0~2분 사이에 온도가 가장 빠르게 변하고 시간이 지날수록 천천히 변하는 까닭으로 가장 타당한 추리는?",
+      "image": null,
+      "choices": [
+        "처음에는 두 물의 온도 차이가 커서 열이 활발하게 이동하고, 시간이 지날수록 온도 차이가 작아지기 때문이다.",
+        "2분이 지나면 탐침 온도계의 건전지가 약해지기 때문이다.",
+        "물이 스스로 열을 만들어 내기 때문이다.",
+        "차가운 물에서 따뜻한 물로 열이 거꾸로 이동하기 시작하기 때문이다."
+      ],
+      "answer": 0,
+      "explanation": "두 물체의 온도 차이가 클수록 초반에 열 이동이 활발해 온도가 빠르게 변하며, 온도가 비슷해질수록 변화가 완만해져 결국 같아집니다.",
+      "recordTag": "온도 변화 꺾은선그래프의 초반 급변 원인 과학적 추리",
+      "linkedCommentIds": [
+        "C-0702-H2",
+        "C-0702-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q48",
+      "unitNumber": 3,
+      "standardCode": "6과07-02",
+      "category": "과정·기능",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "뜨거운 찌개가 담긴 냄비를 빨리 식히기 위해 차가운 물이 담긴 대야에 넣어 두었습니다. 시간이 지남에 따라 ① 냄비(찌개)와 대야 물의 온도가 각각 어떻게 변하는지 ② 그렇게 변하는 까닭을 '열의 이동 방향'을 넣어 설명해 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "낮아",
+          "높아",
+          "같아",
+          "열",
+          "온도가 높은",
+          "온도가 낮은",
+          "이동"
+        ],
+        "sampleAnswer": "시간이 지남에 따라 뜨거운 냄비(찌개)의 온도는 점점 낮아지고, 차가운 대야 물의 온도는 점점 높아지다가 결국 두 물체의 온도가 같아집니다. 이는 온도가 높은 냄비(찌개)에서 온도가 낮은 대야 물로 열이 이동하기 때문입니다.",
+        "scoringGuide": "상(8~9점): 두 물체 온도 변화(감소·증가·같아짐)+고온→저온 열 이동 정확 | 중(5~7점): 온도 변화는 맞으나 열 이동 방향 설명 미흡 | 하(1~4점): 한쪽 변화만 서술"
+      },
+      "recordTag": "접촉한 두 물체의 온도 변화와 열 이동 원인 추리 서술",
+      "linkedCommentIds": [
+        "C-0702-H1",
+        "C-0702-H3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q49",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "열이 이동하는 세 가지 방식과 주로 일어나는 대상을 바르게 연결한 것은 무엇인가요?",
+      "image": null,
+      "choices": [
+        "전도(고체) — 대류(액체·기체) — 복사(빛)",
+        "전도(빛) — 대류(고체) — 복사(액체)",
+        "전도(기체) — 대류(빛) — 복사(고체)",
+        "전도(액체) — 대류(고체) — 복사(기체)"
+      ],
+      "answer": 0,
+      "explanation": "전도는 고체 물질을 따라, 대류는 액체·기체가 직접 움직이며, 복사는 빛에 의해 열이 직접 이동하는 방식입니다.",
+      "recordTag": "전도·대류·복사의 기본 구분 이해",
+      "linkedCommentIds": [
+        "C-0703-L1",
+        "C-0703-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q50",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "category": "과정·기능",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 고온용 열 변색 붙임딱지를 붙인 ㄷ자 모양 구리판의 한쪽 끝을 촛불로 가열하면, 열은 끊어진 공기 틈을 건너뛰어 바로 맞은편 끝부터 색깔이 변한다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "고체에서의 열 이동(전도)은 고체 물질을 따라 연속적으로 이동하므로, ㄷ자 구리판의 연결된 부분을 따라 가열한 곳에서 가까운 순서대로 색깔이 변합니다.",
+      "recordTag": "ㄷ자 구리판 실험을 통한 고체 전도 경로 판별",
+      "linkedCommentIds": [
+        "C-0703-H2",
+        "C-0703-M2"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q51",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "투명 사각 통에 물을 채우고 바닥에 파란 잉크를 넣은 뒤 아래쪽을 뜨거운 물로 데웠을 때 나타나는 현상과 열의 이동 방식으로 옳은 것은?",
+      "image": null,
+      "choices": [
+        "데워진 잉크 물이 위로 올라가고 위쪽의 차가운 물이 내려오며 순환한다 — 대류",
+        "잉크 물이 움직이지 않고 바닥에서 옆으로만 천천히 퍼진다 — 전도",
+        "뜨거운 물의 빛이 잉크를 통과해 위쪽만 데운다 — 복사",
+        "데워진 물이 무거워져 바닥에 그대로 가라앉아 있다 — 단열"
+      ],
+      "answer": 0,
+      "explanation": "액체나 기체를 가열하면 따뜻해진 물질이 위로 올라가고 차가운 물질이 아래로 내려오며 열이 이동하는데, 이를 '대류'라고 합니다.",
+      "recordTag": "물속 잉크 상승 실험을 통한 액체 대류 원리 이해",
+      "linkedCommentIds": [
+        "C-0703-H2",
+        "C-0703-M2"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q52",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "category": "지식·이해",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "야외에서 햇빛이 비치는 곳의 검은색 판이 그늘의 검은색 판보다 온도가 높아지거나, 난로 앞·음식 보온등 아래에서 따뜻함을 느끼는 것처럼 빛에 의해 열이 직접 이동하는 방식을 두 글자로 무엇이라고 하나요?",
+      "image": null,
+      "acceptedAnswers": [
+        "복사",
+        "열복사"
+      ],
+      "explanation": "햇빛이나 난로·보온등처럼 빛에 의해 열이 직접 이동하는 방식을 '복사'라고 합니다.",
+      "recordTag": "빛에 의한 열 이동(복사) 개념 파악",
+      "linkedCommentIds": [
+        "C-0703-H3",
+        "C-0703-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q53",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[생활 현상 분류] 다음 중 주로 이용되는 열의 이동 방식이 나머지 셋과 다른 하나는 무엇인가요?",
+      "image": null,
+      "choices": [
+        "식당에서 음식 위에 빨간 보온등을 켜 두어 따뜻하게 유지한다.",
+        "겨울철 방 안 아래쪽에 전기난로를 두어 방 전체를 따뜻하게 한다.",
+        "여름철 교실 위쪽에 에어컨을 설치해 방 안 공기를 시원하게 한다.",
+        "주전자의 바닥만 가열해도 주전자 안의 물 전체가 골고루 끓는다."
+      ],
+      "answer": 0,
+      "explanation": "음식 보온등은 '복사'이며, 난로 아래 설치·에어컨 위 설치·주전자 물 끓이기는 모두 액체·기체의 '대류'입니다.",
+      "recordTag": "생활 현상의 전도·대류·복사 정확한 비교 분류",
+      "linkedCommentIds": [
+        "C-0703-H1",
+        "C-0703-H3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q54",
+      "unitNumber": 3,
+      "standardCode": "6과07-03",
+      "category": "과정·기능",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "겨울철 난방기(난로)는 방의 아래쪽에, 여름철 냉방기(에어컨)는 방의 위쪽에 설치하는 까닭을 기체(공기)에서의 열 이동 방식과 따뜻한 공기·차가운 공기의 움직임으로 설명해 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "대류",
+          "따뜻한 공기",
+          "위로",
+          "차가운 공기",
+          "아래로",
+          "순환"
+        ],
+        "sampleAnswer": "공기에서는 대류로 열이 이동합니다. 난방기를 아래쪽에 두면 데워진 따뜻한 공기가 위로 올라가고 위의 차가운 공기가 내려와 방 전체가 골고루 따뜻해집니다. 반대로 냉방기를 위쪽에 두면 차가워진 공기가 아래로 내려오고 아래의 따뜻한 공기가 올라가 방 전체가 골고루 시원해집니다.",
+        "scoringGuide": "상(8~9점): 대류 용어+난방기(따뜻한 공기 상승)+냉방기(차가운 공기 하강) 순환 모두 정확 | 중(5~7점): 한 기기만 정확하거나 대류 원리 부분 누락 | 하(1~4점): 위치만 언급"
+      },
+      "recordTag": "공기의 대류 원리를 난방기·냉방기 설치 위치와 연결해 서술",
+      "linkedCommentIds": [
+        "C-0703-H3",
+        "C-0703-H1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q55",
+      "unitNumber": 3,
+      "standardCode": "6과07-04",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "하",
+      "rubricLevelTarget": "노력 요함",
+      "points": 4,
+      "prompt": "보온병이나 이중창처럼 두 물체 사이에 열이 이동하는 것을 막아 온도를 유지하는 것을 무엇이라고 하나요?",
+      "image": null,
+      "choices": [
+        "단열",
+        "전도",
+        "응결",
+        "용해"
+      ],
+      "answer": 0,
+      "explanation": "열의 이동(전도·대류·복사)을 막아 물체의 온도를 오랫동안 유지하는 것을 '단열'이라고 합니다.",
+      "recordTag": "단열의 개념 파악",
+      "linkedCommentIds": [
+        "C-0704-L1",
+        "C-0704-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q56",
+      "unitNumber": 3,
+      "standardCode": "6과07-04",
+      "category": "지식·이해",
+      "type": "true_false",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "[O/X] 보온병은 따뜻한 물의 열이 밖으로 빠져나가는 것만 막아 주므로, 여름철에 찬물을 담아 두면 일반 컵보다 더 빨리 미지근해진다.",
+      "image": null,
+      "choices": [
+        "O (맞다)",
+        "X (틀리다)"
+      ],
+      "answer": 1,
+      "explanation": "단열은 안팎의 열 이동을 모두 막아 주므로, 찬물을 넣었을 때는 바깥의 열이 안으로 들어오는 것도 막아 시원하게 오래 유지됩니다.",
+      "recordTag": "단열의 보온·보냉 양방향 열 차단 원리 판별",
+      "linkedCommentIds": [
+        "C-0704-H1",
+        "C-0704-M1"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q57",
+      "unitNumber": 3,
+      "standardCode": "6과07-04",
+      "category": "지식·이해",
+      "type": "multiple_choice",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 4,
+      "prompt": "다음 생활 속 단열 사례 중 '고체의 전도'를 막기 위해 전도가 잘되지 않는 재료를 사용한 예로 가장 알맞은 것은?",
+      "image": null,
+      "choices": [
+        "고무·실리콘·나무로 만든 주방 장갑과 냄비 받침대",
+        "여름철 햇빛을 가리기 위해 쓰는 양산",
+        "겨울철 바깥 찬 공기가 들어오지 않게 창문 틈을 막는 문풍지",
+        "보온병 내부 벽면의 반짝이는 은도금"
+      ],
+      "answer": 0,
+      "explanation": "주방 장갑·냄비 받침대는 전도가 잘 안 되는 재료로 전도를 막고, 양산·은도금은 복사, 문풍지·이중창은 대류를 주로 막습니다.",
+      "recordTag": "전도·대류·복사 차단별 생활 단열 사례 구분",
+      "linkedCommentIds": [
+        "C-0704-H1",
+        "C-0704-M1"
+      ],
+      "inDefaultExam": true
+    },
+    {
+      "id": "Q58",
+      "unitNumber": 3,
+      "standardCode": "6과07-04",
+      "category": "과정·기능",
+      "type": "short_answer",
+      "difficulty": "중",
+      "rubricLevelTarget": "보통",
+      "points": 6,
+      "prompt": "따뜻한 물이 담긴 컵을 각각 ① 금속(구리) 포일만 한 겹 ② 스타이로폼 상자+에어캡+솜으로 감싸 10분 뒤 온도를 쟀습니다. 두 장치 중 물의 온도 변화가 더 적어 단열 효과가 뛰어난 쪽의 번호(① 또는 ②)를 적으세요.",
+      "image": null,
+      "acceptedAnswers": [
+        "2",
+        "②",
+        "2번"
+      ],
+      "explanation": "스타이로폼·에어캡·솜은 공기층을 많이 품고 있고 전도가 잘 일어나지 않아 열 손실을 크게 줄여 줍니다.",
+      "recordTag": "단열 재료 특성 비교 및 온도 유지 효과 판단",
+      "linkedCommentIds": [
+        "C-0704-H3",
+        "C-0704-L3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q59",
+      "unitNumber": 3,
+      "standardCode": "6과07-04",
+      "category": "과정·기능",
+      "type": "multiple_choice",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 4,
+      "prompt": "[실험 개선] 60℃의 물을 넣은 자체 제작 보온 장치를 10분간 측정했더니 42℃로 온도가 많이 떨어졌습니다. 장치의 단열 효과를 높이기 위한 개선 방안으로 가장 알맞지 않은 것은?",
+      "image": null,
+      "choices": [
+        "열이 잘 통하도록 컵 바깥을 두꺼운 구리판으로만 감싸 교체한다.",
+        "뚜껑과 용기 사이의 빈틈을 막아 따뜻한 공기가 대류로 빠져나가지 않게 한다.",
+        "스타이로폼이나 에어캡, 솜처럼 전도가 잘되지 않는 단열재를 보강한다.",
+        "복사열 이동을 줄이기 위해 내부에 반사층(알루미늄 포일)을 추가하고 틈을 밀봉한다."
+      ],
+      "answer": 0,
+      "explanation": "구리 같은 금속은 전도가 매우 잘 일어나 열이 밖으로 빠르게 빠져나가므로 단열재로 적합하지 않습니다.",
+      "recordTag": "온도 유지 장치 실험 결과 기반 과학적 개선 방안 판단",
+      "linkedCommentIds": [
+        "C-0704-H2",
+        "C-0704-M3"
+      ],
+      "inDefaultExam": false
+    },
+    {
+      "id": "Q60",
+      "unitNumber": 3,
+      "standardCode": "6과07-04",
+      "category": "과정·기능",
+      "type": "descriptive",
+      "difficulty": "상",
+      "rubricLevelTarget": "잘함",
+      "points": 9,
+      "prompt": "우리 주변의 재활용 재료로 따뜻한 물의 온도를 오랫동안 유지하는 단열 장치를 만들려고 합니다. ① 어떤 재료를 선택해 어떻게 만들지 설계하고 ② 그 설계가 전도·대류·복사 중 어떤 열 이동을 막아 주는지 과학적 원리를 써 보세요.",
+      "image": null,
+      "rubric": {
+        "keywords": [
+          "스타이로폼",
+          "에어캡",
+          "솜",
+          "뚜껑",
+          "알루미늄",
+          "전도",
+          "대류",
+          "복사",
+          "단열"
+        ],
+        "sampleAnswer": "재활용 택배 스타이로폼 상자 안에 에어캡(뽁뽁이)과 솜을 채워 컵을 감싸고, 윗부분은 틈이 없도록 뚜껑으로 밀봉하며 안쪽에 알루미늄 포일을 붙입니다. 스타이로폼·에어캡·솜은 고체의 전도를 막아 주고, 빈틈없는 뚜껑은 공기의 대류를 차단하며, 알루미늄 포일은 빛(열)의 복사를 반사해 온도를 오래 유지합니다.",
+        "scoringGuide": "상(8~9점): 재활용 재료 설계 구체적+전도·대류·복사 중 2가지 이상 차단 원리 정확 연결 | 중(5~7점): 재료 설계와 1가지 원리만 연결 | 하(1~4점): 재료 이름만 단순 나열"
+      },
+      "recordTag": "열의 이동 차단 원리를 적용한 창의적 단열 장치 설계 서술",
+      "linkedCommentIds": [
+        "C-0704-H2",
+        "C-0704-H4"
+      ],
+      "inDefaultExam": true
+    }
+  ]
+}

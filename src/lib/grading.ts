@@ -29,7 +29,7 @@ export function gradeSubmission(
   const answers: GradedAnswer[] = questions.map((q) => {
     const resp = rawResponses[q.id] ?? null;
 
-    if (q.type === 'multiple_choice') {
+    if (q.type === 'multiple_choice' || q.type === 'true_false') {
       const isCorrect = typeof resp === 'number' && resp === q.answer;
       return {
         questionId: q.id,

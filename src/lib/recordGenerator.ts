@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { getRecommendedCommentsForStudent } from '../data/assessmentBank';
 import {
   CHATBOT_INSTRUCTIONS_RAW,
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
@@ -111,6 +112,18 @@ export function formatStudentResultBlockForAI(submission: Submission): string {
       lines.push(
         `- ${ans.questionId} [${ans.standardCode}] (${ans.earnedPoints}/${ans.maxPoints}점): "${String(ans.studentResponse || '(미작성)')}"`
       );
+    }
+  }
+
+  // 루브릭 연계 선별 평어 DB 참고 문장 (실제 수행 근거에 맞게 조합·변주용)
+  const recommendations = getRecommendedCommentsForStudent(submission.standardSummary);
+  if (recommendations.length > 0) {
+    lines.push(`루브릭 매칭 참고 평어 후보 (실제 평가 근거에 맞는 표현만 선별·자연스럽게 변주해 활용):`);
+    for (const rec of recommendations) {
+      const topSample = rec.comments[0];
+      if (topSample) {
+        lines.push(`- [${rec.standardCode} · ${rec.levelLabel}] (${topSample.category}) ${topSample.text}`);
+      }
     }
   }
 

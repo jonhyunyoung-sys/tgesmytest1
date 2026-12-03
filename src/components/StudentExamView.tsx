@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { CheckCircle2, FlaskConical, Send, AlertCircle, BookOpen } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CheckCircle2, FlaskConical, Send, BookOpen, Layers } from 'lucide-react';
+import { getPresetQuestions, questionBank } from '../data/assessmentBank';
 import { getUnitTitle } from '../data/curriculum';
-import { examData, IS_USING_SAMPLE_QUESTIONS } from '../data/sampleQuestions';
 import { gradeSubmission } from '../lib/grading';
 import { formatStudentCode } from '../lib/recordGenerator';
 import { submitExamToSheets } from '../lib/sheetsApi';
@@ -14,6 +14,7 @@ interface StudentExamViewProps {
 
 export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamViewProps) {
   const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
+  const [presetId, setPresetId] = useState<string>('default_20');
   const [className, setClassName] = useState('5-1');
   const [studentNumber, setStudentNumber] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -22,7 +23,17 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<Submission | null>(null);
 
-  const questions = examData.questions;
+  const selectedPreset = useMemo(
+    () => questionBank.presets.find((p) => p.id === presetId) ?? questionBank.presets[0],
+    [presetId]
+  );
+
+  const questions = useMemo(() => getPresetQuestions(presetId), [presetId]);
+  const totalPossiblePoints = useMemo(
+    () => questions.reduce((acc, q) => acc + q.points, 0),
+    [questions]
+  );
+
   const answeredCount = questions.filter((q) => {
     const val = responses[q.id];
     if (typeof val === 'number') return true;
@@ -36,6 +47,7 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
       return;
     }
     setErrorMessage('');
+    setResponses({});
     setStep('exam');
   };
 
@@ -89,19 +101,6 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
   if (step === 'info') {
     return (
       <div className="mx-auto max-w-xl">
-        {IS_USING_SAMPLE_QUESTIONS && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            <div>
-              <p className="font-semibold">현재 샘플 문항(3문항)으로 동작 중입니다.</p>
-              <p className="mt-0.5 text-xs text-amber-800">
-                실제 1~3단원 평가 문항이 확정되면 <code>data/questions.json</code>에 반영되어 바로
-                시험을 진행할 수 있습니다.
-              </p>
-            </div>
-          </div>
-        )}
-
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="mb-6 flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
@@ -111,23 +110,45 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
               <p className="text-xs font-semibold text-blue-600">
                 아이스크림 미디어 · 2022 개정 교육과정
               </p>
-              <h1 className="text-xl font-bold text-slate-900">{examData.examTitle}</h1>
+              <h1 className="text-xl font-bold text-slate-900">{questionBank.examTitle}</h1>
             </div>
           </div>
 
-          <div className="mb-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+          <div className="mb-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
             <p className="mb-2 flex items-center gap-1.5 font-semibold text-slate-800">
               <BookOpen className="h-4 w-4 text-blue-600" />
               평가 범위 및 안내
             </p>
             <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-600">
               <li>1단원. 혼합물의 분리 / 2단원. 날씨와 우리 생활 / 3단원. 열과 우리 생활</li>
-              <li>총 {questions.length}문항 (객관식 · 단답형 · 서술형)</li>
+              <li>
+                선택 세트: <strong>{selectedPreset.title}</strong> (총 {questions.length}문항 ·{' '}
+                {totalPossiblePoints}점 만점)
+              </li>
               <li>모든 문항을 차근차근 읽고 답을 작성한 뒤 마지막에 제출 버튼을 눌러 주세요.</li>
             </ul>
           </div>
 
           <form onSubmit={handleStart} className="space-y-4">
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                <Layers className="h-4 w-4 text-slate-500" />
+                평가 시험지 선택
+              </label>
+              <select
+                value={presetId}
+                onChange={(e) => setPresetId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+              >
+                {questionBank.presets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">{selectedPreset.description}</p>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">학반</label>
@@ -231,7 +252,8 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
       <div className="sticky top-16 z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xs backdrop-blur-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-semibold text-slate-800">
-            {className} {studentNumber}번 {studentName}
+            {className} {studentNumber}번 {studentName} ·{' '}
+            <span className="text-xs font-normal text-slate-500">{selectedPreset.title}</span>
           </span>
           <span className="font-medium text-blue-600">
             진행률: {answeredCount} / {questions.length} 문항
@@ -261,9 +283,11 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
             <span className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
               {q.type === 'multiple_choice'
                 ? '객관식'
-                : q.type === 'short_answer'
-                  ? '단답형'
-                  : '서술형'}
+                : q.type === 'true_false'
+                  ? 'O/X'
+                  : q.type === 'short_answer'
+                    ? '단답형'
+                    : '서술형'}
             </span>
             <span className="ml-auto text-xs text-slate-400">배점 {q.points}점</span>
           </div>
@@ -303,6 +327,30 @@ export function StudentExamView({ googleScriptUrl, onSubmitted }: StudentExamVie
                       {cIdx + 1}
                     </span>
                     <span>{choice}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {q.type === 'true_false' && q.choices && (
+            <div className="grid grid-cols-2 gap-3">
+              {q.choices.map((choice, cIdx) => {
+                const selected = responses[q.id] === cIdx;
+                return (
+                  <button
+                    key={cIdx}
+                    type="button"
+                    onClick={() => setResponses((prev) => ({ ...prev, [q.id]: cIdx }))}
+                    className={`rounded-xl border px-4 py-4 text-center text-base font-bold transition ${
+                      selected
+                        ? cIdx === 0
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-rose-600 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {choice}
                   </button>
                 );
               })}

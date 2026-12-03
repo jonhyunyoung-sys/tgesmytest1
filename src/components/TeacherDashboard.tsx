@@ -13,8 +13,13 @@ import {
   FileSpreadsheet,
   ShieldCheck,
   CheckCircle2,
+  BookMarked,
+  Plus,
 } from 'lucide-react';
-import { examData } from '../data/sampleQuestions';
+import {
+  getQuestionById,
+  getRecommendedCommentsForStudent,
+} from '../data/assessmentBank';
 import { summarizeGradedAnswers } from '../lib/grading';
 import {
   analyzeRecordText,
@@ -52,6 +57,7 @@ export function TeacherDashboard({
   const [generating, setGenerating] = useState(false);
   const [savingRecord, setSavingRecord] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string>('');
+  const [showCommentDb, setShowCommentDb] = useState<boolean>(true);
   const [statusBanner, setStatusBanner] = useState<{ type: 'info' | 'error'; text: string } | null>(
     null
   );
@@ -84,8 +90,21 @@ export function TeacherDashboard({
     [submissions, settings.batchSize]
   );
 
+  const recommendedComments = useMemo(
+    () => (selected ? getRecommendedCommentsForStudent(selected.standardSummary) : []),
+    [selected]
+  );
+
   const showNotice = (text: string, type: 'info' | 'error' = 'info') => {
     setStatusBanner({ type, text });
+  };
+
+  const handleAppendComment = (textToAdd: string) => {
+    if (!selected) return;
+    const prev = currentRecordText.trim();
+    const next = prev ? `${prev} ${textToAdd}` : textToAdd;
+    setRecordDrafts((d) => ({ ...d, [selected.submissionId]: next }));
+    setReviewStates((r) => ({ ...r, [selected.submissionId]: 'draft' }));
   };
 
   const handleSyncSheets = async () => {
@@ -111,7 +130,7 @@ export function TeacherDashboard({
     await navigator.clipboard.writeText(text);
     setCopiedKey(key);
     showNotice(
-      `${label}을(를) 복사했습니다. (실명 제외 · 학생코드만 포함 — 기존 ChatGPT 챗봇에 바로 붙여넣으세요.)`
+      `${label}을(를) 복사했습니다. (실명 제외 · 학생코드 + 루브릭 추천 평어 포함 — 기존 ChatGPT 챗봇에 바로 붙여넣으세요.)`
     );
     setTimeout(() => setCopiedKey(''), 2000);
   };
@@ -232,7 +251,7 @@ export function TeacherDashboard({
             >
               {settings.googleScriptUrl ? '연결됨' : '미설정 · 로컬 테스트'}
             </span>
-            ) · 방식 C (기존 챗봇 지침·2026 초등 기재요령 연동 완료)
+            ) · 방식 C (선별 평어 DB 120문장 · 10개 성취기준 루브릭 · 60문항 은행 연동)
           </p>
         </div>
 
@@ -346,7 +365,7 @@ export function TeacherDashboard({
                 </span>
               )}
             </div>
-            <div className="max-h-[640px] space-y-2 overflow-y-auto pr-1">
+            <div className="max-h-[680px] space-y-2 overflow-y-auto pr-1">
               {submissions.map((sub) => {
                 const active = selected?.submissionId === sub.submissionId;
                 const code = getStudentCode(sub);
@@ -407,7 +426,7 @@ export function TeacherDashboard({
             </div>
           </aside>
 
-          {/* 오른쪽: 학생 상세 분석 + 하이브리드 평어 생성 */}
+          {/* 오른쪽: 학생 상세 분석 + 루브릭 추천 평어 DB + 하이브리드 평어 생성 */}
           {selected && (
             <section className="space-y-5 lg:col-span-8">
               {/* 성취기준 분석 카드 */}
@@ -480,13 +499,13 @@ export function TeacherDashboard({
                   <div className="mt-4 border-t border-slate-200 pt-4">
                     <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
                       <ClipboardList className="h-4 w-4 text-blue-600" />
-                      서술형 문항 확인 및 채점
+                      서술형 문항 확인 및 루브릭 채점
                     </h3>
                     <div className="space-y-2.5">
                       {selected.answers
                         .filter((a) => a.type === 'descriptive')
                         .map((ans) => {
-                          const qDef = examData.questions.find((q) => q.id === ans.questionId);
+                          const qDef = getQuestionById(ans.questionId);
                           return (
                             <div
                               key={ans.questionId}
@@ -499,9 +518,16 @@ export function TeacherDashboard({
                                 {String(ans.studentResponse || '(미작성)')}
                               </p>
                               {qDef?.rubric && (
-                                <p className="mt-1 text-[11px] text-slate-500">
-                                  예시 답안: {qDef.rubric.sampleAnswer}
-                                </p>
+                                <div className="mt-1.5 space-y-0.5 text-[11px] text-slate-500">
+                                  <p>
+                                    <strong>예시 답안:</strong> {qDef.rubric.sampleAnswer}
+                                  </p>
+                                  {qDef.rubric.scoringGuide && (
+                                    <p className="text-blue-700">
+                                      <strong>채점 루브릭:</strong> {qDef.rubric.scoringGuide}
+                                    </p>
+                                  )}
+                                </div>
                               )}
                               <div className="mt-2 flex items-center gap-2">
                                 <span className="text-slate-600">부여 점수:</span>
@@ -531,6 +557,74 @@ export function TeacherDashboard({
                 )}
               </div>
 
+              {/* 루브릭 연계 선별 평어 DB 자동 추천 패널 */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <BookMarked className="h-4 w-4 text-emerald-600" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      루브릭 연계 맞춤 평어 DB 추천 (클릭 시 아래 본문에 즉시 삽입)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCommentDb((v) => !v)}
+                    className="text-xs font-medium text-blue-600 hover:underline"
+                  >
+                    {showCommentDb ? '접기' : '펼치기'}
+                  </button>
+                </div>
+
+                {showCommentDb && (
+                  <div className="mt-3 max-h-72 space-y-3 overflow-y-auto pr-1">
+                    {recommendedComments.map((rec) => (
+                      <div
+                        key={rec.standardCode}
+                        className="rounded-xl border border-slate-100 bg-slate-50/80 p-3"
+                      >
+                        <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-bold text-slate-800">[{rec.standardCode}]</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                              rec.level === '상'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : rec.level === '중'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {rec.levelLabel}({rec.level}) · {rec.percent}%
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {rec.comments.map((c) => (
+                            <div
+                              key={c.id}
+                              className="flex items-start justify-between gap-2 rounded-lg border border-slate-200/80 bg-white p-2 text-xs"
+                            >
+                              <div className="leading-relaxed text-slate-700">
+                                <span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  {c.category}
+                                </span>
+                                {c.text}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleAppendComment(c.text)}
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                              >
+                                <Plus className="h-3 w-3" />
+                                삽입
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* 하이브리드 교과학습발달상황 생성 카드 (방식 C) */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -539,8 +633,8 @@ export function TeacherDashboard({
                       교과학습발달상황 생성기 (2026 성취수준 및 특기사항 · 방식 C)
                     </h3>
                     <p className="text-xs text-slate-500">
-                      학생코드({getStudentCode(selected)}) 기준 · 실명 미포함 · 기존 챗봇 지침 자동
-                      반영
+                      학생코드({getStudentCode(selected)}) 기준 · 실명 미포함 · 루브릭 추천 평어
+                      자동 포함
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -592,7 +686,7 @@ export function TeacherDashboard({
                       [selected.submissionId]: e.target.value,
                     }));
                   }}
-                  placeholder="위 버튼으로 프롬프트를 복사해 기존 ChatGPT 챗봇 결과를 붙여넣거나, 'API로 바로 생성'을 눌러 검토용 초안을 생성하세요."
+                  placeholder="위 루브릭 평어 DB에서 문장을 삽입하거나, 'ChatGPT 챗봇용 복사' / 'API로 바로 생성'을 눌러 교과학습발달사항을 작성하세요."
                   className="w-full rounded-xl border border-slate-300 p-3 text-sm leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"
                 />
 
@@ -600,7 +694,8 @@ export function TeacherDashboard({
                 <div className="mt-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span>
-                      문장 수: <strong className="text-slate-900">{currentMetrics.sentences}문장</strong>{' '}
+                      문장 수:{' '}
+                      <strong className="text-slate-900">{currentMetrics.sentences}문장</strong>{' '}
                       (목표 {settings.targetSentences}문장)
                     </span>
                     <span>
@@ -639,7 +734,9 @@ export function TeacherDashboard({
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    {currentReviewStatus === 'approved' ? '교사 검토 완료(채택됨)' : '교사 검토 완료로 표시'}
+                    {currentReviewStatus === 'approved'
+                      ? '교사 검토 완료(채택됨)'
+                      : '교사 검토 완료로 표시'}
                   </button>
 
                   <div className="flex gap-2">

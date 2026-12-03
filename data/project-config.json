@@ -15,10 +15,9 @@
     "_studentIdentifierOptions": ["number_and_name", "number_only", "code"]
   },
   "achievementLevels": [
-    { "id": "A", "label": "매우 잘함", "minPercent": 85 },
-    { "id": "B", "label": "잘함", "minPercent": 70 },
-    { "id": "C", "label": "보통", "minPercent": 50 },
-    { "id": "D", "label": "노력 요함", "minPercent": 0 }
+    { "id": "상", "label": "잘함", "minPercent": 80 },
+    { "id": "중", "label": "보통", "minPercent": 50 },
+    { "id": "하", "label": "노력 요함", "minPercent": 0 }
   ],
   "storageMode": "google_sheets",
   "_storageModeOptions": ["google_sheets", "firebase", "supabase", "local_file"],

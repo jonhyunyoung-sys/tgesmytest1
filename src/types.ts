@@ -1,4 +1,6 @@
-export type QuestionType = 'multiple_choice' | 'short_answer' | 'descriptive';
+export type QuestionType = 'multiple_choice' | 'true_false' | 'short_answer' | 'descriptive';
+
+export type EvaluationCategory = '지식·이해' | '과정·기능' | '가치·태도';
 
 export interface AchievementStandard {
   code: string;
@@ -27,15 +29,18 @@ export interface CurriculumData {
 export interface DescriptiveRubric {
   keywords: string[];
   sampleAnswer: string;
+  scoringGuide?: string;
 }
 
 export interface Question {
   id: string;
   unitNumber: number;
   standardCode: string;
+  category?: EvaluationCategory;
   type: QuestionType;
   points: number;
   difficulty: string;
+  rubricLevelTarget?: string;
   prompt: string;
   image?: string | null;
   choices?: string[];
@@ -44,11 +49,53 @@ export interface Question {
   explanation?: string;
   rubric?: DescriptiveRubric;
   recordTag: string;
+  linkedCommentIds?: string[];
+  inDefaultExam?: boolean;
 }
 
-export interface ExamData {
+export interface ExamPreset {
+  id: string;
+  title: string;
+  description: string;
+  questionIds: string[];
+}
+
+export interface QuestionBankData {
+  version: string;
   examTitle: string;
+  curriculum: string;
+  presets: ExamPreset[];
   questions: Question[];
+}
+
+export interface CommentEntry {
+  id: string;
+  unitNumber: number;
+  standardCode: string;
+  level: '상' | '중' | '하';
+  levelLabel: '잘함' | '보통' | '노력 요함';
+  category: EvaluationCategory;
+  text: string;
+  sourceFile: string;
+  keywords: string[];
+}
+
+export interface RubricLevelDetail {
+  label: string;
+  scoreRange: string;
+  criteria: string;
+  linkedCommentIds: string[];
+}
+
+export interface RubricStandardItem {
+  unitNumber: number;
+  unitTitle: string;
+  domain: string;
+  standardCode: string;
+  standardDescription: string;
+  evaluationElements: string[];
+  categoryFocus: Record<EvaluationCategory, string>;
+  levels: Record<'상' | '중' | '하', RubricLevelDetail>;
 }
 
 export interface GradedAnswer {
