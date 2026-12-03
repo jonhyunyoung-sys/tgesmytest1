@@ -33,8 +33,28 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+const AGY_MODEL_OPTIONS = [
+  { id: 'agy', label: 'AGY 기본 설정 모델 자동 사용 (추천)' },
+  { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+  { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium · 빠름)' },
+  { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon (Low · 초고속)' },
+  { id: 'gemini-4-carbon-high', label: 'Gemini 4 Carbon (High)' },
+  { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon (Medium)' },
+  { id: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+  { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' },
+  { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
+  { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' },
+  { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5 (Medium)' },
+  { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
+];
+
+const AGY_MODEL_ID_SET = new Set(AGY_MODEL_OPTIONS.map((m) => m.id));
+
 export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
   const [draft, setDraft] = useState<TeacherSettings>(settings);
+  const [customModelManual, setCustomModelManual] = useState<boolean>(
+    () => Boolean(settings.customModel) && !AGY_MODEL_ID_SET.has(settings.customModel)
+  );
   const [showPin, setShowPin] = useState(true);
   const [showApiKey, setShowApiKey] = useState(false);
   const [testingSheet, setTestingSheet] = useState(false);
@@ -471,15 +491,37 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-slate-600">
-                        모델 이름 (기본값: agy)
+                        모델 선택 (AGY 모델 목록)
                       </label>
-                      <input
-                        type="text"
-                        value={draft.customModel}
-                        onChange={(e) => setDraft({ ...draft, customModel: e.target.value })}
-                        placeholder="agy (또는 gemini-4-neon-medium)"
+                      <select
+                        value={customModelManual ? '__custom__' : AGY_MODEL_ID_SET.has(draft.customModel) ? draft.customModel : 'agy'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '__custom__') {
+                            setCustomModelManual(true);
+                          } else {
+                            setCustomModelManual(false);
+                            setDraft({ ...draft, customModel: val });
+                          }
+                        }}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                      />
+                      >
+                        {AGY_MODEL_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                        <option value="__custom__">기타 모델 ID 직접 입력...</option>
+                      </select>
+                      {customModelManual && (
+                        <input
+                          type="text"
+                          value={draft.customModel}
+                          onChange={(e) => setDraft({ ...draft, customModel: e.target.value })}
+                          placeholder="모델 ID를 직접 입력하세요"
+                          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                        />
+                      )}
                     </div>
                   </div>
                 </div>
