@@ -22,7 +22,7 @@ export function getDefaultSettings(): TeacherSettings {
     geminiModel: 'gemini-2.5-flash',
     customApiBaseUrl: 'http://localhost:8045/v1',
     customApiKey: '',
-    customModel: 'gemini-2.5-pro',
+    customModel: 'agy',
     openaiApiKey: '',
     openaiModel: 'gpt-4o-mini',
     chatbotInstructions: CHATBOT_INSTRUCTIONS_RAW,

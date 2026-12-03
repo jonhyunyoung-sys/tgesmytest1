@@ -423,37 +423,37 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
 
               {draft.aiProvider === 'antigravity_custom' && (
                 <div className="space-y-3 pt-1">
-                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
-                    <strong>Antigravity / 커스텀 OpenAI 호환 엔드포인트</strong>: 로컬
-                    Antigravity·OpenAI 호환 프록시(예: <code>http://localhost:8045/v1</code>)나
-                    OpenRouter·게이트웨이 주소를 입력해 연동합니다. 별도 프록시가 없다면 위의{' '}
-                    <strong>Google Gemini API</strong> 또는 대시보드의{' '}
-                    <strong>프롬프트 복사 → Antigravity/Gemini 붙여넣기</strong>를 이용하세요.
+                  <p className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] leading-relaxed text-blue-900">
+                    <strong>Antigravity (AGY CLI) 로컬 연동 방법 (API 키 불필요)</strong>: 내 PC의{' '}
+                    <code>science-5-2-exam\AGY_연동서버_실행.bat</code> 파일을 더블클릭해 켜 둔
+                    상태에서 아래 주소(<code>http://localhost:8045/v1</code>)와 모델(
+                    <code>agy</code>) 그대로 <strong>API 연결 테스트</strong>를 누르세요!
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <label className="mb-1 block text-xs font-medium text-slate-600">
-                        API Base URL (OpenAI 호환 /v1 주소)
+                        API Base URL (AGY 로컬 브리지 또는 OpenAI 호환 /v1 주소)
                       </label>
                       <input
                         type="text"
                         autoComplete="off"
                         value={draft.customApiBaseUrl}
                         onChange={(e) => setDraft({ ...draft, customApiBaseUrl: e.target.value })}
-                        placeholder="http://localhost:8045/v1 또는 https://openrouter.ai/api/v1"
+                        placeholder="http://localhost:8045/v1"
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                       />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-slate-600">
-                        API Key (선택 · 인증 없는 로컬 프록시는 비워 두세요)
+                        API Key (AGY 로컬 연동 시 비워 두세요)
                       </label>
                       <div className="flex items-center gap-1.5">
                         <input
                           type={showApiKey ? 'text' : 'password'}
+                          autoComplete="new-password"
                           value={draft.customApiKey}
                           onChange={(e) => setDraft({ ...draft, customApiKey: e.target.value })}
-                          placeholder="필요 시 Bearer 키 입력"
+                          placeholder="AGY 로컬 연동은 비워 두기"
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                         />
                         <button
@@ -471,13 +471,13 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-slate-600">
-                        모델 이름
+                        모델 이름 (기본값: agy)
                       </label>
                       <input
                         type="text"
                         value={draft.customModel}
                         onChange={(e) => setDraft({ ...draft, customModel: e.target.value })}
-                        placeholder="예: gemini-2.5-pro, gemini-2.5-flash"
+                        placeholder="agy (또는 gemini-4-neon-medium)"
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                       />
                     </div>
