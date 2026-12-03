@@ -184,10 +184,18 @@ export interface AchievementLevelRule {
   minPercent: number;
 }
 
+export type AiProvider = 'gemini' | 'antigravity_custom' | 'openai';
+
 export interface TeacherSettings {
   googleScriptUrl: string;
   teacherPin: string;
   examAccessCode: string;
+  aiProvider: AiProvider;
+  geminiApiKey: string;
+  geminiModel: string;
+  customApiBaseUrl: string;
+  customApiKey: string;
+  customModel: string;
   openaiApiKey: string;
   openaiModel: string;
   chatbotInstructions: string;

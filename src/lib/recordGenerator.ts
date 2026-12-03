@@ -5,7 +5,7 @@ import {
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
 } from '../data/chatbotKnowledge';
 import { getUnitTitle } from '../data/curriculum';
-import type { Submission, TeacherSettings } from '../types';
+import type { AiProvider, Submission, TeacherSettings } from '../types';
 
 export function formatStudentCode(className: string, studentNumber: string): string {
   const cleanClass = className.trim().replace(/\s+/g, '');
@@ -205,15 +205,17 @@ export function findDuplicateSubmissionIds(
   return duplicates;
 }
 
-export async function generateRecordViaOpenAI(
+export function getAiProviderLabel(provider: AiProvider): string {
+  if (provider === 'gemini') return 'Gemini API';
+  if (provider === 'antigravity_custom') return 'Antigravity / 커스텀 API';
+  return 'OpenAI API';
+}
+
+function buildSystemAndUserPrompts(
   submission: Submission,
   settings: TeacherSettings,
   existingTextsToAvoid: string[] = []
-): Promise<string> {
-  if (!settings.openaiApiKey.trim()) {
-    throw new Error('OpenAI API 키가 설정되어 있지 않습니다. 연동 설정에서 API 키를 입력해 주세요.');
-  }
-
+): { systemContent: string; userContent: string } {
   const systemContent = [
     settings.chatbotInstructions.trim() || CHATBOT_INSTRUCTIONS_RAW,
     `\n\n[2026 초등 기재요령 핵심 요약]\n${settings.chatbotKnowledge.trim() || CHATBOT_KNOWLEDGE_SUMMARY_RAW}`,
@@ -229,15 +231,103 @@ export async function generateRecordViaOpenAI(
       : '';
 
   const userContent = buildSingleChatbotPrompt(submission, settings) + avoidBlock;
+  return { systemContent, userContent };
+}
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+async function callGeminiApi(
+  apiKey: string,
+  model: string,
+  systemContent: string,
+  userContent: string
+): Promise<string> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    throw new Error(
+      'Google Gemini API 키가 설정되어 있지 않습니다. 연동 설정에서 API 키(AIza...)를 입력해 주세요.'
+    );
+  }
+  const safeModel = (model || 'gemini-2.5-flash').trim();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    safeModel
+  )}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+
+  const response = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.openaiApiKey.trim()}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: settings.openaiModel || 'gpt-4o-mini',
+      systemInstruction: {
+        parts: [{ text: systemContent }],
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userContent }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.45,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Gemini API 오류 (${response.status}): ${errText}`);
+  }
+
+  const data = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+  const content = data.candidates?.[0]?.content?.parts
+    ?.map((p) => p.text || '')
+    .join('')
+    .trim();
+
+  if (!content) {
+    throw new Error('Gemini API 응답에서 텍스트를 받지 못했습니다.');
+  }
+  return content;
+}
+
+async function callOpenAiCompatibleApi(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  systemContent: string,
+  userContent: string,
+  providerName: string,
+  requireKey: boolean
+): Promise<string> {
+  const cleanKey = apiKey.trim();
+  if (requireKey && !cleanKey) {
+    throw new Error(
+      `${providerName} 키가 설정되어 있지 않습니다. 연동 설정에서 API 키를 입력해 주세요.`
+    );
+  }
+  const trimmedBase = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmedBase) {
+    throw new Error(
+      `${providerName} 엔드포인트 주소(Base URL)가 비어 있습니다. 연동 설정에서 주소를 입력해 주세요.`
+    );
+  }
+  const endpoint = trimmedBase.endsWith('/chat/completions')
+    ? trimmedBase
+    : `${trimmedBase}/chat/completions`;
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (cleanKey) {
+    headers.Authorization = `Bearer ${cleanKey}`;
+  }
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: model.trim() || 'gpt-4o-mini',
       temperature: 0.45,
       messages: [
         { role: 'system', content: systemContent },
@@ -248,17 +338,120 @@ export async function generateRecordViaOpenAI(
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`OpenAI API 오류 (${response.status}): ${errText}`);
+    throw new Error(`${providerName} 오류 (${response.status}): ${errText}`);
   }
 
   const data = (await response.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
-  const content = data.choices?.[0]?.message?.content?.trim();
+
+  const content =
+    data.choices?.[0]?.message?.content?.trim() ||
+    data.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim();
+
   if (!content) {
-    throw new Error('API 응답에서 교과학습발달사항 텍스트를 받지 못했습니다.');
+    throw new Error(`${providerName} 응답에서 교과학습발달사항 텍스트를 받지 못했습니다.`);
   }
   return content;
+}
+
+export async function generateRecordViaAI(
+  submission: Submission,
+  settings: TeacherSettings,
+  existingTextsToAvoid: string[] = []
+): Promise<string> {
+  const { systemContent, userContent } = buildSystemAndUserPrompts(
+    submission,
+    settings,
+    existingTextsToAvoid
+  );
+
+  if (settings.aiProvider === 'gemini') {
+    return callGeminiApi(
+      settings.geminiApiKey,
+      settings.geminiModel || 'gemini-2.5-flash',
+      systemContent,
+      userContent
+    );
+  }
+
+  if (settings.aiProvider === 'antigravity_custom') {
+    return callOpenAiCompatibleApi(
+      settings.customApiBaseUrl,
+      settings.customApiKey,
+      settings.customModel || 'gemini-2.5-pro',
+      systemContent,
+      userContent,
+      'Antigravity / 커스텀 API',
+      false
+    );
+  }
+
+  return callOpenAiCompatibleApi(
+    'https://api.openai.com/v1',
+    settings.openaiApiKey,
+    settings.openaiModel || 'gpt-4o-mini',
+    systemContent,
+    userContent,
+    'OpenAI API',
+    true
+  );
+}
+
+/** @deprecated 하위 호환용 별칭 — generateRecordViaAI 사용 */
+export const generateRecordViaOpenAI = generateRecordViaAI;
+
+export async function testAiApiConnection(
+  settings: TeacherSettings
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const sys = '간단히 한국어로 한 문장만 답하세요.';
+    const usr = '연결 확인 테스트입니다. "연결 성공"이라고 답하세요.';
+    let reply = '';
+
+    if (settings.aiProvider === 'gemini') {
+      reply = await callGeminiApi(
+        settings.geminiApiKey,
+        settings.geminiModel || 'gemini-2.5-flash',
+        sys,
+        usr
+      );
+    } else if (settings.aiProvider === 'antigravity_custom') {
+      reply = await callOpenAiCompatibleApi(
+        settings.customApiBaseUrl,
+        settings.customApiKey,
+        settings.customModel || 'gemini-2.5-pro',
+        sys,
+        usr,
+        'Antigravity / 커스텀 API',
+        false
+      );
+    } else {
+      reply = await callOpenAiCompatibleApi(
+        'https://api.openai.com/v1',
+        settings.openaiApiKey,
+        settings.openaiModel || 'gpt-4o-mini',
+        sys,
+        usr,
+        'OpenAI API',
+        true
+      );
+    }
+
+    return {
+      ok: true,
+      message: `${getAiProviderLabel(settings.aiProvider)} 연결 성공! (응답: ${reply.slice(0, 40)})`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: String(err),
+    };
+  }
 }
 
 function sanitizeExcelFormula(value: string): string {

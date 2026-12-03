@@ -17,6 +17,12 @@ export function getDefaultSettings(): TeacherSettings {
     googleScriptUrl: configuredUrl,
     teacherPin: '5200',
     examAccessCode: '5201',
+    aiProvider: 'gemini',
+    geminiApiKey: '',
+    geminiModel: 'gemini-2.5-flash',
+    customApiBaseUrl: 'http://localhost:8045/v1',
+    customApiKey: '',
+    customModel: 'gemini-2.5-pro',
     openaiApiKey: '',
     openaiModel: 'gpt-4o-mini',
     chatbotInstructions: CHATBOT_INSTRUCTIONS_RAW,
@@ -33,11 +39,17 @@ export function loadTeacherSettings(): TeacherSettings {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<TeacherSettings>;
+    const inferredProvider =
+      parsed.aiProvider ?? (parsed.openaiApiKey && !parsed.geminiApiKey ? 'openai' : defaults.aiProvider);
     return {
       ...defaults,
       ...parsed,
+      aiProvider: inferredProvider,
       googleScriptUrl: parsed.googleScriptUrl || defaults.googleScriptUrl,
       examAccessCode: parsed.examAccessCode || defaults.examAccessCode,
+      geminiModel: parsed.geminiModel || defaults.geminiModel,
+      customApiBaseUrl: parsed.customApiBaseUrl || defaults.customApiBaseUrl,
+      customModel: parsed.customModel || defaults.customModel,
       chatbotInstructions: parsed.chatbotInstructions || defaults.chatbotInstructions,
       chatbotKnowledge: parsed.chatbotKnowledge || defaults.chatbotKnowledge,
     };

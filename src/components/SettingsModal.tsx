@@ -11,17 +11,20 @@ import {
   Lock,
   Eye,
   EyeOff,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import {
   CHATBOT_INSTRUCTIONS_RAW,
   CHATBOT_KNOWLEDGE_FILES,
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
 } from '../data/chatbotKnowledge';
+import { testAiApiConnection } from '../lib/recordGenerator';
 import {
   resetTeacherPasswordToDefault,
   updateTeacherPassword,
 } from '../lib/teacherAuth';
-import type { TeacherSettings } from '../types';
+import type { AiProvider, TeacherSettings } from '../types';
 
 interface SettingsModalProps {
   settings: TeacherSettings;
@@ -32,8 +35,21 @@ interface SettingsModalProps {
 export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps) {
   const [draft, setDraft] = useState<TeacherSettings>(settings);
   const [showPin, setShowPin] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [testingApi, setTestingApi] = useState(false);
+  const [apiTestResult, setApiTestResult] = useState<{ ok: boolean; message: string } | null>(
+    null
+  );
   const [newDashboardPw, setNewDashboardPw] = useState('');
   const [pwNotice, setPwNotice] = useState('');
+
+  const handleTestAiConnection = async () => {
+    setTestingApi(true);
+    setApiTestResult(null);
+    const res = await testAiApiConnection(draft);
+    setTestingApi(false);
+    setApiTestResult(res);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,32 +231,215 @@ export function SettingsModal({ settings, onSave, onClose }: SettingsModalProps)
               </div>
             </div>
 
-            <div className="grid gap-3 pt-1 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  OpenAI API Key (선택 · 브라우저 로컬 저장)
-                </label>
-                <input
-                  type="password"
-                  value={draft.openaiApiKey}
-                  onChange={(e) => setDraft({ ...draft, openaiApiKey: e.target.value })}
-                  placeholder="sk-... (미입력 시 프롬프트 복사 사용)"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">모델</label>
-                <select
-                  value={draft.openaiModel}
-                  onChange={(e) => setDraft({ ...draft, openaiModel: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800">
+                  AI API 공급자 선택 (키 미입력 시 프롬프트 복사 사용)
+                </span>
+                <button
+                  type="button"
+                  disabled={testingApi}
+                  onClick={handleTestAiConnection}
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
                 >
-                  <option value="gpt-4o-mini">gpt-4o-mini (빠름 · 저비용 추천)</option>
-                  <option value="gpt-4o">gpt-4o (고품질)</option>
-                  <option value="gpt-4.1-mini">gpt-4.1-mini</option>
-                  <option value="gpt-4.1">gpt-4.1</option>
-                </select>
+                  {testingApi ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" />
+                  )}
+                  {testingApi ? '연결 확인 중...' : 'API 연결 테스트'}
+                </button>
               </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'gemini', label: 'Google Gemini API' },
+                    { id: 'antigravity_custom', label: 'Antigravity · 커스텀' },
+                    { id: 'openai', label: 'OpenAI API' },
+                  ] as Array<{ id: AiProvider; label: string }>
+                ).map((item) => {
+                  const active = draft.aiProvider === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setDraft({ ...draft, aiProvider: item.id });
+                        setApiTestResult(null);
+                      }}
+                      className={`rounded-lg border px-2 py-2 text-xs font-bold transition ${
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
+                          : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {draft.aiProvider === 'gemini' && (
+                <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600">
+                      Google Gemini API Key (브라우저 로컬 저장)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type={showApiKey ? 'text' : 'password'}
+                        value={draft.geminiApiKey}
+                        onChange={(e) => setDraft({ ...draft, geminiApiKey: e.target.value })}
+                        placeholder="AIza... (Google AI Studio 발급)"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-100"
+                      >
+                        {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Google AI Studio(<code>aistudio.google.com</code>)에서 무료 티어 API 키를
+                      발급받아 바로 연동할 수 있습니다.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600">
+                      Gemini 모델
+                    </label>
+                    <select
+                      value={draft.geminiModel}
+                      onChange={(e) => setDraft({ ...draft, geminiModel: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                    >
+                      <option value="gemini-2.5-flash">
+                        gemini-2.5-flash (빠름 · 무료/저비용 추천)
+                      </option>
+                      <option value="gemini-2.5-pro">gemini-2.5-pro (고품질 · 정밀 서술)</option>
+                      <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (초고속)</option>
+                      <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {draft.aiProvider === 'antigravity_custom' && (
+                <div className="space-y-3 pt-1">
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                    <strong>Antigravity / 커스텀 OpenAI 호환 엔드포인트</strong>: 로컬
+                    Antigravity·OpenAI 호환 프록시(예: <code>http://localhost:8045/v1</code>)나
+                    OpenRouter·게이트웨이 주소를 입력해 연동합니다. 별도 프록시가 없다면 위의{' '}
+                    <strong>Google Gemini API</strong> 또는 대시보드의{' '}
+                    <strong>프롬프트 복사 → Antigravity/Gemini 붙여넣기</strong>를 이용하세요.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        API Base URL (OpenAI 호환 /v1 주소)
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.customApiBaseUrl}
+                        onChange={(e) => setDraft({ ...draft, customApiBaseUrl: e.target.value })}
+                        placeholder="http://localhost:8045/v1 또는 https://openrouter.ai/api/v1"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        API Key (선택 · 인증 없는 로컬 프록시는 비워 두세요)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type={showApiKey ? 'text' : 'password'}
+                          value={draft.customApiKey}
+                          onChange={(e) => setDraft({ ...draft, customApiKey: e.target.value })}
+                          placeholder="필요 시 Bearer 키 입력"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowApiKey((v) => !v)}
+                          className="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-100"
+                        >
+                          {showApiKey ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        모델 이름
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.customModel}
+                        onChange={(e) => setDraft({ ...draft, customModel: e.target.value })}
+                        placeholder="예: gemini-2.5-pro, gemini-2.5-flash"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {draft.aiProvider === 'openai' && (
+                <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600">
+                      OpenAI API Key (선택 · 브라우저 로컬 저장)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type={showApiKey ? 'text' : 'password'}
+                        value={draft.openaiApiKey}
+                        onChange={(e) => setDraft({ ...draft, openaiApiKey: e.target.value })}
+                        placeholder="sk-... (미입력 시 프롬프트 복사 사용)"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowApiKey((v) => !v)}
+                        className="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-100"
+                      >
+                        {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-600">모델</label>
+                    <select
+                      value={draft.openaiModel}
+                      onChange={(e) => setDraft({ ...draft, openaiModel: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                    >
+                      <option value="gpt-4o-mini">gpt-4o-mini (빠름 · 저비용 추천)</option>
+                      <option value="gpt-4o">gpt-4o (고품질)</option>
+                      <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                      <option value="gpt-4.1">gpt-4.1</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {apiTestResult && (
+                <p
+                  className={`rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    apiTestResult.ok
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-red-50 text-red-700'
+                  }`}
+                >
+                  {apiTestResult.message}
+                </p>
+              )}
             </div>
           </section>
 

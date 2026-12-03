@@ -39,7 +39,8 @@ import {
   chunkSubmissions,
   exportRecordsToCsv,
   exportRecordsToXlsx,
-  generateRecordViaOpenAI,
+  generateRecordViaAI,
+  getAiProviderLabel,
   getStudentCode,
 } from '../lib/recordGenerator';
 import {
@@ -233,7 +234,7 @@ export function TeacherDashboard({
     await navigator.clipboard.writeText(text);
     setCopiedKey(key);
     showNotice(
-      `${label}을(를) 복사했습니다. (실명 제외 · 학생코드 + 루브릭 추천 평어 포함 — 기존 ChatGPT 챗봇에 바로 붙여넣으세요.)`
+      `${label}을(를) 복사했습니다. (실명 제외 · 학생코드 + 루브릭 추천 평어 포함 — ChatGPT·Gemini·Antigravity 채팅에 바로 붙여넣으세요.)`
     );
     setTimeout(() => setCopiedKey(''), 2000);
   };
@@ -248,11 +249,11 @@ export function TeacherDashboard({
         .map((s) => (recordDrafts[s.submissionId] ?? s.record?.recordText ?? '').trim())
         .filter(Boolean);
 
-      const generated = await generateRecordViaOpenAI(selected, settings, otherTexts);
+      const generated = await generateRecordViaAI(selected, settings, otherTexts);
       setRecordDrafts((prev) => ({ ...prev, [selected.submissionId]: generated }));
       setReviewStates((prev) => ({ ...prev, [selected.submissionId]: 'draft' }));
       showNotice(
-        `${getStudentCode(selected)} 검토용 초안을 생성했습니다. 실제 수행과 일치하는지 확인 후 '교사 검토 완료'로 저장해 주세요.`
+        `[${getAiProviderLabel(settings.aiProvider)}] ${getStudentCode(selected)} 검토용 초안을 생성했습니다. 실제 수행과 일치하는지 확인 후 '교사 검토 완료'로 저장해 주세요.`
       );
     } catch (err) {
       showNotice(String(err), 'error');
@@ -445,7 +446,8 @@ export function TeacherDashboard({
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/60 px-4 py-2.5 text-xs">
           <span className="flex items-center gap-1.5 font-semibold text-violet-900">
             <ShieldCheck className="h-4 w-4 text-violet-600" />
-            기존 ChatGPT 챗봇용 분할 복사 (실명 제외 · {settings.batchSize}명씩 묶음):
+            AI 챗봇용 분할 복사 (ChatGPT·Gemini·Antigravity · 실명 제외 · {settings.batchSize}명씩
+            묶음):
           </span>
           {batches.map((batch, idx) => {
             const start = idx * settings.batchSize + 1;
@@ -927,7 +929,7 @@ export function TeacherDashboard({
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
-                      ChatGPT 챗봇용 복사
+                      AI 챗봇용 복사
                     </button>
 
                     <button
@@ -937,7 +939,9 @@ export function TeacherDashboard({
                       className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      {generating ? '초안 생성 중...' : 'API로 바로 생성'}
+                      {generating
+                        ? '초안 생성 중...'
+                        : `${getAiProviderLabel(settings.aiProvider)}로 생성`}
                     </button>
                   </div>
                 </div>
@@ -959,7 +963,7 @@ export function TeacherDashboard({
                       [selected.submissionId]: e.target.value,
                     }));
                   }}
-                  placeholder="위 루브릭 평어 DB에서 문장을 삽입하거나, 'ChatGPT 챗봇용 복사' / 'API로 바로 생성'을 눌러 교과학습발달사항을 작성하세요."
+                  placeholder="위 루브릭 평어 DB에서 문장을 삽입하거나, 'AI 챗봇용 복사' / 'Gemini·Antigravity·OpenAI API로 생성'을 눌러 교과학습발달사항을 작성하세요."
                   className="w-full rounded-xl border border-slate-300 p-3 text-sm leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"
                 />
 
