@@ -124,7 +124,7 @@ export async function fetchSubmissionsFromSheets(
   try {
     const url = new URL(scriptUrl.trim());
     url.searchParams.set('action', 'list');
-    url.searchParams.set('teacherPin', teacherPin);
+    url.searchParams.set('teacherPin', teacherPin.trim());
 
     const res = await fetch(url.toString(), { method: 'GET' });
     const data = (await res.json()) as {
@@ -173,7 +173,7 @@ export async function saveRecordToSheets(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'save_record',
-        teacherPin,
+        teacherPin: teacherPin.trim(),
         submissionId: submission.submissionId,
         className: submission.className,
         studentNumber: submission.studentNumber,
@@ -206,7 +206,7 @@ export async function updateScoreInSheets(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'update_score',
-        teacherPin,
+        teacherPin: teacherPin.trim(),
         submissionId: submission.submissionId,
         totalScore: submission.totalScore,
         maxScore: submission.maxScore,
@@ -286,7 +286,7 @@ export async function setAccessCodeInSheets(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'set_access_code',
-        teacherPin,
+        teacherPin: teacherPin.trim(),
         accessCode: accessCode.trim(),
       }),
     });
@@ -331,7 +331,7 @@ export async function uploadQuestionBankToSheets(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'upload_bank',
-        teacherPin,
+        teacherPin: teacherPin.trim(),
         totalQuestions: bank.questions.length,
         bankJson: JSON.stringify(bank),
       }),

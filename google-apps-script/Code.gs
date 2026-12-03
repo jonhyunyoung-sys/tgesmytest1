@@ -30,6 +30,10 @@ function normalizeCode(raw) {
     .replace(/\s+/g, '');
 }
 
+function isValidTeacherPin(pin) {
+  return String(pin || '').trim() === String(TEACHER_PIN).trim();
+}
+
 function getOrCreateSheet(name, headers) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(name);
@@ -219,7 +223,7 @@ function doGet(e) {
     }
 
     if (action === 'list') {
-      if (params.teacherPin !== TEACHER_PIN) {
+      if (!isValidTeacherPin(params.teacherPin)) {
         return jsonResponse({ ok: false, error: '교사 비밀번호가 올바르지 않습니다.' });
       }
 
@@ -322,7 +326,7 @@ function doPost(e) {
     }
 
     if (action === 'set_access_code') {
-      if (body.teacherPin !== TEACHER_PIN) {
+      if (!isValidTeacherPin(body.teacherPin)) {
         return jsonResponse({ ok: false, error: '교사 비밀번호가 올바르지 않습니다.' });
       }
       const nextCode = normalizeCode(body.accessCode);
@@ -338,7 +342,7 @@ function doPost(e) {
     }
 
     if (action === 'upload_bank') {
-      if (body.teacherPin !== TEACHER_PIN) {
+      if (!isValidTeacherPin(body.teacherPin)) {
         return jsonResponse({ ok: false, error: '교사 비밀번호가 올바르지 않습니다.' });
       }
       const bankJsonStr =
@@ -356,7 +360,7 @@ function doPost(e) {
     }
 
     if (action === 'save_record') {
-      if (body.teacherPin !== TEACHER_PIN) {
+      if (!isValidTeacherPin(body.teacherPin)) {
         return jsonResponse({ ok: false, error: '교사 비밀번호가 올바르지 않습니다.' });
       }
       const sheet = getRecordsSheet();
@@ -399,7 +403,7 @@ function doPost(e) {
     }
 
     if (action === 'update_score') {
-      if (body.teacherPin !== TEACHER_PIN) {
+      if (!isValidTeacherPin(body.teacherPin)) {
         return jsonResponse({ ok: false, error: '교사 비밀번호가 올바르지 않습니다.' });
       }
       const sheet = getSubmissionsSheet();
