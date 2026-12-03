@@ -43,6 +43,7 @@ export interface Question {
   rubricLevelTarget?: string;
   prompt: string;
   image?: string | null;
+  imageCaption?: string;
   choices?: string[];
   answer?: number;
   acceptedAnswers?: string[];

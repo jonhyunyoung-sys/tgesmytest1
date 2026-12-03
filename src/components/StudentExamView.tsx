@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FlaskConical, Send, BookOpen, Lock } from 'lucide-react';
+import { CheckCircle2, FlaskConical, Send, BookOpen, Lock, ZoomIn, X } from 'lucide-react';
 import { getPresetQuestions, questionBank } from '../data/assessmentBank';
 import { getUnitTitle } from '../data/curriculum';
 import { gradeSubmission } from '../lib/grading';
@@ -33,6 +33,7 @@ export function StudentExamView({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<Submission | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<{ src: string; caption: string } | null>(null);
 
   const selectedPreset = useMemo(
     () => questionBank.presets.find((p) => p.id === presetId) ?? questionBank.presets[0],
@@ -140,6 +141,28 @@ export function StudentExamView({
               </p>
               <h1 className="text-xl font-bold text-slate-900">{questionBank.examTitle}</h1>
             </div>
+          </div>
+
+          <div className="mb-5 grid grid-cols-3 gap-2">
+            {[
+              { img: 'images/textbook/u1_filter_setup.webp', label: '1. 혼합물의 분리' },
+              { img: 'images/textbook/u2_sat_mixed.webp', label: '2. 날씨와 우리 생활' },
+              { img: 'images/textbook/u3_copper_straight.webp', label: '3. 열과 우리 생활' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-center"
+              >
+                <img
+                  src={item.img}
+                  alt={item.label}
+                  className="h-20 w-full object-cover"
+                />
+                <p className="truncate px-1.5 py-1 text-[11px] font-semibold text-slate-700">
+                  {item.label}
+                </p>
+              </div>
+            ))}
           </div>
 
           <div className="mb-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
@@ -318,11 +341,34 @@ export function StudentExamView({
           </h3>
 
           {q.image && (
-            <img
-              src={q.image}
-              alt={`문항 ${index + 1} 참고 자료`}
-              className="mb-4 max-h-64 rounded-xl border border-slate-200 object-contain"
-            />
+            <div className="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/80">
+              <button
+                type="button"
+                onClick={() =>
+                  setZoomedImage({
+                    src: q.image!,
+                    caption: q.imageCaption || `문항 ${index + 1} 교과서 참고 자료`,
+                  })
+                }
+                className="group relative flex w-full flex-col items-center p-3 text-left transition hover:bg-slate-100/70"
+              >
+                <img
+                  src={q.image}
+                  alt={q.imageCaption || `문항 ${index + 1} 참고 자료`}
+                  loading="lazy"
+                  className="max-h-64 rounded-xl bg-white object-contain shadow-2xs transition group-hover:scale-[1.01]"
+                />
+                <div className="mt-2 flex w-full items-center justify-between px-1 text-[11px] text-slate-500">
+                  <span className="font-medium text-slate-600">
+                    {q.imageCaption || '교과서 참고 자료'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-semibold text-blue-600 shadow-2xs">
+                    <ZoomIn className="h-3 w-3" />
+                    크게 보기
+                  </span>
+                </div>
+              </button>
+            </div>
           )}
 
           {q.type === 'multiple_choice' && q.choices && (
@@ -412,6 +458,36 @@ export function StudentExamView({
           {submitting ? '제출하는 중...' : '시험지 제출하기'}
         </button>
       </div>
+
+      {/* 이미지 확대 보기 라이트박스 */}
+      {zoomedImage && (
+        <div
+          onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-2xl bg-white p-3 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setZoomedImage(null)}
+              className="absolute top-3 right-3 rounded-full bg-slate-900/80 p-1.5 text-white hover:bg-slate-900"
+              aria-label="닫기"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={zoomedImage.src}
+              alt={zoomedImage.caption}
+              className="max-h-[78vh] w-full rounded-xl object-contain"
+            />
+            <p className="mt-2 text-center text-xs font-semibold text-slate-700">
+              {zoomedImage.caption}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
