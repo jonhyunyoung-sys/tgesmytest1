@@ -1,8 +1,18 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, FlaskConical, Send, BookOpen, Lock, ZoomIn, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  FlaskConical,
+  Send,
+  BookOpen,
+  Lock,
+  ZoomIn,
+  X,
+  ShieldAlert,
+} from 'lucide-react';
 import { getPresetQuestions, questionBank } from '../data/assessmentBank';
 import { getUnitTitle } from '../data/curriculum';
 import { gradeSubmission } from '../lib/grading';
+import { evaluateSubmissionIntegrity } from '../lib/integrityMonitor';
 import { formatStudentCode } from '../lib/recordGenerator';
 import { submitExamToSheets } from '../lib/sheetsApi';
 import type { Submission } from '../types';
@@ -34,6 +44,61 @@ export function StudentExamView({
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<Submission | null>(null);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; caption: string } | null>(null);
+
+  // 응시 성실도·부정행위 감지 상태
+  const startedAtMsRef = useRef<number>(Date.now());
+  const startedAtIsoRef = useRef<string>(new Date().toISOString());
+  const awayStartMsRef = useRef<number | null>(null);
+  const totalAwayMsRef = useRef<number>(0);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [pasteAttemptCount, setPasteAttemptCount] = useState(0);
+  const [integrityWarning, setIntegrityWarning] = useState('');
+
+  // 시험 진행 중에만 화면 이탈 / 탭 전환 감지
+  useEffect(() => {
+    if (step !== 'exam') return;
+
+    const recordLeave = () => {
+      if (awayStartMsRef.current === null) {
+        awayStartMsRef.current = Date.now();
+        setTabSwitchCount((prev) => {
+          const next = prev + 1;
+          setIntegrityWarning(
+            `시험 화면을 벗어난 기록이 감지되었습니다 (${next}회). 검색이나 다른 앱 사용은 선생님께 자동 기록됩니다.`
+          );
+          return next;
+        });
+      }
+    };
+
+    const recordReturn = () => {
+      if (awayStartMsRef.current !== null) {
+        totalAwayMsRef.current += Date.now() - awayStartMsRef.current;
+        awayStartMsRef.current = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        recordLeave();
+      } else {
+        recordReturn();
+      }
+    };
+
+    const onBlur = () => recordLeave();
+    const onFocus = () => recordReturn();
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [step]);
 
   const selectedPreset = useMemo(
     () => questionBank.presets.find((p) => p.id === presetId) ?? questionBank.presets[0],
@@ -77,7 +142,25 @@ export function StudentExamView({
     }
     setErrorMessage('');
     setResponses({});
+    startedAtMsRef.current = Date.now();
+    startedAtIsoRef.current = new Date().toISOString();
+    awayStartMsRef.current = null;
+    totalAwayMsRef.current = 0;
+    setTabSwitchCount(0);
+    setPasteAttemptCount(0);
+    setIntegrityWarning('');
     setStep('exam');
+  };
+
+  const handleBlockedPaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    setPasteAttemptCount((prev) => {
+      const next = prev + 1;
+      setIntegrityWarning(
+        `복사·붙여넣기는 사용할 수 없습니다 (시도 ${next}회 기록됨). 자신의 생각으로 직접 입력해 주세요.`
+      );
+      return next;
+    });
   };
 
   const handleSubmit = async () => {
@@ -98,6 +181,21 @@ export function StudentExamView({
     setErrorMessage('');
 
     const graded = gradeSubmission(questions, responses);
+    const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtMsRef.current) / 1000));
+    const totalAwaySeconds = Math.round(totalAwayMsRef.current / 1000);
+    const promptByQuestionId: Record<string, string> = {};
+    for (const q of questions) promptByQuestionId[q.id] = q.prompt;
+
+    const integrity = evaluateSubmissionIntegrity({
+      startedAtIso: startedAtIsoRef.current,
+      durationSeconds,
+      tabSwitchCount,
+      totalAwaySeconds,
+      pasteAttemptCount,
+      answers: graded.answers,
+      promptByQuestionId,
+    });
+
     const submission: Submission = {
       submissionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       submittedAt: new Date().toLocaleString('ko-KR'),
@@ -106,6 +204,7 @@ export function StudentExamView({
       studentName: studentName.trim(),
       studentCode: formatStudentCode(className, studentNumber),
       ...graded,
+      integrity,
       record: null,
       source: googleScriptUrl ? 'sheets' : 'local',
     };
@@ -291,7 +390,10 @@ export function StudentExamView({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div
+      className="mx-auto max-w-3xl space-y-6"
+      onContextMenu={(e) => e.preventDefault()}
+    >
       {/* 상단 진행 상태 바 */}
       <div className="sticky top-16 z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xs backdrop-blur-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -309,13 +411,20 @@ export function StudentExamView({
             style={{ width: `${Math.round((answeredCount / questions.length) * 100)}%` }}
           />
         </div>
+        {integrityWarning && (
+          <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>{integrityWarning}</span>
+          </div>
+        )}
       </div>
 
       {/* 문항 목록 */}
       {questions.map((q, index) => (
         <article
           key={q.id}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+          onCopy={(e) => e.preventDefault()}
+          className="select-none rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
         >
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-bold text-white">
@@ -428,9 +537,11 @@ export function StudentExamView({
             <input
               type="text"
               value={String(responses[q.id] ?? '')}
+              onPaste={handleBlockedPaste}
+              onDrop={(e) => e.preventDefault()}
               onChange={(e) => setResponses((prev) => ({ ...prev, [q.id]: e.target.value }))}
-              placeholder="정답을 입력하세요"
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder="정답을 직접 입력하세요 (붙여넣기 불가)"
+              className="select-text w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-500 focus:outline-none"
             />
           )}
 
@@ -438,9 +549,11 @@ export function StudentExamView({
             <textarea
               rows={4}
               value={String(responses[q.id] ?? '')}
+              onPaste={handleBlockedPaste}
+              onDrop={(e) => e.preventDefault()}
               onChange={(e) => setResponses((prev) => ({ ...prev, [q.id]: e.target.value }))}
-              placeholder="배운 과학 개념을 넣어 자신의 생각을 자세히 써 보세요."
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-relaxed focus:border-blue-500 focus:outline-none"
+              placeholder="배운 과학 개념을 넣어 자신의 생각을 직접 자세히 써 보세요. (복사·붙여넣기 불가)"
+              className="select-text w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-relaxed focus:border-blue-500 focus:outline-none"
             />
           )}
         </article>

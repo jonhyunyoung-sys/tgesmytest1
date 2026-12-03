@@ -131,6 +131,33 @@ export interface SavedRecord {
   reviewStatus?: 'draft' | 'approved';
 }
 
+export interface IntegrityFlag {
+  code:
+    | 'tab_switch'
+    | 'paste_attempt'
+    | 'fast_submit'
+    | 'same_choice_spam'
+    | 'subjective_nonsense'
+    | 'duplicate_submission'
+    | 'similar_descriptive';
+  severity: 'warn' | 'high';
+  message: string;
+  questionId?: string;
+}
+
+export interface IntegrityTelemetry {
+  startedAt: string;
+  durationSeconds: number;
+  avgSecondsPerQuestion: number;
+  tabSwitchCount: number;
+  totalAwaySeconds: number;
+  pasteAttemptCount: number;
+  sameChoiceRatio: number;
+  nonsenseQuestionIds: string[];
+  riskLevel: 'normal' | 'caution' | 'high';
+  flags: IntegrityFlag[];
+}
+
 export interface Submission {
   submissionId: string;
   submittedAt: string;
@@ -147,6 +174,7 @@ export interface Submission {
   answers: GradedAnswer[];
   gradingStatus: string;
   record: SavedRecord | null;
+  integrity?: IntegrityTelemetry;
   source?: 'sheets' | 'local';
 }
 

@@ -1,6 +1,32 @@
-import type { SavedRecord, Submission } from '../types';
+import type { IntegrityTelemetry, SavedRecord, StandardSummaryItem, Submission } from '../types';
 
 const LOCAL_SUBMISSIONS_KEY = 'science_5_2_local_submissions_v1';
+
+function packStandardSummaryWithIntegrity(
+  standardSummary: Record<string, StandardSummaryItem>,
+  integrity?: IntegrityTelemetry
+): Record<string, unknown> {
+  if (!integrity) return { ...standardSummary };
+  return {
+    ...standardSummary,
+    __integrity: integrity,
+  };
+}
+
+function unpackSubmissionIntegrity(rawSub: Submission): Submission {
+  const rawSummary = (rawSub.standardSummary || {}) as Record<string, unknown>;
+  const embedded = rawSummary.__integrity as IntegrityTelemetry | undefined;
+  const cleanSummary: Record<string, StandardSummaryItem> = {};
+  for (const [k, v] of Object.entries(rawSummary)) {
+    if (k === '__integrity') continue;
+    cleanSummary[k] = v as StandardSummaryItem;
+  }
+  return {
+    ...rawSub,
+    standardSummary: cleanSummary,
+    integrity: rawSub.integrity ?? embedded,
+  };
+}
 
 export function loadLocalSubmissions(): Submission[] {
   try {
@@ -59,6 +85,10 @@ export async function submitExamToSheets(
       body: JSON.stringify({
         action: 'submit',
         ...submission,
+        standardSummary: packStandardSummaryWithIntegrity(
+          submission.standardSummary,
+          submission.integrity
+        ),
       }),
     });
 
@@ -102,7 +132,7 @@ export async function fetchSubmissionsFromSheets(
     }
 
     const withSource = (data.submissions ?? []).map((s) => ({
-      ...s,
+      ...unpackSubmissionIntegrity(s),
       source: 'sheets' as const,
     }));
     return { ok: true, submissions: withSource };
@@ -177,7 +207,10 @@ export async function updateScoreInSheets(
         percentage: submission.percentage,
         achievementLevel: submission.achievementLevel,
         unitScores: submission.unitScores,
-        standardSummary: submission.standardSummary,
+        standardSummary: packStandardSummaryWithIntegrity(
+          submission.standardSummary,
+          submission.integrity
+        ),
         answers: submission.answers,
         gradingStatus: submission.gradingStatus,
       }),

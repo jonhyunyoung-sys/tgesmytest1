@@ -18,12 +18,18 @@ import {
   Wand2,
   QrCode,
   LogOut,
+  ShieldAlert,
+  Clock,
 } from 'lucide-react';
 import {
   getQuestionById,
   getRecommendedCommentsForStudent,
 } from '../data/assessmentBank';
 import { summarizeGradedAnswers } from '../lib/grading';
+import {
+  auditCrossStudentIntegrity,
+  formatDurationKorean,
+} from '../lib/integrityMonitor';
 import {
   analyzeRecordText,
   buildBatchChatbotPrompt,
@@ -68,6 +74,7 @@ export function TeacherDashboard({
   const [savingRecord, setSavingRecord] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string>('');
   const [showCommentDb, setShowCommentDb] = useState<boolean>(true);
+  const [filterMode, setFilterMode] = useState<'all' | 'flagged'>('all');
   const [statusBanner, setStatusBanner] = useState<{ type: 'info' | 'error'; text: string } | null>(
     null
   );
@@ -95,6 +102,41 @@ export function TeacherDashboard({
     [submissions, recordDrafts]
   );
   const duplicateIds = uniquenessReport.duplicateSubmissionIds;
+
+  const crossStudentFlags = useMemo(
+    () => auditCrossStudentIntegrity(submissions),
+    [submissions]
+  );
+
+  const combinedFlagsBySub = useMemo(() => {
+    const map: Record<string, { risk: 'normal' | 'caution' | 'high'; flags: NonNullable<Submission['integrity']>['flags'] }> = {};
+    for (const s of submissions) {
+      const ownFlags = s.integrity?.flags ?? [];
+      const crossFlags = crossStudentFlags[s.submissionId] ?? [];
+      const allFlags = [...ownFlags, ...crossFlags];
+      const hasHigh = allFlags.some((f) => f.severity === 'high');
+      const risk = hasHigh ? 'high' : allFlags.length > 0 ? 'caution' : 'normal';
+      map[s.submissionId] = { risk, flags: allFlags };
+    }
+    return map;
+  }, [submissions, crossStudentFlags]);
+
+  const flaggedCount = useMemo(
+    () =>
+      submissions.filter((s) => (combinedFlagsBySub[s.submissionId]?.flags.length ?? 0) > 0)
+        .length,
+    [submissions, combinedFlagsBySub]
+  );
+
+  const visibleSubmissions = useMemo(
+    () =>
+      filterMode === 'flagged'
+        ? submissions.filter((s) => (combinedFlagsBySub[s.submissionId]?.flags.length ?? 0) > 0)
+        : submissions,
+    [submissions, filterMode, combinedFlagsBySub]
+  );
+
+  const selectedIntegrityInfo = selected ? combinedFlagsBySub[selected.submissionId] : null;
 
   const batches = useMemo(
     () => chunkSubmissions(submissions, settings.batchSize || 4),
@@ -434,14 +476,42 @@ export function TeacherDashboard({
                 </span>
               )}
             </div>
-            <div className="max-h-[680px] space-y-2 overflow-y-auto pr-1">
-              {submissions.map((sub) => {
+
+            {/* 전체 / 컨닝·찍기 의심 필터 */}
+            <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setFilterMode('all')}
+                className={`rounded-lg py-1.5 font-semibold transition ${
+                  filterMode === 'all'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                전체 ({submissions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMode('flagged')}
+                className={`rounded-lg py-1.5 font-semibold transition ${
+                  filterMode === 'flagged'
+                    ? 'bg-white text-red-700 shadow-2xs'
+                    : 'text-slate-600 hover:text-red-700'
+                }`}
+              >
+                컨닝·찍기 의심 ({flaggedCount})
+              </button>
+            </div>
+
+            <div className="max-h-[640px] space-y-2 overflow-y-auto pr-1">
+              {visibleSubmissions.map((sub) => {
                 const active = selected?.submissionId === sub.submissionId;
                 const code = getStudentCode(sub);
                 const text = (recordDrafts[sub.submissionId] ?? sub.record?.recordText ?? '').trim();
                 const review =
                   reviewStates[sub.submissionId] ?? sub.record?.reviewStatus ?? 'draft';
                 const isDup = duplicateIds.has(sub.submissionId);
+                const integrityInfo = combinedFlagsBySub[sub.submissionId];
 
                 return (
                   <button
@@ -466,8 +536,22 @@ export function TeacherDashboard({
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
-                      <span>
-                        {sub.totalScore}/{sub.maxScore}점 · {sub.gradingStatus}
+                      <span className="flex items-center gap-1.5">
+                        <span>
+                          {sub.totalScore}/{sub.maxScore}점
+                        </span>
+                        {integrityInfo && integrityInfo.risk !== 'normal' && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              integrityInfo.risk === 'high'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {integrityInfo.risk === 'high' ? '의심' : '주의'}{' '}
+                            {integrityInfo.flags.length}건
+                          </span>
+                        )}
                       </span>
                       <span
                         className={
@@ -495,9 +579,87 @@ export function TeacherDashboard({
             </div>
           </aside>
 
-          {/* 오른쪽: 학생 상세 분석 + 루브릭 추천 평어 DB + 하이브리드 평어 생성 */}
+          {/* 오른쪽: 학생 상세 분석 + 응시 성실도/컨닝 분석 + 루브릭 추천 평어 DB + 하이브리드 평어 생성 */}
           {selected && (
             <section className="space-y-5 lg:col-span-8">
+              {/* 응시 성실도 및 컨닝/주관식 찍기 분석 카드 */}
+              <div
+                className={`rounded-2xl border p-4 shadow-xs ${
+                  selectedIntegrityInfo?.risk === 'high'
+                    ? 'border-red-200 bg-red-50/70'
+                    : selectedIntegrityInfo?.risk === 'caution'
+                      ? 'border-amber-200 bg-amber-50/70'
+                      : 'border-emerald-200 bg-emerald-50/50'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert
+                      className={`h-4 w-4 ${
+                        selectedIntegrityInfo?.risk === 'high'
+                          ? 'text-red-600'
+                          : selectedIntegrityInfo?.risk === 'caution'
+                            ? 'text-amber-600'
+                            : 'text-emerald-600'
+                      }`}
+                    />
+                    <h3 className="text-xs font-bold text-slate-900">
+                      응시 성실도 · 컨닝/주관식 찍기 진단:{' '}
+                      <span
+                        className={
+                          selectedIntegrityInfo?.risk === 'high'
+                            ? 'text-red-700'
+                            : selectedIntegrityInfo?.risk === 'caution'
+                              ? 'text-amber-700'
+                              : 'text-emerald-700'
+                        }
+                      >
+                        {selectedIntegrityInfo?.risk === 'high'
+                          ? `확인 필요 (${selectedIntegrityInfo.flags.length}건)`
+                          : selectedIntegrityInfo?.risk === 'caution'
+                            ? `주의 (${selectedIntegrityInfo.flags.length}건)`
+                            : '정상 응시'}
+                      </span>
+                    </h3>
+                  </div>
+
+                  {selected.integrity && (
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        소요: <strong>{formatDurationKorean(selected.integrity.durationSeconds)}</strong>{' '}
+                        (문항당 {selected.integrity.avgSecondsPerQuestion}초)
+                      </span>
+                      <span>
+                        화면 이탈:{' '}
+                        <strong>
+                          {selected.integrity.tabSwitchCount}회 ({selected.integrity.totalAwaySeconds}초)
+                        </strong>
+                      </span>
+                      <span>
+                        붙여넣기 시도: <strong>{selected.integrity.pasteAttemptCount}회</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {selectedIntegrityInfo && selectedIntegrityInfo.flags.length > 0 && (
+                  <ul className="mt-2.5 space-y-1 text-xs">
+                    {selectedIntegrityInfo.flags.map((f, i) => (
+                      <li
+                        key={`${f.code}-${i}`}
+                        className={`flex items-start gap-1.5 rounded-lg bg-white/80 px-2.5 py-1.5 ${
+                          f.severity === 'high' ? 'font-semibold text-red-700' : 'text-amber-800'
+                        }`}
+                      >
+                        <span>{f.severity === 'high' ? '🚨' : '⚠️'}</span>
+                        <span>{f.message}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
               {/* 성취기준 분석 카드 */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
