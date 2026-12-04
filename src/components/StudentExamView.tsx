@@ -559,10 +559,10 @@ export function StudentExamView({
                               type="button"
                               disabled={Boolean(lockedGameTheme)}
                               onClick={() => setSelectedGameTheme(t.id)}
-                              className={`group relative overflow-hidden rounded-2xl border-2 text-left transition ${
+                              className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
                                 active
-                                  ? `${t.ringColor} ring-2 ring-amber-200 shadow-md`
-                                  : 'border-slate-200 opacity-85 hover:opacity-100'
+                                  ? `${t.ringColor} ring-2 ring-amber-200 shadow-lg`
+                                  : 'border-slate-200 border-b-slate-300 opacity-85 hover:opacity-100'
                               } ${lockedGameTheme ? 'col-span-2' : ''}`}
                             >
                               <div className="relative h-20 w-full overflow-hidden bg-slate-900">
@@ -583,7 +583,7 @@ export function StudentExamView({
                                   <span className="inline-block rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
                                     {t.badgeEmoji} {t.shortName}
                                   </span>
-                                  <p className="mt-1 text-xs font-black drop-shadow-xs">
+                                  <p className="font-arcade mt-1 text-sm drop-shadow-xs">
                                     {t.name}
                                   </p>
                                 </div>
@@ -607,15 +607,15 @@ export function StudentExamView({
                       <ul className="space-y-1 leading-relaxed font-medium text-amber-950/90">
                         <li>
                           💎 <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
-                          <strong>×2.5배 콤보 피버</strong> & 교과서 캐릭터 액션 발동!
+                          <strong>×2.5배 피버</strong> + <strong>👑 단원 보스전</strong> 돌파!
                         </li>
                         <li>
-                          💥 <strong>찍기·오답 시 동작 실패 + -35% ~ -45% 치명적 점수 손실</strong>{' '}
-                          + 콤보 초기화!
+                          🔥 <strong>확신 부스트(×1.6) · 🛡️ 에너지 방패 · ⚡ 2배 피버권</strong>을
+                          전략적으로 활용해 S랭크 홀로그램 카드를 노려 보세요!
                         </li>
                         <li>
-                          📖 <strong>빨리 푸는 보너스는 없습니다.</strong> 천천히 끝까지 읽고
-                          정확히 푸세요!
+                          💥 <strong>찍기·오답 시 동작 불발 + 치명적 점수 손실(-35% ~ -55%)</strong>{' '}
+                          (빨리 푸는 보너스는 없으니 천천히 정독하세요!)
                         </li>
                       </ul>
                     </div>
@@ -714,10 +714,10 @@ export function StudentExamView({
 
                 <button
                   type="submit"
-                  className={`w-full rounded-xl py-3.5 text-base font-extrabold text-white shadow-sm transition ${
+                  className={`arcade-btn-3d w-full rounded-2xl border-b-4 py-3.5 text-base font-extrabold text-white shadow-md transition ${
                     playMode === 'game'
-                      ? `bg-gradient-to-r ${GAME_THEMES[selectedGameTheme].accentGradient} hover:brightness-110`
-                      : 'bg-blue-600 hover:bg-blue-700'
+                      ? `font-arcade border-black/30 bg-gradient-to-r text-lg ${GAME_THEMES[selectedGameTheme].accentGradient} hover:brightness-110`
+                      : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
                   }`}
                 >
                   {playMode === 'game'

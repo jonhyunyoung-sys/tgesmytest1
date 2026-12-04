@@ -207,6 +207,45 @@ class GameSoundEngine {
       this.playTone(95, 0.3, { type: 'sawtooth', volume: 0.12, delay: 0.26, endFreq: 45 });
     }
   }
+
+  playBoostToggle(active: boolean) {
+    if (active) {
+      this.playTone(440, 0.09, { type: 'triangle', volume: 0.11, endFreq: 660 });
+      this.playTone(660, 0.14, { type: 'sine', volume: 0.12, delay: 0.06, endFreq: 880 });
+    } else {
+      this.playTone(520, 0.08, { type: 'triangle', volume: 0.08, endFreq: 360 });
+    }
+  }
+
+  playShieldActivate() {
+    this.playTone(587.33, 0.1, { type: 'sine', volume: 0.11 });
+    this.playTone(880, 0.16, { type: 'sine', volume: 0.12, delay: 0.06 });
+    this.playTone(1174.66, 0.2, { type: 'triangle', volume: 0.1, delay: 0.12 });
+  }
+
+  playShieldBlock() {
+    // Metallic protective deflect chime!
+    this.playTone(720, 0.14, { type: 'triangle', volume: 0.15, endFreq: 520 });
+    this.playTone(1046.5, 0.24, { type: 'sine', volume: 0.14, delay: 0.08 });
+  }
+
+  playBossIntro() {
+    const notes = [196, 233.08, 261.63, 392];
+    notes.forEach((n, idx) => {
+      this.playTone(n, 0.22, { type: 'sawtooth', volume: 0.08, delay: idx * 0.09 });
+    });
+  }
+
+  playBossDefeat() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    notes.forEach((n, idx) => {
+      this.playTone(n, idx === notes.length - 1 ? 0.45 : 0.16, {
+        type: 'triangle',
+        volume: 0.15,
+        delay: idx * 0.075,
+      });
+    });
+  }
 }
 
 export const gameSound = new GameSoundEngine();

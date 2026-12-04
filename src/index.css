@@ -1,5 +1,54 @@
 @import "tailwindcss";
 
+body {
+  font-family: 'Noto Sans KR', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+.font-arcade {
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.arcade-btn-3d {
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 140ms ease;
+}
+.arcade-btn-3d:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+@keyframes holo-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes boss-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45), 0 12px 28px -6px rgba(244, 63, 94, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(244, 63, 94, 0), 0 18px 36px -4px rgba(244, 63, 94, 0.55);
+  }
+}
+
+@keyframes parallax-drift {
+  0% { transform: scale(1.08) translateX(0); }
+  50% { transform: scale(1.08) translateX(-2.5%); }
+  100% { transform: scale(1.08) translateX(0); }
+}
+
+.animate-holo-shimmer {
+  background-size: 220% 100%;
+  animation: holo-shimmer 4.2s linear infinite;
+}
+
+.animate-boss-pulse {
+  animation: boss-pulse 1.8s ease-in-out infinite;
+}
+
+.animate-parallax-drift {
+  animation: parallax-drift 12s ease-in-out infinite;
+}
+
 @keyframes game-shake {
   0%, 100% { transform: translateX(0); }
   12% { transform: translateX(-10px) rotate(-0.8deg); }

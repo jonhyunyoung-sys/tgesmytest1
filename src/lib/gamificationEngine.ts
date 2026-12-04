@@ -180,12 +180,65 @@ export type QuestionOutcomeKind =
   | 'wrong_rushed'
   | 'nonsense_penalty';
 
+export interface UnitBossInfo {
+  unitNumber: number;
+  name: string;
+  emoji: string;
+  subtitle: string;
+  rewardRp: number;
+  gradient: string;
+}
+
+export const UNIT_BOSSES: Record<number, UnitBossInfo> = {
+  1: {
+    unitNumber: 1,
+    name: '혼합물 대혼란 소용돌이',
+    emoji: '🌀',
+    subtitle: '1단원 최종 관문 · 정확히 분리해 소용돌이를 잠재우세요!',
+    rewardRp: 250,
+    gradient: 'from-indigo-600 via-purple-600 to-rose-600',
+  },
+  2: {
+    unitNumber: 2,
+    name: '초대형 기상 이변 태풍',
+    emoji: '🌪️',
+    subtitle: '2단원 최종 관문 · 날씨 원리로 먹구름을 걷어내세요!',
+    rewardRp: 250,
+    gradient: 'from-slate-800 via-cyan-700 to-rose-600',
+  },
+  3: {
+    unitNumber: 3,
+    name: '극한 열에너지 폭주 코어',
+    emoji: '🌋',
+    subtitle: '3단원 최종 보스 · 열의 이동과 단열로 코어를 안정화하세요!',
+    rewardRp: 300,
+    gradient: 'from-orange-600 via-rose-600 to-purple-700',
+  },
+};
+
+export function isUnitBossQuestion(allQuestions: Question[], index: number): boolean {
+  const q = allQuestions[index];
+  if (!q) return false;
+  const sameUnitCount = allQuestions.filter((item) => item.unitNumber === q.unitNumber).length;
+  if (sameUnitCount < 3) return false;
+  const lastIndexOfUnit = allQuestions.reduce(
+    (last, item, idx) => (item.unitNumber === q.unitNumber ? idx : last),
+    -1
+  );
+  return index === lastIndexOfUnit;
+}
+
 export interface QuestionOutcome {
   questionId: string;
   unitNumber: number;
   kind: QuestionOutcomeKind;
   isPositive: boolean;
   isCriticalLoss: boolean;
+  shieldBlocked?: boolean;
+  usedConfidenceBoost?: boolean;
+  usedDoubleSurge?: boolean;
+  bossDefeated?: UnitBossInfo;
+  bossBonus?: number;
   rpDelta: number;
   baseRp: number;
   multiplier: number;
@@ -215,6 +268,10 @@ export interface GameSessionState {
   combo: number;
   maxCombo: number;
   shields: number;
+  shieldGuardCharges: number;
+  doubleSurgeCharges: number;
+  bossesDefeated: number;
+  confidenceWins: number;
   focusedCount: number;
   focusedStreak: number;
   rushedCount: number;
@@ -237,6 +294,10 @@ export function createInitialGameState(): GameSessionState {
     combo: 0,
     maxCombo: 0,
     shields: MAX_SHIELD_CORES,
+    shieldGuardCharges: 1,
+    doubleSurgeCharges: 0,
+    bossesDefeated: 0,
+    confidenceWins: 0,
     focusedCount: 0,
     focusedStreak: 0,
     rushedCount: 0,
@@ -296,6 +357,18 @@ export const BADGE_CATALOG: Record<string, GameBadge> = {
     title: '오뚝이 과학자',
     description: '실수 이후 흔들리지 않고 3연속 정답으로 회복',
   },
+  boss_slayer: {
+    id: 'boss_slayer',
+    icon: '👑',
+    title: '단원 보스 격파자',
+    description: '단원 최종 보스 문항을 한 번에 돌파',
+  },
+  bold_scientist: {
+    id: 'bold_scientist',
+    icon: '🔥',
+    title: '확신의 승부사',
+    description: '정독 후 확신 부스트(×1.6)를 3회 이상 성공',
+  },
 };
 
 function normalizeShort(text: string): string {
@@ -339,11 +412,29 @@ export function evaluateGameAnswer(params: {
   elapsedSeconds: number;
   allQuestions: Question[];
   answeredIdsAfterThis: Set<string>;
+  isBossStage?: boolean;
+  confidenceBoost?: boolean;
+  useShieldGuard?: boolean;
+  useDoubleSurge?: boolean;
 }): { nextState: GameSessionState; outcome: QuestionOutcome } {
-  const { state, question, response, elapsedSeconds, allQuestions, answeredIdsAfterThis } = params;
+  const {
+    state,
+    question,
+    response,
+    elapsedSeconds,
+    allQuestions,
+    answeredIdsAfterThis,
+    isBossStage = false,
+    confidenceBoost = false,
+    useShieldGuard = false,
+    useDoubleSurge = false,
+  } = params;
   const { rushSeconds, focusSeconds } = getFocusTimingRules(question.type);
   const wasRushed = elapsedSeconds < rushSeconds;
   const wasFocused = elapsedSeconds >= focusSeconds;
+  const effectiveBoost = confidenceBoost && wasFocused;
+  const effectiveDouble = useDoubleSurge && state.doubleSurgeCharges > 0 && !wasRushed;
+  const effectiveShieldGuard = useShieldGuard && state.shieldGuardCharges > 0;
 
   const prevRp = state.rp;
   const prevCombo = state.combo;
@@ -352,6 +443,7 @@ export function evaluateGameAnswer(params: {
   let kind: QuestionOutcomeKind;
   let isPositive = false;
   let isCriticalLoss = false;
+  let shieldBlocked = false;
   let baseRp = 0;
   let multiplier = 1.0;
   let focusBonus = 0;
@@ -360,6 +452,13 @@ export function evaluateGameAnswer(params: {
   let shieldDelta = 0;
   let headline = '';
   let detail = '';
+
+  let nextShieldGuardCharges = state.shieldGuardCharges;
+  let nextDoubleSurgeCharges = effectiveDouble
+    ? Math.max(0, state.doubleSurgeCharges - 1)
+    : state.doubleSurgeCharges;
+  let nextBossesDefeated = state.bossesDefeated;
+  let nextConfidenceWins = state.confidenceWins;
 
   let nextFocusedCount = state.focusedCount + (wasFocused ? 1 : 0);
   let nextFocusedStreak = wasFocused ? state.focusedStreak + 1 : 0;
@@ -523,7 +622,57 @@ export function evaluateGameAnswer(params: {
     }
   }
 
-  let newRp = Math.max(0, prevRp + rpDelta);
+  // Apply strategic Confidence Boost (×1.6 gain / -55% brutal miss), Double Surge (×2), and Shield Guard!
+  if (isPositive && kind !== 'correct_rushed') {
+    if (effectiveBoost) {
+      rpDelta = Math.round(rpDelta * 1.6);
+      nextConfidenceWins += 1;
+      headline = `🔥 확신 부스트 대성공! (${headline})`;
+    }
+    if (effectiveDouble) {
+      rpDelta = Math.round(rpDelta * 2);
+      headline = `⚡ 2배 피버 폭발! ${headline}`;
+    }
+    // Award power-up charges on accuracy streaks (never speed!)
+    if (newCombo > 0 && newCombo % 3 === 0 && nextDoubleSurgeCharges < 2) {
+      nextDoubleSurgeCharges += 1;
+    }
+    if (newCombo > 0 && newCombo % 5 === 0 && nextShieldGuardCharges < 2) {
+      nextShieldGuardCharges += 1;
+    }
+  } else if (isCriticalLoss) {
+    if (effectiveShieldGuard) {
+      // Shield Guard blocks the critical RP loss and preserves combo!
+      shieldBlocked = true;
+      isCriticalLoss = false;
+      rpDelta = 0;
+      newCombo = prevCombo;
+      shieldDelta = 0;
+      nextShieldGuardCharges = Math.max(0, nextShieldGuardCharges - 1);
+      headline = '🛡️ 에너지 방패 방어 성공!';
+      detail =
+        prevCombo >= 1
+          ? `오답 충격을 방패가 완벽히 흡수해 RP 손실과 ${prevCombo}연속 콤보를 지켜냈습니다! 아래 과학 핵심 노트를 확인해 보세요.`
+          : '오답 충격을 에너지 방패가 막아내어 RP 손실을 0으로 방어했습니다!';
+    } else if (effectiveBoost) {
+      const brutalLoss = Math.min(prevRp, Math.max(550, Math.round(prevRp * 0.55)));
+      rpDelta = -brutalLoss;
+      headline = '💥 확신 부스트 역풍! 초대형 손실!';
+      detail = `확신 베팅 실패로 -${brutalLoss} RP(-55%)가 날아가고 콤보가 붕괴했습니다! 확실할 때만 부스트를 사용해 보세요.`;
+    }
+  }
+
+  // Boss Stage Defeat Bonus
+  let bossBonus = 0;
+  let bossDefeated: UnitBossInfo | undefined;
+  if (isBossStage && isPositive && kind !== 'correct_rushed') {
+    const boss = UNIT_BOSSES[question.unitNumber] ?? UNIT_BOSSES[1];
+    bossBonus = boss.rewardRp;
+    bossDefeated = boss;
+    nextBossesDefeated += 1;
+  }
+
+  let newRp = Math.max(0, prevRp + rpDelta + bossBonus);
   const newShields = Math.max(0, Math.min(MAX_SHIELD_CORES, prevShields + shieldDelta));
 
   // Check unit completion milestone
@@ -563,6 +712,8 @@ export function evaluateGameAnswer(params: {
   if (unitCleared?.perfect) grantBadge('perfect_unit');
   if (kind === 'descriptive_great') grantBadge('thoughtful_writer');
   if (nextHadWrongBefore && nextPostWrongStreak >= 3) grantBadge('comeback');
+  if (bossDefeated) grantBadge('boss_slayer');
+  if (nextConfidenceWins >= 3) grantBadge('bold_scientist');
 
   const outcome: QuestionOutcome = {
     questionId: question.id,
@@ -570,7 +721,12 @@ export function evaluateGameAnswer(params: {
     kind,
     isPositive,
     isCriticalLoss,
-    rpDelta: rpDelta + unitBonus,
+    shieldBlocked,
+    usedConfidenceBoost: effectiveBoost,
+    usedDoubleSurge: effectiveDouble,
+    bossDefeated,
+    bossBonus,
+    rpDelta: rpDelta + bossBonus + unitBonus,
     baseRp,
     multiplier,
     focusBonus,
@@ -595,6 +751,10 @@ export function evaluateGameAnswer(params: {
     combo: newCombo,
     maxCombo: Math.max(state.maxCombo, newCombo),
     shields: newShields,
+    shieldGuardCharges: nextShieldGuardCharges,
+    doubleSurgeCharges: nextDoubleSurgeCharges,
+    bossesDefeated: nextBossesDefeated,
+    confidenceWins: nextConfidenceWins,
     focusedCount: nextFocusedCount,
     focusedStreak: nextFocusedStreak,
     rushedCount: nextRushedCount,
@@ -630,6 +790,57 @@ export function applyIntegrityGamePenalty(state: GameSessionState): {
       integrityPenaltyCount: state.integrityPenaltyCount + 1,
     },
   };
+}
+
+export function getCharacterDialogue(params: {
+  outcome: QuestionOutcome | null;
+  isBossStage: boolean;
+  isFocusedReady: boolean;
+  isStillRushing: boolean;
+  combo: number;
+  confidenceBoost: boolean;
+  useShieldGuard: boolean;
+}): string {
+  const {
+    outcome,
+    isBossStage,
+    isFocusedReady,
+    isStillRushing,
+    combo,
+    confidenceBoost,
+    useShieldGuard,
+  } = params;
+
+  if (outcome) {
+    if (outcome.bossDefeated) return '우와!! 단원 보스를 한 방에 격파했어! 진짜 과학 천재야!';
+    if (outcome.shieldBlocked) return '휴~ 에너지 방패가 콤보를 지켜줬어! 다음엔 꼭 맞히자!';
+    if (outcome.isCriticalLoss) return '앗, 아깝다! 핵심 노트를 확인하고 바로 만회하자!';
+    if (outcome.kind === 'correct_rushed') return '정답이지만 너무 서둘렀어~ 다음엔 정독 보너스까지 챙기자!';
+    if (outcome.newCombo >= 5) return `대단해!! ${outcome.newCombo}연속 피버! 아무도 못 막아!`;
+    if (outcome.newCombo >= 3) return `좋아! ${outcome.newCombo}연속 집중 콤보가 타오르고 있어!`;
+    return '정확해! 차분하게 읽고 푸는 실력이 최고야!';
+  }
+
+  if (isBossStage) {
+    return isFocusedReady
+      ? '단원 최종 보스야! 정독 완료했으니 자신 있게 한 방에 돌파하자!'
+      : '두근두근… 단원 최종 보스 등장! 끝까지 꼼꼼히 읽고 공략해 봐!';
+  }
+  if (confidenceBoost) {
+    return '🔥 확신 부스트 장착! 맞히면 대박, 틀리면 큰 손실이니 한 번 더 확인해!';
+  }
+  if (useShieldGuard) {
+    return '🛡️ 에너지 방패 가동 중! 마음이 놓이지만 그래도 끝까지 집중해 보자!';
+  }
+  if (isStillRushing) {
+    return '서두르지 마! 문제 속 과학 단서를 끝까지 읽으면 큰 점수를 얻어!';
+  }
+  if (isFocusedReady) {
+    return combo >= 3
+      ? `✨ 정독 완료! ${combo}연속 콤보를 이어갈 준비가 됐어!`
+      : '✨ 정독 완료! 이제 원버튼 액션을 발동해 보자!';
+  }
+  return '좋아, 핵심 개념을 떠올리며 차근차근 생각해 보자!';
 }
 
 export function getScientistRank(state: GameSessionState, totalQuestions: number): {
