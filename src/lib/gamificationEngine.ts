@@ -1,0 +1,589 @@
+import { detectNonsenseSubjective } from './integrityMonitor';
+import type { Question } from '../types';
+
+export type ExamPlayMode = 'game' | 'standard';
+
+export interface GameBadge {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+}
+
+export interface UnitTheme {
+  unitNumber: number;
+  labName: string;
+  emoji: string;
+  gradient: string;
+  badgeBg: string;
+  badgeText: string;
+  accentBorder: string;
+}
+
+export const UNIT_THEMES: Record<number, UnitTheme> = {
+  1: {
+    unitNumber: 1,
+    labName: '1단원 · 물질 분리 연구실',
+    emoji: '🧪',
+    gradient: 'from-indigo-600 via-blue-600 to-cyan-500',
+    badgeBg: 'bg-indigo-100',
+    badgeText: 'text-indigo-800',
+    accentBorder: 'border-indigo-300',
+  },
+  2: {
+    unitNumber: 2,
+    labName: '2단원 · 기상 관측소',
+    emoji: '⛅',
+    gradient: 'from-sky-600 via-cyan-600 to-teal-500',
+    badgeBg: 'bg-sky-100',
+    badgeText: 'text-sky-800',
+    accentBorder: 'border-sky-300',
+  },
+  3: {
+    unitNumber: 3,
+    labName: '3단원 · 열에너지 실험실',
+    emoji: '🔥',
+    gradient: 'from-amber-500 via-orange-500 to-rose-500',
+    badgeBg: 'bg-amber-100',
+    badgeText: 'text-amber-900',
+    accentBorder: 'border-amber-300',
+  },
+};
+
+export const INITIAL_GAME_RP = 1000;
+export const MAX_SHIELD_CORES = 3;
+
+export function getFocusTimingRules(type: Question['type']): {
+  rushSeconds: number;
+  focusSeconds: number;
+} {
+  if (type === 'descriptive') {
+    return { rushSeconds: 7, focusSeconds: 12 };
+  }
+  if (type === 'short_answer') {
+    return { rushSeconds: 5, focusSeconds: 8 };
+  }
+  return { rushSeconds: 4, focusSeconds: 6 };
+}
+
+export function getComboMultiplier(combo: number): number {
+  if (combo >= 8) return 2.5;
+  if (combo >= 5) return 2.0;
+  if (combo >= 3) return 1.5;
+  if (combo >= 2) return 1.25;
+  return 1.0;
+}
+
+export function getComboTierLabel(combo: number): string {
+  if (combo >= 8) return '🌟 레전드 연구자';
+  if (combo >= 5) return '⚡ 과학 천재 피버';
+  if (combo >= 3) return '🔥 집중 모드 ON';
+  if (combo >= 2) return '✨ 상승 기류';
+  return '탐구 준비';
+}
+
+export type QuestionOutcomeKind =
+  | 'correct_focused'
+  | 'correct_normal'
+  | 'correct_rushed'
+  | 'descriptive_great'
+  | 'descriptive_good'
+  | 'wrong_normal'
+  | 'wrong_rushed'
+  | 'nonsense_penalty';
+
+export interface QuestionOutcome {
+  questionId: string;
+  unitNumber: number;
+  kind: QuestionOutcomeKind;
+  isPositive: boolean;
+  isCriticalLoss: boolean;
+  rpDelta: number;
+  baseRp: number;
+  multiplier: number;
+  focusBonus: number;
+  unitBonus: number;
+  newRp: number;
+  prevCombo: number;
+  newCombo: number;
+  shieldDelta: number;
+  newShields: number;
+  elapsedSeconds: number;
+  wasFocused: boolean;
+  wasRushed: boolean;
+  headline: string;
+  detail: string;
+  unitCleared?: {
+    unitNumber: number;
+    perfect: boolean;
+    bonusRp: number;
+  };
+  newlyUnlockedBadges: GameBadge[];
+}
+
+export interface GameSessionState {
+  rp: number;
+  peakRp: number;
+  combo: number;
+  maxCombo: number;
+  shields: number;
+  focusedCount: number;
+  focusedStreak: number;
+  rushedCount: number;
+  correctCount: number;
+  wrongCount: number;
+  descriptiveGoodCount: number;
+  hadWrongBefore: boolean;
+  postWrongStreak: number;
+  integrityPenaltyCount: number;
+  unitWrongCounts: Record<number, number>;
+  completedUnitNumbers: number[];
+  unlockedBadgeIds: string[];
+  outcomes: Record<string, QuestionOutcome>;
+}
+
+export function createInitialGameState(): GameSessionState {
+  return {
+    rp: INITIAL_GAME_RP,
+    peakRp: INITIAL_GAME_RP,
+    combo: 0,
+    maxCombo: 0,
+    shields: MAX_SHIELD_CORES,
+    focusedCount: 0,
+    focusedStreak: 0,
+    rushedCount: 0,
+    correctCount: 0,
+    wrongCount: 0,
+    descriptiveGoodCount: 0,
+    hadWrongBefore: false,
+    postWrongStreak: 0,
+    integrityPenaltyCount: 0,
+    unitWrongCounts: { 1: 0, 2: 0, 3: 0 },
+    completedUnitNumbers: [],
+    unlockedBadgeIds: [],
+    outcomes: {},
+  };
+}
+
+export const BADGE_CATALOG: Record<string, GameBadge> = {
+  careful_reader: {
+    id: 'careful_reader',
+    icon: '🦉',
+    title: '신중한 정독가',
+    description: '문제를 차분히 끝까지 읽고 5회 이상 정독 완료',
+  },
+  streak_3: {
+    id: 'streak_3',
+    icon: '🔥',
+    title: '집중의 불꽃',
+    description: '3문항 연속 정답 달성',
+  },
+  streak_5: {
+    id: 'streak_5',
+    icon: '⚡',
+    title: '과학 천재 피버',
+    description: '5문항 연속 정답으로 피버 모드 돌파',
+  },
+  streak_8: {
+    id: 'streak_8',
+    icon: '🌟',
+    title: '레전드 탐구자',
+    description: '8문항 연속 정답의 압도적 집중력',
+  },
+  perfect_unit: {
+    id: 'perfect_unit',
+    icon: '💎',
+    title: '무결점 단원 클리어',
+    description: '한 단원의 모든 문항을 단 한 번의 실수도 없이 완료',
+  },
+  thoughtful_writer: {
+    id: 'thoughtful_writer',
+    icon: '✍️',
+    title: '꼬마 과학 저술가',
+    description: '서술형 문항에 과학 원리를 담아 성실히 서술',
+  },
+  comeback: {
+    id: 'comeback',
+    icon: '🛡️',
+    title: '오뚝이 과학자',
+    description: '실수 이후 흔들리지 않고 3연속 정답으로 회복',
+  },
+};
+
+function normalizeShort(text: string): string {
+  return text.trim().replace(/\s+/g, '').toLowerCase();
+}
+
+export function evaluateDescriptiveEffort(
+  question: Question,
+  rawText: string
+): {
+  status: 'nonsense' | 'great' | 'good';
+  reason?: string;
+  matchedKeywords: number;
+} {
+  const text = rawText.trim();
+  const nonsenseReason = detectNonsenseSubjective(text, 'descriptive', question.prompt);
+  if (nonsenseReason) {
+    return { status: 'nonsense', reason: nonsenseReason, matchedKeywords: 0 };
+  }
+
+  const compact = text.replace(/\s+/g, '').toLowerCase();
+  const keywords = question.rubric?.keywords ?? [];
+  let matched = 0;
+  for (const kw of keywords) {
+    const cleanKw = kw.replace(/\s+/g, '').toLowerCase();
+    if (cleanKw && compact.includes(cleanKw)) {
+      matched++;
+    }
+  }
+
+  if (matched >= 1 && compact.length >= 14) {
+    return { status: 'great', matchedKeywords: matched };
+  }
+  return { status: 'good', matchedKeywords: matched };
+}
+
+export function evaluateGameAnswer(params: {
+  state: GameSessionState;
+  question: Question;
+  response: string | number | null;
+  elapsedSeconds: number;
+  allQuestions: Question[];
+  answeredIdsAfterThis: Set<string>;
+}): { nextState: GameSessionState; outcome: QuestionOutcome } {
+  const { state, question, response, elapsedSeconds, allQuestions, answeredIdsAfterThis } = params;
+  const { rushSeconds, focusSeconds } = getFocusTimingRules(question.type);
+  const wasRushed = elapsedSeconds < rushSeconds;
+  const wasFocused = elapsedSeconds >= focusSeconds;
+
+  const prevRp = state.rp;
+  const prevCombo = state.combo;
+  const prevShields = state.shields;
+
+  let kind: QuestionOutcomeKind;
+  let isPositive = false;
+  let isCriticalLoss = false;
+  let baseRp = 0;
+  let multiplier = 1.0;
+  let focusBonus = 0;
+  let rpDelta = 0;
+  let newCombo = prevCombo;
+  let shieldDelta = 0;
+  let headline = '';
+  let detail = '';
+
+  let nextFocusedCount = state.focusedCount + (wasFocused ? 1 : 0);
+  let nextFocusedStreak = wasFocused ? state.focusedStreak + 1 : 0;
+  let nextRushedCount = state.rushedCount + (wasRushed ? 1 : 0);
+  let nextCorrectCount = state.correctCount;
+  let nextWrongCount = state.wrongCount;
+  let nextDescGoodCount = state.descriptiveGoodCount;
+  let nextHadWrongBefore = state.hadWrongBefore;
+  let nextPostWrongStreak = state.postWrongStreak;
+  const nextUnitWrongCounts = { ...state.unitWrongCounts };
+
+  if (question.type === 'descriptive') {
+    const text = typeof response === 'string' ? response : '';
+    const effort = evaluateDescriptiveEffort(question, text);
+
+    if (effort.status === 'nonsense') {
+      kind = 'nonsense_penalty';
+      isPositive = false;
+      isCriticalLoss = true;
+      const loss = Math.min(prevRp, Math.max(500, Math.round(prevRp * 0.45)));
+      rpDelta = -loss;
+      newCombo = 0;
+      shieldDelta = prevShields > 0 ? -1 : 0;
+      nextWrongCount += 1;
+      nextHadWrongBefore = true;
+      nextPostWrongStreak = 0;
+      nextUnitWrongCounts[question.unitNumber] =
+        (nextUnitWrongCounts[question.unitNumber] ?? 0) + 1;
+      headline = '🚨 서술형 찍기·무성의 치명타!';
+      detail = `${effort.reason} 감지! 대량 탐구 에너지(-${loss} RP) 손실 및 콤보가 초기화되었습니다.`;
+    } else if (wasRushed) {
+      kind = 'correct_rushed';
+      isPositive = true;
+      baseRp = 60;
+      rpDelta = 60;
+      newCombo = prevCombo; // no combo growth on rush
+      nextDescGoodCount += 1;
+      headline = '⚡ 서술 제출 완료 (조금 서둘렀어요)';
+      detail =
+        '답안은 안전하게 접수되었지만 너무 빠르게 제출해 콤보 보너스가 적용되지 않았습니다. 천천히 생각할수록 큰 점수를 얻어요!';
+    } else {
+      isPositive = true;
+      newCombo = prevCombo + 1;
+      multiplier = getComboMultiplier(newCombo);
+      baseRp = effort.status === 'great' ? 200 : 160;
+      focusBonus = wasFocused ? 60 : 0;
+      rpDelta = Math.round(baseRp * multiplier) + focusBonus;
+      kind = effort.status === 'great' ? 'descriptive_great' : 'descriptive_good';
+      nextCorrectCount += 1;
+      nextDescGoodCount += 1;
+      if (nextHadWrongBefore) nextPostWrongStreak += 1;
+      if (newCombo > 0 && newCombo % 3 === 0 && prevShields < MAX_SHIELD_CORES) {
+        shieldDelta = 1;
+      }
+      headline =
+        effort.status === 'great'
+          ? '✍️ 훌륭한 과학 탐구 보고서!'
+          : '📝 성실한 서술 답안 접수 완료!';
+      detail =
+        effort.status === 'great'
+          ? '핵심 과학 개념을 담아 정성껏 작성했습니다! (최종 채점은 선생님이 확인합니다)'
+          : '자신의 생각을 차분히 잘 정리했습니다! (최종 채점은 선생님이 확인합니다)';
+    }
+  } else {
+    // Objective or short_answer
+    let isCorrect = false;
+    let shortNonsenseReason: string | null = null;
+
+    if (question.type === 'multiple_choice' || question.type === 'true_false') {
+      isCorrect = typeof response === 'number' && response === question.answer;
+    } else if (question.type === 'short_answer') {
+      const text = typeof response === 'string' ? response : '';
+      shortNonsenseReason = detectNonsenseSubjective(text, 'short_answer', question.prompt);
+      const norm = normalizeShort(text);
+      const accepted = (question.acceptedAnswers ?? []).map(normalizeShort);
+      isCorrect = norm.length > 0 && accepted.includes(norm);
+    }
+
+    if (shortNonsenseReason && !isCorrect) {
+      kind = 'nonsense_penalty';
+      isPositive = false;
+      isCriticalLoss = true;
+      const loss = Math.min(prevRp, Math.max(480, Math.round(prevRp * 0.45)));
+      rpDelta = -loss;
+      newCombo = 0;
+      shieldDelta = prevShields > 0 ? -1 : 0;
+      nextWrongCount += 1;
+      nextHadWrongBefore = true;
+      nextPostWrongStreak = 0;
+      nextUnitWrongCounts[question.unitNumber] =
+        (nextUnitWrongCounts[question.unitNumber] ?? 0) + 1;
+      headline = '🚨 주관식 찍기 치명타!';
+      detail = `${shortNonsenseReason} 감지! 치명적인 점수 손실(-${loss} RP)과 콤보 붕괴가 발생했습니다.`;
+    } else if (isCorrect) {
+      isPositive = true;
+      nextCorrectCount += 1;
+
+      if (wasRushed) {
+        kind = 'correct_rushed';
+        baseRp = 40;
+        multiplier = 1.0;
+        focusBonus = 0;
+        rpDelta = 40;
+        newCombo = prevCombo; // rushing never increases combo!
+        headline = '⚡ 정답이지만 너무 빨리 눌렀어요!';
+        detail =
+          '빨리 찍는 것에는 보너스가 없습니다. 문제를 끝까지 정독하면 콤보 배수와 정독 보너스로 훨씬 큰 점수를 얻어요!';
+      } else {
+        newCombo = prevCombo + 1;
+        multiplier = getComboMultiplier(newCombo);
+        baseRp = 150;
+        focusBonus = wasFocused ? 50 : 0;
+        rpDelta = Math.round(baseRp * multiplier) + focusBonus;
+        kind = wasFocused ? 'correct_focused' : 'correct_normal';
+        if (nextHadWrongBefore) nextPostWrongStreak += 1;
+        if (newCombo > 0 && newCombo % 3 === 0 && prevShields < MAX_SHIELD_CORES) {
+          shieldDelta = 1;
+        }
+        headline =
+          newCombo >= 5
+            ? `⚡ ${newCombo}연속 과학 천재 피버!`
+            : newCombo >= 3
+              ? `🔥 ${newCombo}연속 집중 정답!`
+              : wasFocused
+                ? '✨ 정독 집중 정답!'
+                : '✅ 정확한 정답!';
+        detail = wasFocused
+          ? `문제를 꼼꼼히 읽고 정확히 해결했습니다! (×${multiplier} 배수 + 정독 보너스 +${focusBonus} RP)`
+          : `정확히 해결했습니다! (×${multiplier} 배수 적용)`;
+      }
+    } else {
+      // WRONG answer -> CRITICAL SCORE LOSS!
+      isPositive = false;
+      isCriticalLoss = true;
+      nextWrongCount += 1;
+      nextHadWrongBefore = true;
+      nextPostWrongStreak = 0;
+      nextUnitWrongCounts[question.unitNumber] =
+        (nextUnitWrongCounts[question.unitNumber] ?? 0) + 1;
+      newCombo = 0;
+      shieldDelta = prevShields > 0 ? -1 : 0;
+
+      if (wasRushed) {
+        kind = 'wrong_rushed';
+        const rawLoss = Math.max(450, Math.round(prevRp * 0.45));
+        const loss = Math.min(prevRp, rawLoss);
+        rpDelta = -loss;
+        headline = '💥 성급한 찍기 치명타!';
+        detail =
+          prevCombo >= 2
+            ? `${elapsedSeconds}초 만에 서둘러 답해 치명적 손실(-${loss} RP)과 ${prevCombo}연속 콤보가 모두 무너졌습니다! 다음 문제는 꼭 끝까지 읽고 풀어 보세요.`
+            : `${elapsedSeconds}초 만에 성급히 찍어 -${loss} RP가 날아갔습니다! 천천히 정독하는 것이 고득점의 핵심입니다.`;
+      } else {
+        kind = 'wrong_normal';
+        const rawLoss = Math.max(350, Math.round(prevRp * 0.35));
+        const loss = Math.min(prevRp, rawLoss);
+        rpDelta = -loss;
+        headline = prevCombo >= 3 ? `💔 ${prevCombo}연속 콤보 붕괴!` : '💥 오답! 탐구 에너지 대폭 손실';
+        detail = `-${loss} RP 손실 및 에너지 코어 1칸 파손! 아래 과학 핵심 노트를 확인하고 다음 문항에 집중해 보세요.`;
+      }
+    }
+  }
+
+  let newRp = Math.max(0, prevRp + rpDelta);
+  const newShields = Math.max(0, Math.min(MAX_SHIELD_CORES, prevShields + shieldDelta));
+
+  // Check unit completion milestone
+  let unitBonus = 0;
+  let unitCleared: QuestionOutcome['unitCleared'];
+  const nextCompletedUnits = [...state.completedUnitNumbers];
+  const unitQuestions = allQuestions.filter((q) => q.unitNumber === question.unitNumber);
+  const allUnitAnswered =
+    unitQuestions.length > 0 && unitQuestions.every((q) => answeredIdsAfterThis.has(q.id));
+
+  if (allUnitAnswered && !nextCompletedUnits.includes(question.unitNumber)) {
+    nextCompletedUnits.push(question.unitNumber);
+    const perfect = (nextUnitWrongCounts[question.unitNumber] ?? 0) === 0;
+    unitBonus = perfect ? 350 : 200;
+    newRp += unitBonus;
+    unitCleared = {
+      unitNumber: question.unitNumber,
+      perfect,
+      bonusRp: unitBonus,
+    };
+  }
+
+  // Check newly unlocked badges
+  const unlockedSet = new Set(state.unlockedBadgeIds);
+  const newlyUnlockedBadges: GameBadge[] = [];
+  const grantBadge = (id: string) => {
+    if (!unlockedSet.has(id) && BADGE_CATALOG[id]) {
+      unlockedSet.add(id);
+      newlyUnlockedBadges.push(BADGE_CATALOG[id]);
+    }
+  };
+
+  if (nextFocusedCount >= 5) grantBadge('careful_reader');
+  if (newCombo >= 3) grantBadge('streak_3');
+  if (newCombo >= 5) grantBadge('streak_5');
+  if (newCombo >= 8) grantBadge('streak_8');
+  if (unitCleared?.perfect) grantBadge('perfect_unit');
+  if (kind === 'descriptive_great') grantBadge('thoughtful_writer');
+  if (nextHadWrongBefore && nextPostWrongStreak >= 3) grantBadge('comeback');
+
+  const outcome: QuestionOutcome = {
+    questionId: question.id,
+    unitNumber: question.unitNumber,
+    kind,
+    isPositive,
+    isCriticalLoss,
+    rpDelta: rpDelta + unitBonus,
+    baseRp,
+    multiplier,
+    focusBonus,
+    unitBonus,
+    newRp,
+    prevCombo,
+    newCombo,
+    shieldDelta,
+    newShields,
+    elapsedSeconds,
+    wasFocused,
+    wasRushed,
+    headline,
+    detail,
+    unitCleared,
+    newlyUnlockedBadges,
+  };
+
+  const nextState: GameSessionState = {
+    rp: newRp,
+    peakRp: Math.max(state.peakRp, newRp),
+    combo: newCombo,
+    maxCombo: Math.max(state.maxCombo, newCombo),
+    shields: newShields,
+    focusedCount: nextFocusedCount,
+    focusedStreak: nextFocusedStreak,
+    rushedCount: nextRushedCount,
+    correctCount: nextCorrectCount,
+    wrongCount: nextWrongCount,
+    descriptiveGoodCount: nextDescGoodCount,
+    hadWrongBefore: nextHadWrongBefore,
+    postWrongStreak: nextPostWrongStreak,
+    integrityPenaltyCount: state.integrityPenaltyCount,
+    unitWrongCounts: nextUnitWrongCounts,
+    completedUnitNumbers: nextCompletedUnits,
+    unlockedBadgeIds: Array.from(unlockedSet),
+    outcomes: {
+      ...state.outcomes,
+      [question.id]: outcome,
+    },
+  };
+
+  return { nextState, outcome };
+}
+
+export function applyIntegrityGamePenalty(state: GameSessionState): {
+  nextState: GameSessionState;
+  penaltyRp: number;
+} {
+  const penaltyRp = Math.min(state.rp, 200);
+  return {
+    penaltyRp,
+    nextState: {
+      ...state,
+      rp: Math.max(0, state.rp - penaltyRp),
+      combo: 0,
+      integrityPenaltyCount: state.integrityPenaltyCount + 1,
+    },
+  };
+}
+
+export function getScientistRank(state: GameSessionState, totalQuestions: number): {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  subtitle: string;
+  emoji: string;
+  gradient: string;
+} {
+  const accuracy = totalQuestions > 0 ? state.correctCount / totalQuestions : 0;
+  if (state.rp >= 5200 || (accuracy >= 0.9 && state.wrongCount <= 1)) {
+    return {
+      grade: 'S',
+      title: '수석 과학 연구원',
+      subtitle: '압도적인 정독 집중력과 흔들리지 않는 정확도로 실험실을 완벽히 이끌었습니다!',
+      emoji: '🏆',
+      gradient: 'from-amber-400 via-yellow-500 to-orange-500',
+    };
+  }
+  if (state.rp >= 3200 || accuracy >= 0.75) {
+    return {
+      grade: 'A',
+      title: '정밀 실험 마스터',
+      subtitle: '문제를 차분히 분석하고 높은 정확도로 탐구 미션을 훌륭히 완수했습니다!',
+      emoji: '🥇',
+      gradient: 'from-indigo-500 via-blue-500 to-cyan-500',
+    };
+  }
+  if (state.rp >= 1600 || accuracy >= 0.55) {
+    return {
+      grade: 'B',
+      title: '성실 탐구 대원',
+      subtitle: '끝까지 포기하지 않고 집중해 과학 탐구를 마무리했습니다!',
+      emoji: '🥈',
+      gradient: 'from-emerald-500 via-teal-500 to-cyan-500',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '새싹 과학자',
+    subtitle: '도전 완료! 틀렸던 과학 핵심 노트를 다시 떠올리면 다음엔 훨씬 더 높이 오를 수 있어요!',
+    emoji: '🧪',
+    gradient: 'from-slate-500 via-slate-600 to-slate-700',
+  };
+}

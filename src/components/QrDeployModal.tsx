@@ -12,6 +12,8 @@ import {
   KeyRound,
   RefreshCw,
   CloudUpload,
+  Gamepad2,
+  ClipboardList,
 } from 'lucide-react';
 import { questionBank } from '../data/assessmentBank';
 import {
@@ -20,6 +22,7 @@ import {
   generateRandomAccessCode,
   normalizeAccessCode,
 } from '../lib/accessCode';
+import type { ExamPlayMode } from '../lib/gamificationEngine';
 import { setAccessCodeInSheets } from '../lib/sheetsApi';
 import type { TeacherSettings } from '../types';
 
@@ -39,6 +42,14 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
       return saved && CLASS_OPTIONS.includes(saved) ? saved : '5-1';
     } catch {
       return '5-1';
+    }
+  });
+  const [playMode, setPlayMode] = useState<ExamPlayMode>(() => {
+    try {
+      const saved = localStorage.getItem('science_5_2_last_deploy_mode');
+      return saved === 'standard' || saved === 'game' ? saved : 'game';
+    } catch {
+      return 'game';
     }
   });
   const [accessCode, setAccessCode] = useState<string>(
@@ -68,6 +79,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     const baseUrl = `${window.location.origin}${window.location.pathname}`;
     const url = new URL(baseUrl);
     url.searchParams.set('exam', selectedPreset.id);
+    url.searchParams.set('mode', playMode);
     if (fixedClass) {
       url.searchParams.set('class', fixedClass);
     }
@@ -76,7 +88,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
       url.searchParams.set('t', computeQrAccessToken(selectedPreset.id, normalizedCode));
     }
     return url.toString();
-  }, [selectedPreset.id, fixedClass, embedCodeInQr, normalizedCode]);
+  }, [selectedPreset.id, playMode, fixedClass, embedCodeInQr, normalizedCode]);
 
   useEffect(() => {
     let active = true;
@@ -100,6 +112,15 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     setFixedClass(cls);
     try {
       localStorage.setItem('science_5_2_last_deploy_class', cls);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleSelectPlayMode = (nextMode: ExamPlayMode) => {
+    setPlayMode(nextMode);
+    try {
+      localStorage.setItem('science_5_2_last_deploy_mode', nextMode);
     } catch {
       // ignore storage errors
     }
@@ -171,7 +192,8 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     const link = document.createElement('a');
     link.href = qrDataUrl;
     const clsSuffix = fixedClass ? `_${fixedClass}` : '_전체학반';
-    link.download = `과학평가_QR_${selectedPreset.id}${clsSuffix}_코드${normalizedCode}.png`;
+    const modeSuffix = playMode === 'game' ? '_게임모드' : '_일반모드';
+    link.download = `과학평가_QR_${selectedPreset.id}${clsSuffix}${modeSuffix}_코드${normalizedCode}.png`;
     link.click();
   };
 
@@ -197,6 +219,25 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
               {fixedClass.replace('-', '학년 ')}반 전용
             </span>
           )}
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-base font-extrabold ${
+              playMode === 'game'
+                ? 'bg-amber-100 text-amber-900'
+                : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {playMode === 'game' ? (
+              <>
+                <Gamepad2 className="h-4 w-4" />
+                게이미피케이션 집중 모드
+              </>
+            ) : (
+              <>
+                <ClipboardList className="h-4 w-4" />
+                일반 평가 모드
+              </>
+            )}
+          </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-4 py-1 text-base font-extrabold text-emerald-900">
             <KeyRound className="h-4 w-4" />
             입장 코드: {normalizedCode}
@@ -288,12 +329,65 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
             </p>
           </div>
 
-          {/* 3. 수업 입장 코드 설정 (QR 자동 포함) */}
+          {/* 2-B. 응시 모드 선택 (게이미피케이션 / 일반) */}
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-slate-700">
+              3. 학생 응시 모드 선택
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => handleSelectPlayMode('game')}
+                className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition ${
+                  playMode === 'game'
+                    ? 'border-amber-500 bg-amber-50/70 shadow-2xs'
+                    : 'border-slate-200 bg-white hover:border-amber-300'
+                }`}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                  <Gamepad2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900">
+                    게이미피케이션 집중 모드
+                    <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] text-white">
+                      추천
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+                    1문항씩 집중 풀이 · 정독 보너스 & 콤보 피버 · 찍기/오답 시 치명적 RP 손실
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectPlayMode('standard')}
+                className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition ${
+                  playMode === 'standard'
+                    ? 'border-blue-600 bg-blue-50/70 shadow-2xs'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                  <ClipboardList className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-slate-900">일반 평가 모드</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+                    전체 20문항을 한 화면에서 자유롭게 검토한 뒤 일괄 제출하는 기본 시험지
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* 4. 수업 입장 코드 설정 (QR 자동 포함) */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
             <div className="mb-2 flex items-center justify-between">
               <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
                 <KeyRound className="h-3.5 w-3.5 text-emerald-600" />
-                3. 수업 입장 코드 설정 (외부 무단 접속 차단)
+                4. 수업 입장 코드 설정 (외부 무단 접속 차단)
               </label>
               <button
                 type="button"
@@ -374,6 +468,15 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
             <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
               <span className="rounded-full bg-blue-100 px-3 py-0.5 text-xs font-bold text-blue-800">
                 {fixedClass.replace('-', '학년 ')}반 전용
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold ${
+                  playMode === 'game'
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {playMode === 'game' ? '🎮 게이미피케이션 모드' : '📝 일반 평가 모드'}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
                 <KeyRound className="h-3 w-3" />

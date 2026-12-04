@@ -11,6 +11,9 @@ import {
   KeyRound,
   ShieldCheck,
   Loader2,
+  Gamepad2,
+  ClipboardList,
+  Sparkles,
 } from 'lucide-react';
 import {
   getActiveBankSource,
@@ -25,11 +28,13 @@ import {
   normalizeAccessCode,
   verifyQrAccessToken,
 } from '../lib/accessCode';
+import type { ExamPlayMode, GameSessionState } from '../lib/gamificationEngine';
 import { gradeSubmission } from '../lib/grading';
 import { evaluateSubmissionIntegrity } from '../lib/integrityMonitor';
 import { formatStudentCode } from '../lib/recordGenerator';
 import { fetchExamBankFromSheets, submitExamToSheets } from '../lib/sheetsApi';
 import type { Submission } from '../types';
+import { GamifiedCompletionView, GamifiedExamStage } from './GamifiedExamStage';
 
 const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
 const NUMBER_OPTIONS = Array.from({ length: 35 }, (_, i) => String(i + 1));
@@ -38,6 +43,7 @@ interface StudentExamViewProps {
   googleScriptUrl: string;
   presetId: string;
   lockedClassName?: string;
+  lockedExamMode?: ExamPlayMode;
   initialAccessCode?: string;
   initialAccessToken?: string;
   expectedAccessCode?: string;
@@ -48,12 +54,16 @@ export function StudentExamView({
   googleScriptUrl,
   presetId,
   lockedClassName,
+  lockedExamMode,
   initialAccessCode,
   initialAccessToken,
   expectedAccessCode,
   onSubmitted,
 }: StudentExamViewProps) {
   const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
+  const [playMode, setPlayMode] = useState<ExamPlayMode>(lockedExamMode ?? 'game');
+  const [completedGameState, setCompletedGameState] = useState<GameSessionState | null>(null);
+  const [integrityPenaltySignal, setIntegrityPenaltySignal] = useState(0);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
   );
@@ -156,6 +166,7 @@ export function StudentExamView({
           );
           return next;
         });
+        setIntegrityPenaltySignal((prev) => prev + 1);
       }
     };
 
@@ -230,6 +241,8 @@ export function StudentExamView({
     }
     setErrorMessage('');
     setResponses({});
+    setCompletedGameState(null);
+    setIntegrityPenaltySignal(0);
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
     awayStartMsRef.current = null;
@@ -249,24 +262,30 @@ export function StudentExamView({
       );
       return next;
     });
+    setIntegrityPenaltySignal((prev) => prev + 1);
   };
 
-  const handleSubmit = async () => {
-    const unanswered = questions.filter((q) => {
-      const val = responses[q.id];
-      if (typeof val === 'number') return false;
-      return !(typeof val === 'string' && val.trim().length > 0);
-    });
+  const submitCurrentExam = async (skipUnansweredConfirm = false, finalGame?: GameSessionState) => {
+    if (!skipUnansweredConfirm) {
+      const unanswered = questions.filter((q) => {
+        const val = responses[q.id];
+        if (typeof val === 'number') return false;
+        return !(typeof val === 'string' && val.trim().length > 0);
+      });
 
-    if (unanswered.length > 0) {
-      const confirmSubmit = window.confirm(
-        `아직 답을 적지 않은 문항이 ${unanswered.length}개 있습니다. 그래도 제출할까요?`
-      );
-      if (!confirmSubmit) return;
+      if (unanswered.length > 0) {
+        const confirmSubmit = window.confirm(
+          `아직 답을 적지 않은 문항이 ${unanswered.length}개 있습니다. 그래도 제출할까요?`
+        );
+        if (!confirmSubmit) return;
+      }
     }
 
     setSubmitting(true);
     setErrorMessage('');
+    if (finalGame) {
+      setCompletedGameState(finalGame);
+    }
 
     const graded = gradeSubmission(questions, responses);
     const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtMsRef.current) / 1000));
@@ -312,6 +331,10 @@ export function StudentExamView({
       setErrorMessage(result.error);
     }
     setStep('done');
+  };
+
+  const handleSubmit = async () => {
+    await submitCurrentExam(false);
   };
 
   if (step === 'info') {
@@ -469,6 +492,62 @@ export function StudentExamView({
                 </ul>
               </div>
 
+              {/* 응시 모드 선택 / 안내 */}
+              <div className="mb-5 space-y-2.5">
+                {!lockedExamMode && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPlayMode('game')}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-extrabold transition ${
+                        playMode === 'game'
+                          ? 'border-amber-500 bg-amber-50 text-amber-900 shadow-2xs'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Gamepad2 className="h-4 w-4 text-amber-600" />
+                      게이미피케이션 모드
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlayMode('standard')}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-extrabold transition ${
+                        playMode === 'standard'
+                          ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-2xs'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <ClipboardList className="h-4 w-4 text-blue-600" />
+                      일반 평가 모드
+                    </button>
+                  </div>
+                )}
+
+                {playMode === 'game' && (
+                  <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/60 to-orange-50 p-4 text-xs text-amber-950">
+                    <p className="mb-2 flex items-center gap-1.5 text-sm font-black text-amber-900">
+                      <Sparkles className="h-4 w-4 text-amber-600" />
+                      과학 탐험 집중 미션 규칙!
+                    </p>
+                    <ul className="space-y-1.5 leading-relaxed font-medium text-amber-950/90">
+                      <li>
+                        💎 <strong>시작 에너지 1,000 RP</strong> 지급! 문제를 끝까지 정독하고
+                        연속으로 맞히면 최대 <strong>×2.5배 콤보 피버</strong>!
+                      </li>
+                      <li>
+                        💥 <strong>성급히 찍거나 틀리면 -35% ~ -45% 치명적 점수 손실</strong> +
+                        연속 콤보가 즉시 0으로 초기화됩니다!
+                      </li>
+                      <li>
+                        📖 <strong>빨리 푸는 보너스는 없습니다.</strong> 천천히 끝까지 읽고
+                        정확히 해결할수록 <strong>정독 보너스(+50 RP)</strong>와 S랭크 배지를
+                        얻어요!
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+
               <form onSubmit={handleStart} className="space-y-4">
                 {isClassLocked ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -560,9 +639,13 @@ export function StudentExamView({
 
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-blue-600 py-3 text-base font-bold text-white shadow-xs transition hover:bg-blue-700"
+                  className={`w-full rounded-xl py-3.5 text-base font-extrabold text-white shadow-sm transition ${
+                    playMode === 'game'
+                      ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600'
+                      : 'bg-blue-600 hover:bg-blue-700'
+                  }`}
                 >
-                  시험 시작하기
+                  {playMode === 'game' ? '🚀 과학 탐험 미션 시작하기!' : '시험 시작하기'}
                 </button>
               </form>
             </>
@@ -573,6 +656,28 @@ export function StudentExamView({
   }
 
   if (step === 'done' && submittedRecord) {
+    const handleResetToStart = () => {
+      setResponses({});
+      setStudentNumber('');
+      setStudentName('');
+      setErrorMessage('');
+      setCompletedGameState(null);
+      setStep('info');
+    };
+
+    if (playMode === 'game' && completedGameState) {
+      return (
+        <GamifiedCompletionView
+          submission={submittedRecord}
+          gameState={completedGameState}
+          totalQuestions={questions.length}
+          googleScriptUrl={googleScriptUrl}
+          errorMessage={errorMessage}
+          onRestart={handleResetToStart}
+        />
+      );
+    }
+
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -600,18 +705,66 @@ export function StudentExamView({
 
         <button
           type="button"
-          onClick={() => {
-            setResponses({});
-            setStudentNumber('');
-            setStudentName('');
-            setErrorMessage('');
-            setStep('info');
-          }}
+          onClick={handleResetToStart}
           className="mt-6 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
           처음 화면으로
         </button>
       </div>
+    );
+  }
+
+  const imageZoomLightbox = zoomedImage && (
+    <div
+      onClick={() => setZoomedImage(null)}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-2xl bg-white p-3 shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={() => setZoomedImage(null)}
+          className="absolute top-3 right-3 rounded-full bg-slate-900/80 p-1.5 text-white hover:bg-slate-900"
+          aria-label="닫기"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <img
+          src={zoomedImage.src}
+          alt={zoomedImage.caption}
+          className="max-h-[78vh] w-full rounded-xl object-contain"
+        />
+        <p className="mt-2 text-center text-xs font-semibold text-slate-700">
+          {zoomedImage.caption}
+        </p>
+      </div>
+    </div>
+  );
+
+  if (playMode === 'game') {
+    return (
+      <>
+        <GamifiedExamStage
+          className={className}
+          studentNumber={studentNumber}
+          studentName={studentName}
+          presetTitle={selectedPreset.title}
+          questions={questions}
+          responses={responses}
+          setResponses={setResponses}
+          integrityWarning={integrityWarning}
+          integrityPenaltySignal={integrityPenaltySignal}
+          submitting={submitting}
+          onBlockedPaste={handleBlockedPaste}
+          onZoomImage={setZoomedImage}
+          onComplete={(finalGame) => {
+            void submitCurrentExam(true, finalGame);
+          }}
+        />
+        {imageZoomLightbox}
+      </>
     );
   }
 
@@ -799,34 +952,7 @@ export function StudentExamView({
       </div>
 
       {/* 이미지 확대 보기 라이트박스 */}
-      {zoomedImage && (
-        <div
-          onClick={() => setZoomedImage(null)}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-2xl bg-white p-3 shadow-2xl"
-          >
-            <button
-              type="button"
-              onClick={() => setZoomedImage(null)}
-              className="absolute top-3 right-3 rounded-full bg-slate-900/80 p-1.5 text-white hover:bg-slate-900"
-              aria-label="닫기"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <img
-              src={zoomedImage.src}
-              alt={zoomedImage.caption}
-              className="max-h-[78vh] w-full rounded-xl object-contain"
-            />
-            <p className="mt-2 text-center text-xs font-semibold text-slate-700">
-              {zoomedImage.caption}
-            </p>
-          </div>
-        </div>
-      )}
+      {imageZoomLightbox}
     </div>
   );
 }

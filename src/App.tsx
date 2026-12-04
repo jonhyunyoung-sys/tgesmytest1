@@ -11,6 +11,7 @@ import {
   isTeacherSessionAuthenticated,
   setTeacherSessionAuthenticated,
 } from './lib/teacherAuth';
+import type { ExamPlayMode } from './lib/gamificationEngine';
 import type { Submission, TeacherSettings } from './types';
 
 export function App() {
@@ -27,11 +28,15 @@ export function App() {
 
   const qrParams = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
+    const rawMode = params.get('mode');
+    const lockedExamMode: ExamPlayMode | undefined =
+      rawMode === 'game' || rawMode === 'standard' ? rawMode : undefined;
     return {
       exam: params.get('exam') || 'personalized_20',
       className: params.get('class') || undefined,
       accessCode: params.get('code') || undefined,
       accessToken: params.get('t') || undefined,
+      lockedExamMode,
     };
   }, []);
 
@@ -126,6 +131,7 @@ export function App() {
             googleScriptUrl={settings.googleScriptUrl}
             presetId={qrParams.exam}
             lockedClassName={qrParams.className}
+            lockedExamMode={qrParams.lockedExamMode}
             initialAccessCode={qrParams.accessCode}
             initialAccessToken={qrParams.accessToken}
             expectedAccessCode={settings.examAccessCode}

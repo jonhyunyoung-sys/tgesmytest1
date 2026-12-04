@@ -1,1 +1,94 @@
 @import "tailwindcss";
+
+@keyframes game-shake {
+  0%, 100% { transform: translateX(0); }
+  12% { transform: translateX(-10px) rotate(-0.8deg); }
+  25% { transform: translateX(10px) rotate(0.8deg); }
+  37% { transform: translateX(-8px) rotate(-0.5deg); }
+  50% { transform: translateX(8px) rotate(0.5deg); }
+  65% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes game-float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.8);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -34px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56px) scale(0.95);
+  }
+}
+
+@keyframes game-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes game-fever-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.38), 0 10px 25px -5px rgba(245, 158, 11, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 14px 32px -5px rgba(245, 158, 11, 0.34);
+  }
+}
+
+@keyframes game-confetti-drop {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--confetti-x, 30px), 170px, 0) rotate(520deg);
+  }
+}
+
+@keyframes game-danger-flash {
+  0% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+
+.animate-game-shake {
+  animation: game-shake 0.52s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-game-float {
+  animation: game-float-up 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-game-pop {
+  animation: game-pop-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-game-fever {
+  animation: game-fever-pulse 2s ease-in-out infinite;
+}
+
+.animate-game-confetti {
+  animation: game-confetti-drop 1.25s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.animate-game-danger-flash {
+  animation: game-danger-flash 0.65s ease-out forwards;
+}
