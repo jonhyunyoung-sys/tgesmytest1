@@ -601,7 +601,7 @@ export function TeacherDashboard({
             >
               {settings.googleScriptUrl ? '연결됨' : '미설정 · 로컬 테스트'}
             </span>
-            ) · 방식 C (210문항 은행 · 210명 단원별 무중복 평어 엔진 연동)
+            ) · 방식 C ({bundledQuestionBank.questions.length}문항 은행 · 210명 단원별 무중복 평어 엔진 연동)
           </p>
         </div>
 
@@ -620,7 +620,7 @@ export function TeacherDashboard({
             onClick={handleUploadBankToSheets}
             disabled={uploadingBank || !settings.googleScriptUrl}
             className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
-            title="210문항 전체를 비공개 Google Sheets 문항은행 탭에 업로드합니다"
+            title={`${bundledQuestionBank.questions.length}문항 전체를 비공개 Google Sheets 문항은행 탭에 업로드합니다`}
           >
             <CloudUpload className="h-3.5 w-3.5" />
             {uploadingBank ? '문항 업로드 중...' : '비공개 시트 문항 동기화'}

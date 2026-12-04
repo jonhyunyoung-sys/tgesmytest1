@@ -38,6 +38,10 @@ export function setRuntimeQuestionBank(bank: QuestionBankData): void {
   if (!bank || !Array.isArray(bank.questions) || bank.questions.length === 0) {
     return;
   }
+  // Prevent an older, smaller Google Sheets snapshot from downgrading a newly expanded bundled bank
+  if (bank.questions.length < bundledQuestionBank.questions.length) {
+    return;
+  }
   questionBank = bank;
   questionMap = new Map<string, Question>(bank.questions.map((q) => [q.id, q]));
   activeBankSource = 'private_sheets';
@@ -52,7 +56,8 @@ export function getQuestionById(id: string): Question | undefined {
 }
 
 export function getPresetById(presetId: string) {
-  const normalizedId = presetId === 'all_180' ? 'all_210' : presetId;
+  const normalizedId =
+    presetId === 'all_180' || presetId === 'all_210' ? 'all_600' : presetId;
   return (
     questionBank.presets.find((p) => p.id === normalizedId) ?? questionBank.presets[0]
   );
