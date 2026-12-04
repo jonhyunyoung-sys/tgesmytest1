@@ -23,6 +23,7 @@ import {
   BADGE_CATALOG,
   createInitialGameState,
   evaluateGameAnswer,
+  GAME_THEMES,
   getComboMultiplier,
   getComboTierLabel,
   getFocusTimingRules,
@@ -31,11 +32,13 @@ import {
   UNIT_THEMES,
   type GameBadge,
   type GameSessionState,
+  type GameThemeId,
   type QuestionOutcome,
 } from '../lib/gamificationEngine';
 import { detectNonsenseSubjective } from '../lib/integrityMonitor';
 import { gameSound } from '../lib/soundEffects';
 import type { Question, Submission } from '../types';
+import { OneButtonGameArena } from './OneButtonGameArena';
 
 function useAnimatedNumber(target: number, durationMs = 460): number {
   const [display, setDisplay] = useState(target);
@@ -120,6 +123,7 @@ function ConfettiBurst({ burstKey }: { burstKey: number }) {
 }
 
 interface GamifiedExamStageProps {
+  gameTheme: GameThemeId;
   className: string;
   studentNumber: string;
   studentName: string;
@@ -136,6 +140,7 @@ interface GamifiedExamStageProps {
 }
 
 export function GamifiedExamStage({
+  gameTheme,
   className,
   studentNumber,
   studentName,
@@ -155,6 +160,7 @@ export function GamifiedExamStage({
   const [muted, setMuted] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [currentOutcome, setCurrentOutcome] = useState<QuestionOutcome | null>(null);
+  const [actionSeq, setActionSeq] = useState(0);
   const [shakeKey, setShakeKey] = useState(0);
   const [dangerFlashKey, setDangerFlashKey] = useState(0);
   const [confettiKey, setConfettiKey] = useState(0);
@@ -239,6 +245,7 @@ export function GamifiedExamStage({
   if (!currentQuestion) return null;
 
   const theme = UNIT_THEMES[currentQuestion.unitNumber] ?? UNIT_THEMES[1];
+  const arcadeTheme = GAME_THEMES[gameTheme];
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
   const focusPercent = Math.min(100, Math.round((elapsedMs / (timingRules.focusSeconds * 1000)) * 100));
   const isFocusedReady = elapsedMs >= timingRules.focusSeconds * 1000;
@@ -291,9 +298,11 @@ export function GamifiedExamStage({
 
     setGameState(nextState);
     setCurrentOutcome(outcome);
+    setActionSeq((s) => s + 1);
 
     if (outcome.isCriticalLoss) {
-      gameSound.playCriticalLoss(outcome.kind === 'wrong_rushed' || outcome.kind === 'nonsense_penalty');
+      const severe = outcome.kind === 'wrong_rushed' || outcome.kind === 'nonsense_penalty';
+      gameSound.playThemeActionFail(gameTheme, severe);
       setShakeKey((k) => k + 1);
       setDangerFlashKey((k) => k + 1);
       setFloatingPopup({
@@ -311,7 +320,7 @@ export function GamifiedExamStage({
         positive: true,
       });
     } else {
-      gameSound.playCorrect(outcome.newCombo);
+      gameSound.playThemeActionSuccess(gameTheme, outcome.newCombo);
       if (outcome.newCombo >= 3 || outcome.unitCleared) {
         setConfettiKey((k) => k + 1);
       }
@@ -512,6 +521,21 @@ export function GamifiedExamStage({
           </div>
         )}
       </div>
+
+      {/* Interactive One-Button Textbook Arcade Arena */}
+      <OneButtonGameArena
+        themeId={gameTheme}
+        unitNumber={currentQuestion.unitNumber}
+        stageIndex={currentIndex}
+        totalStages={questions.length}
+        combo={gameState.combo}
+        correctCount={gameState.correctCount}
+        wrongCount={gameState.wrongCount}
+        isFocusedReady={isFocusedReady}
+        isStillRushing={isStillRushing}
+        currentOutcome={currentOutcome}
+        actionSeq={actionSeq}
+      />
 
       {/* Main Question Stage Card */}
       <div className="relative">
@@ -840,15 +864,15 @@ export function GamifiedExamStage({
                     ? 'bg-slate-400'
                     : isStillRushing
                       ? 'bg-amber-500 hover:bg-amber-600'
-                      : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700'
+                      : `bg-gradient-to-r ${arcadeTheme.accentGradient} hover:brightness-110`
                 }`}
               >
                 <Lock className="h-4 w-4" />
                 {!hasAnswer
                   ? '답을 선택하거나 입력해 주세요'
                   : isStillRushing
-                    ? `조금만 더 읽어볼까요? 그래도 정답 확정하기`
-                    : '정답 확정하고 에너지 채우기!'}
+                    ? `조금만 더 읽어볼까요? 그래도 ${arcadeTheme.actionVerb}`
+                    : `정답 확정 · ${arcadeTheme.actionVerb}`}
               </button>
               <p className="text-center text-[11px] text-slate-400">
                 ※ 확정 후에는 이 문항의 답을 바꿀 수 없으니 한 번 더 확인하세요. ({presetTitle})
@@ -979,6 +1003,7 @@ export function GamifiedExamStage({
 }
 
 interface GamifiedCompletionViewProps {
+  gameTheme: GameThemeId;
   submission: Submission;
   gameState: GameSessionState;
   totalQuestions: number;
@@ -988,6 +1013,7 @@ interface GamifiedCompletionViewProps {
 }
 
 export function GamifiedCompletionView({
+  gameTheme,
   submission,
   gameState,
   totalQuestions,
@@ -995,6 +1021,7 @@ export function GamifiedCompletionView({
   errorMessage,
   onRestart,
 }: GamifiedCompletionViewProps) {
+  const arcadeTheme = GAME_THEMES[gameTheme];
   const rank = useMemo(
     () => getScientistRank(gameState, totalQuestions),
     [gameState, totalQuestions]
@@ -1013,20 +1040,38 @@ export function GamifiedCompletionView({
       <div className="animate-game-pop overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
         {/* Hero Rank Banner */}
         <div
-          className={`bg-gradient-to-br ${rank.gradient} px-6 py-8 text-center text-white`}
+          className={`relative overflow-hidden bg-gradient-to-br ${rank.gradient} px-6 py-8 text-center text-white`}
         >
-          <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-3xl bg-white/20 text-5xl shadow-inner backdrop-blur-xs">
-            {rank.emoji}
+          <img
+            src={arcadeTheme.previewBg}
+            alt="테마 배경"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-overlay"
+          />
+          <div className="relative z-10 flex items-center justify-center gap-4">
+            <img
+              src={arcadeTheme.heroImage}
+              alt="교과서 캐릭터"
+              className="animate-arcade-bob h-20 w-auto object-contain drop-shadow-lg"
+            />
+            <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white/25 text-5xl shadow-inner backdrop-blur-xs">
+              {rank.emoji}
+            </div>
+            <img
+              src={arcadeTheme.partnerImage}
+              alt="교과서 동료 캐릭터"
+              className="animate-arcade-bob h-20 w-auto object-contain drop-shadow-lg"
+              style={{ animationDelay: '0.3s' }}
+            />
           </div>
-          <span className="inline-block rounded-full bg-black/20 px-3 py-1 text-xs font-black tracking-wider">
-            RANK {rank.grade} · 과학 탐험 완료!
+          <span className="relative z-10 mt-3 inline-block rounded-full bg-black/25 px-3 py-1 text-xs font-black tracking-wider">
+            {arcadeTheme.badgeEmoji} {arcadeTheme.name} · RANK {rank.grade}
           </span>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">{rank.title}</h2>
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-white/95 sm:text-sm">
+          <h2 className="relative z-10 mt-2 text-2xl font-black sm:text-3xl">{rank.title}</h2>
+          <p className="relative z-10 mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-white/95 sm:text-sm">
             {rank.subtitle}
           </p>
 
-          <div className="mt-5 inline-flex items-baseline gap-1.5 rounded-2xl bg-black/20 px-6 py-3 backdrop-blur-xs">
+          <div className="relative z-10 mt-5 inline-flex items-baseline gap-1.5 rounded-2xl bg-black/25 px-6 py-3 backdrop-blur-xs">
             <span className="text-xs font-bold opacity-85">최종 탐구 점수</span>
             <span className="font-mono text-3xl font-black tracking-tight sm:text-4xl">
               {animatedFinalRp.toLocaleString()}

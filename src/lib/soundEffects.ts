@@ -140,6 +140,73 @@ class GameSoundEngine {
       });
     });
   }
+
+  playThemeActionSuccess(theme: 'rhythm' | 'jump' | 'tower' | 'rocket', combo: number) {
+    const boost = Math.min(combo, 8);
+    const scale = Math.pow(2, boost / 12);
+
+    if (theme === 'rhythm') {
+      // Snappy rhythm clap/synth chord on beat!
+      this.playTone(587.33 * scale, 0.1, { type: 'square', volume: 0.09 });
+      this.playTone(880 * scale, 0.18, { type: 'triangle', volume: 0.15, delay: 0.04 });
+      this.playTone(1174.66 * scale, 0.24, { type: 'sine', volume: 0.14, delay: 0.1 });
+      return;
+    }
+
+    if (theme === 'jump') {
+      // Classic arcade spring/jump sweep upward!
+      this.playTone(320 * scale, 0.19, {
+        type: 'triangle',
+        volume: 0.15,
+        endFreq: 780 * scale,
+      });
+      this.playTone(880 * scale, 0.14, { type: 'sine', volume: 0.12, delay: 0.14 });
+      return;
+    }
+
+    if (theme === 'tower') {
+      // Crisp block slam + rising crystal chime
+      this.playTone(165, 0.09, { type: 'triangle', volume: 0.16, endFreq: 90 });
+      this.playTone(523.25 * scale, 0.14, { type: 'sine', volume: 0.13, delay: 0.06 });
+      this.playTone(659.25 * scale, 0.2, { type: 'sine', volume: 0.14, delay: 0.13 });
+      return;
+    }
+
+    // rocket: thermal ignition whoosh + ascent tone
+    this.playTone(140, 0.32, { type: 'sawtooth', volume: 0.1, endFreq: 420 * scale });
+    this.playTone(523.25 * scale, 0.22, { type: 'triangle', volume: 0.14, delay: 0.12, endFreq: 783.99 * scale });
+  }
+
+  playThemeActionFail(theme: 'rhythm' | 'jump' | 'tower' | 'rocket', severe = false) {
+    if (theme === 'rhythm') {
+      // Off-key dissonant record scratch / miss buzz
+      this.playTone(233, 0.18, { type: 'sawtooth', volume: 0.14, endFreq: 145 });
+      this.playTone(218, 0.26, { type: 'square', volume: 0.1, delay: 0.09, endFreq: 92 });
+      return;
+    }
+
+    if (theme === 'jump') {
+      // Comical bonk + downward slide
+      this.playTone(180, 0.11, { type: 'square', volume: 0.15, endFreq: 75 });
+      this.playTone(260, 0.28, { type: 'sawtooth', volume: 0.12, delay: 0.1, endFreq: 85 });
+      return;
+    }
+
+    if (theme === 'tower') {
+      // Wobble clatter + tumble
+      this.playTone(240, 0.12, { type: 'triangle', volume: 0.14, endFreq: 160 });
+      this.playTone(170, 0.14, { type: 'sawtooth', volume: 0.13, delay: 0.11, endFreq: 100 });
+      this.playTone(120, 0.26, { type: 'sawtooth', volume: 0.12, delay: 0.22, endFreq: 55 });
+      return;
+    }
+
+    // rocket: engine sputter stall
+    this.playTone(190, 0.14, { type: 'sawtooth', volume: 0.14, endFreq: 95 });
+    this.playTone(135, 0.16, { type: 'square', volume: 0.1, delay: 0.13, endFreq: 68 });
+    if (severe) {
+      this.playTone(95, 0.3, { type: 'sawtooth', volume: 0.12, delay: 0.26, endFreq: 45 });
+    }
+  }
 }
 
 export const gameSound = new GameSoundEngine();

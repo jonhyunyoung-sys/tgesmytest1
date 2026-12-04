@@ -22,7 +22,12 @@ import {
   generateRandomAccessCode,
   normalizeAccessCode,
 } from '../lib/accessCode';
-import type { ExamPlayMode } from '../lib/gamificationEngine';
+import {
+  GAME_THEME_LIST,
+  GAME_THEMES,
+  type ExamPlayMode,
+  type GameThemeId,
+} from '../lib/gamificationEngine';
 import { setAccessCodeInSheets } from '../lib/sheetsApi';
 import type { TeacherSettings } from '../types';
 
@@ -52,6 +57,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
       return 'game';
     }
   });
+  const [gameThemeChoice, setGameThemeChoice] = useState<'student_choice' | GameThemeId>('student_choice');
   const [accessCode, setAccessCode] = useState<string>(
     settings.examAccessCode || DEFAULT_EXAM_ACCESS_CODE
   );
@@ -80,6 +86,9 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     const url = new URL(baseUrl);
     url.searchParams.set('exam', selectedPreset.id);
     url.searchParams.set('mode', playMode);
+    if (playMode === 'game' && gameThemeChoice !== 'student_choice') {
+      url.searchParams.set('theme', gameThemeChoice);
+    }
     if (fixedClass) {
       url.searchParams.set('class', fixedClass);
     }
@@ -88,7 +97,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
       url.searchParams.set('t', computeQrAccessToken(selectedPreset.id, normalizedCode));
     }
     return url.toString();
-  }, [selectedPreset.id, playMode, fixedClass, embedCodeInQr, normalizedCode]);
+  }, [selectedPreset.id, playMode, gameThemeChoice, fixedClass, embedCodeInQr, normalizedCode]);
 
   useEffect(() => {
     let active = true;
@@ -380,6 +389,41 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 </div>
               </button>
             </div>
+
+            {playMode === 'game' && (
+              <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+                <p className="mb-2 text-[11px] font-extrabold text-amber-900">
+                  원버튼 게임 테마 지정 (정답 시 동작 · 오답 시 불발)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGameThemeChoice('student_choice')}
+                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      gameThemeChoice === 'student_choice'
+                        ? 'border-amber-500 bg-amber-500 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
+                    }`}
+                  >
+                    ✨ 학생 자유 선택 (4종)
+                  </button>
+                  {GAME_THEME_LIST.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setGameThemeChoice(t.id)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                        gameThemeChoice === t.id
+                          ? 'border-amber-500 bg-amber-500 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
+                      }`}
+                    >
+                      {t.badgeEmoji} {t.shortName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 4. 수업 입장 코드 설정 (QR 자동 포함) */}
@@ -476,7 +520,11 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                     : 'bg-slate-200 text-slate-700'
                 }`}
               >
-                {playMode === 'game' ? '🎮 게이미피케이션 모드' : '📝 일반 평가 모드'}
+                {playMode === 'game'
+                  ? gameThemeChoice === 'student_choice'
+                    ? '🎮 게임 모드 (4종 자유선택)'
+                    : `${GAME_THEMES[gameThemeChoice].badgeEmoji} ${GAME_THEMES[gameThemeChoice].name}`
+                  : '📝 일반 평가 모드'}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
                 <KeyRound className="h-3 w-3" />

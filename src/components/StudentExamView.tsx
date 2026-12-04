@@ -28,7 +28,13 @@ import {
   normalizeAccessCode,
   verifyQrAccessToken,
 } from '../lib/accessCode';
-import type { ExamPlayMode, GameSessionState } from '../lib/gamificationEngine';
+import {
+  GAME_THEME_LIST,
+  GAME_THEMES,
+  type ExamPlayMode,
+  type GameSessionState,
+  type GameThemeId,
+} from '../lib/gamificationEngine';
 import { gradeSubmission } from '../lib/grading';
 import { evaluateSubmissionIntegrity } from '../lib/integrityMonitor';
 import { formatStudentCode } from '../lib/recordGenerator';
@@ -44,6 +50,7 @@ interface StudentExamViewProps {
   presetId: string;
   lockedClassName?: string;
   lockedExamMode?: ExamPlayMode;
+  lockedGameTheme?: GameThemeId;
   initialAccessCode?: string;
   initialAccessToken?: string;
   expectedAccessCode?: string;
@@ -55,6 +62,7 @@ export function StudentExamView({
   presetId,
   lockedClassName,
   lockedExamMode,
+  lockedGameTheme,
   initialAccessCode,
   initialAccessToken,
   expectedAccessCode,
@@ -62,6 +70,9 @@ export function StudentExamView({
 }: StudentExamViewProps) {
   const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
   const [playMode, setPlayMode] = useState<ExamPlayMode>(lockedExamMode ?? 'game');
+  const [selectedGameTheme, setSelectedGameTheme] = useState<GameThemeId>(
+    lockedGameTheme ?? 'rhythm'
+  );
   const [completedGameState, setCompletedGameState] = useState<GameSessionState | null>(null);
   const [integrityPenaltySignal, setIntegrityPenaltySignal] = useState(0);
   const [accessCodeInput, setAccessCodeInput] = useState(
@@ -341,15 +352,32 @@ export function StudentExamView({
     return (
       <div className="mx-auto max-w-xl">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-          <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
-              <FlaskConical className="h-6 w-6" />
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50/70 to-amber-50/70 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
+                <FlaskConical className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-blue-600">
+                  아이스크림 미디어 · 2022 개정 교육과정
+                </p>
+                <h1 className="text-lg font-extrabold text-slate-900 sm:text-xl">
+                  {questionBank.examTitle}
+                </h1>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-blue-600">
-                아이스크림 미디어 · 2022 개정 교육과정
-              </p>
-              <h1 className="text-xl font-bold text-slate-900">{questionBank.examTitle}</h1>
+            <div className="hidden items-end gap-1 sm:flex">
+              <img
+                src="images/game/char_boy.webp"
+                alt="교과서 소년 캐릭터"
+                className="animate-arcade-bob h-14 w-auto object-contain drop-shadow-xs"
+              />
+              <img
+                src="images/game/char_girl.webp"
+                alt="교과서 소녀 캐릭터"
+                className="animate-arcade-bob h-14 w-auto object-contain drop-shadow-xs"
+                style={{ animationDelay: '0.35s' }}
+              />
             </div>
           </div>
 
@@ -524,26 +552,92 @@ export function StudentExamView({
                 )}
 
                 {playMode === 'game' && (
-                  <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/60 to-orange-50 p-4 text-xs text-amber-950">
-                    <p className="mb-2 flex items-center gap-1.5 text-sm font-black text-amber-900">
-                      <Sparkles className="h-4 w-4 text-amber-600" />
-                      과학 탐험 집중 미션 규칙!
-                    </p>
-                    <ul className="space-y-1.5 leading-relaxed font-medium text-amber-950/90">
-                      <li>
-                        💎 <strong>시작 에너지 1,000 RP</strong> 지급! 문제를 끝까지 정독하고
-                        연속으로 맞히면 최대 <strong>×2.5배 콤보 피버</strong>!
-                      </li>
-                      <li>
-                        💥 <strong>성급히 찍거나 틀리면 -35% ~ -45% 치명적 점수 손실</strong> +
-                        연속 콤보가 즉시 0으로 초기화됩니다!
-                      </li>
-                      <li>
-                        📖 <strong>빨리 푸는 보너스는 없습니다.</strong> 천천히 끝까지 읽고
-                        정확히 해결할수록 <strong>정독 보너스(+50 RP)</strong>와 S랭크 배지를
-                        얻어요!
-                      </li>
-                    </ul>
+                  <div className="space-y-3">
+                    {/* 4-Mode Textbook One-Button Game Theme Picker */}
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-extrabold text-slate-800">
+                          {lockedGameTheme
+                            ? '🎮 선생님이 지정한 게임 테마'
+                            : '🎮 원버튼 게임 테마를 골라 보세요! (정답 시 동작 · 오답 시 불발)'}
+                        </p>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                          {GAME_THEMES[selectedGameTheme].badgeEmoji}{' '}
+                          {GAME_THEMES[selectedGameTheme].shortName}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {GAME_THEME_LIST.filter(
+                          (t) => !lockedGameTheme || t.id === lockedGameTheme
+                        ).map((t) => {
+                          const active = selectedGameTheme === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              disabled={Boolean(lockedGameTheme)}
+                              onClick={() => setSelectedGameTheme(t.id)}
+                              className={`group relative overflow-hidden rounded-2xl border-2 text-left transition ${
+                                active
+                                  ? `${t.ringColor} ring-2 ring-amber-200 shadow-md`
+                                  : 'border-slate-200 opacity-85 hover:opacity-100'
+                              } ${lockedGameTheme ? 'col-span-2' : ''}`}
+                            >
+                              <div className="relative h-20 w-full overflow-hidden bg-slate-900">
+                                <img
+                                  src={t.previewBg}
+                                  alt={t.name}
+                                  className="h-full w-full object-cover opacity-55 transition duration-300 group-hover:scale-105"
+                                />
+                                <div
+                                  className={`absolute inset-0 bg-gradient-to-r ${t.accentGradient} opacity-55`}
+                                />
+                                <img
+                                  src={t.heroImage}
+                                  alt={t.name}
+                                  className="absolute right-2 bottom-1 h-16 w-auto object-contain drop-shadow-md transition-transform group-hover:-translate-y-1"
+                                />
+                                <div className="relative z-10 p-2.5 text-white">
+                                  <span className="inline-block rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
+                                    {t.badgeEmoji} {t.shortName}
+                                  </span>
+                                  <p className="mt-1 text-xs font-black drop-shadow-xs">
+                                    {t.name}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="bg-white px-2.5 py-2">
+                                <p className="line-clamp-2 text-[10px] leading-snug font-medium text-slate-600">
+                                  {t.tagline}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/60 to-orange-50 p-3.5 text-xs text-amber-950">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-900">
+                        <Sparkles className="h-4 w-4 text-amber-600" />
+                        집중 미션 핵심 규칙
+                      </p>
+                      <ul className="space-y-1 leading-relaxed font-medium text-amber-950/90">
+                        <li>
+                          💎 <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
+                          <strong>×2.5배 콤보 피버</strong> & 교과서 캐릭터 액션 발동!
+                        </li>
+                        <li>
+                          💥 <strong>찍기·오답 시 동작 실패 + -35% ~ -45% 치명적 점수 손실</strong>{' '}
+                          + 콤보 초기화!
+                        </li>
+                        <li>
+                          📖 <strong>빨리 푸는 보너스는 없습니다.</strong> 천천히 끝까지 읽고
+                          정확히 푸세요!
+                        </li>
+                      </ul>
+                    </div>
                   </div>
                 )}
               </div>
@@ -641,11 +735,13 @@ export function StudentExamView({
                   type="submit"
                   className={`w-full rounded-xl py-3.5 text-base font-extrabold text-white shadow-sm transition ${
                     playMode === 'game'
-                      ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600'
+                      ? `bg-gradient-to-r ${GAME_THEMES[selectedGameTheme].accentGradient} hover:brightness-110`
                       : 'bg-blue-600 hover:bg-blue-700'
                   }`}
                 >
-                  {playMode === 'game' ? '🚀 과학 탐험 미션 시작하기!' : '시험 시작하기'}
+                  {playMode === 'game'
+                    ? `${GAME_THEMES[selectedGameTheme].badgeEmoji} ${GAME_THEMES[selectedGameTheme].name} 시작하기!`
+                    : '시험 시작하기'}
                 </button>
               </form>
             </>
@@ -668,6 +764,7 @@ export function StudentExamView({
     if (playMode === 'game' && completedGameState) {
       return (
         <GamifiedCompletionView
+          gameTheme={selectedGameTheme}
           submission={submittedRecord}
           gameState={completedGameState}
           totalQuestions={questions.length}
@@ -747,6 +844,7 @@ export function StudentExamView({
     return (
       <>
         <GamifiedExamStage
+          gameTheme={selectedGameTheme}
           className={className}
           studentNumber={studentNumber}
           studentName={studentName}

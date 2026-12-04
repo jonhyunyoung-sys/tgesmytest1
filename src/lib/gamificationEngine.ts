@@ -3,6 +3,94 @@ import type { Question } from '../types';
 
 export type ExamPlayMode = 'game' | 'standard';
 
+export type GameThemeId = 'rhythm' | 'jump' | 'tower' | 'rocket';
+
+export interface GameThemeMeta {
+  id: GameThemeId;
+  name: string;
+  shortName: string;
+  badgeEmoji: string;
+  tagline: string;
+  actionVerb: string;
+  successActionText: string;
+  failActionText: string;
+  heroImage: string;
+  partnerImage: string;
+  previewBg: string;
+  accentGradient: string;
+  ringColor: string;
+}
+
+export const GAME_THEMES: Record<GameThemeId, GameThemeMeta> = {
+  rhythm: {
+    id: 'rhythm',
+    name: '리듬 과학 스테이지',
+    shortName: '리듬 게임',
+    badgeEmoji: '🎵',
+    tagline: '정답을 맞히면 비트에 맞춰 점프·댄스! 틀리면 음 이탈 & 정지!',
+    actionVerb: '비트 히트! 🎵',
+    successActionText: 'PERFECT BEAT! 스테이지 댄스 폭발!',
+    failActionText: 'MISS! 음 이탈로 리듬이 멈췄어요!',
+    heroImage: 'images/game/char_girl.webp',
+    partnerImage: 'images/game/char_trio.webp',
+    previewBg: 'images/game/bg_unit2_dew.webp',
+    accentGradient: 'from-fuchsia-600 via-purple-600 to-indigo-600',
+    ringColor: 'border-fuchsia-400',
+  },
+  jump: {
+    id: 'jump',
+    name: '점프 어드벤처',
+    shortName: '점프 런',
+    badgeEmoji: '🏃',
+    tagline: '정답을 맞히면 장애물을 슈퍼 점프! 틀리면 쿵 부딪혀 멈춤!',
+    actionVerb: '슈퍼 점프! ⚡',
+    successActionText: 'SUPER JUMP! 장애물을 멋지게 뛰어넘었어요!',
+    failActionText: '쿵! 점프 불발로 장애물에 부딪혔어요!',
+    heroImage: 'images/game/char_jump_duo.webp',
+    partnerImage: 'images/game/char_jeep.webp',
+    previewBg: 'images/game/bg_unit1_salt.webp',
+    accentGradient: 'from-emerald-500 via-teal-500 to-cyan-600',
+    ringColor: 'border-emerald-400',
+  },
+  tower: {
+    id: 'tower',
+    name: '과학 타워 쌓기',
+    shortName: '타워 스택',
+    badgeEmoji: '🏗️',
+    tagline: '정답을 맞히면 블록이 딱 쌓여 탑 상승! 틀리면 미끄러져 흔들!',
+    actionVerb: '블록 드롭! 🏗️',
+    successActionText: 'PERFECT STACK! 과학 타워가 1층 높아졌어요!',
+    failActionText: '미끄덩! 블록이 빗나가 탑이 흔들렸어요!',
+    heroImage: 'images/game/char_sieve.webp',
+    partnerImage: 'images/game/char_sieve_girl.webp',
+    previewBg: 'images/textbook/u2_clouds_sky.webp',
+    accentGradient: 'from-sky-500 via-blue-600 to-indigo-600',
+    ringColor: 'border-sky-400',
+  },
+  rocket: {
+    id: 'rocket',
+    name: '실험실 로켓 부스터',
+    shortName: '로켓 발사',
+    badgeEmoji: '🚀',
+    tagline: '정답을 맞히면 열에너지 점화·상승! 틀리면 엔진 불발·추락!',
+    actionVerb: '부스터 점화! 🚀',
+    successActionText: 'IGNITION! 로켓이 우주로 힘차게 솟아올랐어요!',
+    failActionText: '푸식... 엔진 불발로 고도가 떨어졌어요!',
+    heroImage: 'images/game/char_boy.webp',
+    partnerImage: 'images/game/char_stove_kid.webp',
+    previewBg: 'images/game/bg_unit3_fire.webp',
+    accentGradient: 'from-amber-500 via-orange-600 to-rose-600',
+    ringColor: 'border-amber-400',
+  },
+};
+
+export const GAME_THEME_LIST: GameThemeMeta[] = [
+  GAME_THEMES.rhythm,
+  GAME_THEMES.jump,
+  GAME_THEMES.tower,
+  GAME_THEMES.rocket,
+];
+
 export interface GameBadge {
   id: string;
   icon: string;

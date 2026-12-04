@@ -92,3 +92,136 @@
 .animate-game-danger-flash {
   animation: game-danger-flash 0.65s ease-out forwards;
 }
+
+/* One-button arcade stage animations */
+@keyframes arcade-idle-bob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.02); }
+}
+
+@keyframes arcade-rhythm-dance {
+  0% { transform: translateY(0) scale(1) rotate(0deg); }
+  20% { transform: translateY(-26px) scale(1.16) rotate(-8deg); }
+  45% { transform: translateY(-4px) scale(0.95) rotate(6deg); }
+  70% { transform: translateY(-18px) scale(1.1) rotate(-5deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+@keyframes arcade-jump-arc {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  20% { transform: translate(12px, -38px) scale(1.08) rotate(-10deg); }
+  55% { transform: translate(42px, -54px) scale(1.12) rotate(12deg); }
+  82% { transform: translate(62px, -10px) scale(0.94) rotate(4deg); }
+  100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes arcade-bonk-fail {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  18% { transform: translate(14px, -4px) rotate(12deg); }
+  36% { transform: translate(-18px, 6px) rotate(-18deg); }
+  62% { transform: translate(-12px, 10px) rotate(-12deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes arcade-note-glide {
+  0% { left: 94%; opacity: 0; transform: translateY(-50%) scale(0.75); }
+  12% { opacity: 1; transform: translateY(-50%) scale(1); }
+  85% { opacity: 1; transform: translateY(-50%) scale(1.06); }
+  100% { left: 16%; opacity: 0; transform: translateY(-50%) scale(0.8); }
+}
+
+@keyframes arcade-hit-ring {
+  0% { transform: scale(0.8); opacity: 0.95; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes arcade-eq-bounce {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes arcade-crane-sway {
+  0%, 100% { transform: translateX(-34px); }
+  50% { transform: translateX(34px); }
+}
+
+@keyframes arcade-block-drop {
+  0% { transform: translateY(-48px) scale(1.06); opacity: 0.85; }
+  75% { transform: translateY(3px) scale(0.97); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes arcade-block-tumble {
+  0% { transform: translate(0, -34px) rotate(0deg); opacity: 1; }
+  45% { transform: translate(34px, -10px) rotate(26deg); opacity: 1; }
+  100% { transform: translate(82px, 64px) rotate(110deg); opacity: 0; }
+}
+
+@keyframes arcade-rocket-blast {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(8px) scale(0.96, 1.05); }
+  65% { transform: translateY(-34px) scale(1.08); }
+  100% { transform: translateY(-10px) scale(1); }
+}
+
+@keyframes arcade-rocket-stall {
+  0% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-5px) rotate(-9deg); }
+  55% { transform: translateY(18px) rotate(11deg); }
+  80% { transform: translateY(12px) rotate(-6deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes arcade-flame-flicker {
+  0%, 100% { transform: scaleY(0.88) scaleX(0.96); opacity: 0.9; }
+  50% { transform: scaleY(1.22) scaleX(1.06); opacity: 1; }
+}
+
+@keyframes arcade-star-fall {
+  0% { transform: translateY(-20px); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translateY(180px); opacity: 0; }
+}
+
+.animate-arcade-bob {
+  animation: arcade-idle-bob 2.2s ease-in-out infinite;
+}
+.animate-arcade-dance {
+  animation: arcade-rhythm-dance 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-arcade-jump {
+  animation: arcade-jump-arc 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-arcade-bonk {
+  animation: arcade-bonk-fail 0.78s ease-out;
+}
+.animate-arcade-note {
+  animation: arcade-note-glide 2.4s linear infinite;
+}
+.animate-arcade-ring {
+  animation: arcade-hit-ring 0.65s ease-out forwards;
+}
+.animate-arcade-eq {
+  animation: arcade-eq-bounce 0.55s ease-in-out infinite;
+}
+.animate-arcade-sway {
+  animation: arcade-crane-sway 2.8s ease-in-out infinite;
+}
+.animate-arcade-drop {
+  animation: arcade-block-drop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-arcade-tumble {
+  animation: arcade-block-tumble 0.85s ease-in forwards;
+}
+.animate-arcade-blast {
+  animation: arcade-rocket-blast 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-arcade-stall {
+  animation: arcade-rocket-stall 0.8s ease-out;
+}
+.animate-arcade-flame {
+  animation: arcade-flame-flicker 0.22s ease-in-out infinite;
+}
+.animate-arcade-star {
+  animation: arcade-star-fall 1.6s linear infinite;
+}

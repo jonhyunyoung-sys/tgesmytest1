@@ -11,7 +11,7 @@ import {
   isTeacherSessionAuthenticated,
   setTeacherSessionAuthenticated,
 } from './lib/teacherAuth';
-import type { ExamPlayMode } from './lib/gamificationEngine';
+import type { ExamPlayMode, GameThemeId } from './lib/gamificationEngine';
 import type { Submission, TeacherSettings } from './types';
 
 export function App() {
@@ -31,12 +31,21 @@ export function App() {
     const rawMode = params.get('mode');
     const lockedExamMode: ExamPlayMode | undefined =
       rawMode === 'game' || rawMode === 'standard' ? rawMode : undefined;
+    const rawTheme = params.get('theme');
+    const lockedGameTheme: GameThemeId | undefined =
+      rawTheme === 'rhythm' ||
+      rawTheme === 'jump' ||
+      rawTheme === 'tower' ||
+      rawTheme === 'rocket'
+        ? rawTheme
+        : undefined;
     return {
       exam: params.get('exam') || 'personalized_20',
       className: params.get('class') || undefined,
       accessCode: params.get('code') || undefined,
       accessToken: params.get('t') || undefined,
       lockedExamMode,
+      lockedGameTheme,
     };
   }, []);
 
@@ -132,6 +141,7 @@ export function App() {
             presetId={qrParams.exam}
             lockedClassName={qrParams.className}
             lockedExamMode={qrParams.lockedExamMode}
+            lockedGameTheme={qrParams.lockedGameTheme}
             initialAccessCode={qrParams.accessCode}
             initialAccessToken={qrParams.accessToken}
             expectedAccessCode={settings.examAccessCode}
