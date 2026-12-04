@@ -388,8 +388,8 @@ export function evaluateGameAnswer(params: {
       nextPostWrongStreak = 0;
       nextUnitWrongCounts[question.unitNumber] =
         (nextUnitWrongCounts[question.unitNumber] ?? 0) + 1;
-      headline = '🚨 서술형 찍기·무성의 치명타!';
-      detail = `${effort.reason} 감지! 대량 탐구 에너지(-${loss} RP) 손실 및 콤보가 초기화되었습니다.`;
+      headline = '💥 서술 내용이 충분하지 않아요!';
+      detail = `탐구 설명이 부족해 대량 에너지(-${loss} RP) 손실 및 콤보가 초기화되었습니다. 다음 문항은 배운 과학 원리를 담아 자세히 써 보세요.`;
     } else if (wasRushed) {
       kind = 'correct_rushed';
       isPositive = true;
@@ -451,8 +451,8 @@ export function evaluateGameAnswer(params: {
       nextPostWrongStreak = 0;
       nextUnitWrongCounts[question.unitNumber] =
         (nextUnitWrongCounts[question.unitNumber] ?? 0) + 1;
-      headline = '🚨 주관식 찍기 치명타!';
-      detail = `${shortNonsenseReason} 감지! 치명적인 점수 손실(-${loss} RP)과 콤보 붕괴가 발생했습니다.`;
+      headline = '💥 오답! 탐구 에너지 대폭 손실';
+      detail = `정답이 맞지 않아 치명적인 점수 손실(-${loss} RP)과 콤보 붕괴가 발생했습니다.`;
     } else if (isCorrect) {
       isPositive = true;
       nextCorrectCount += 1;

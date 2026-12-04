@@ -8,7 +8,6 @@ import {
   Lock,
   Send,
   Shield,
-  ShieldAlert,
   ShieldOff,
   Sparkles,
   Trophy,
@@ -19,7 +18,6 @@ import {
 } from 'lucide-react';
 import { getUnitTitle } from '../data/curriculum';
 import {
-  applyIntegrityGamePenalty,
   BADGE_CATALOG,
   createInitialGameState,
   evaluateGameAnswer,
@@ -35,7 +33,6 @@ import {
   type GameThemeId,
   type QuestionOutcome,
 } from '../lib/gamificationEngine';
-import { detectNonsenseSubjective } from '../lib/integrityMonitor';
 import { gameSound } from '../lib/soundEffects';
 import type { Question, Submission } from '../types';
 import { OneButtonGameArena } from './OneButtonGameArena';
@@ -131,8 +128,6 @@ interface GamifiedExamStageProps {
   questions: Question[];
   responses: Record<string, string | number>;
   setResponses: React.Dispatch<React.SetStateAction<Record<string, string | number>>>;
-  integrityWarning: string;
-  integrityPenaltySignal: number;
   submitting: boolean;
   onBlockedPaste: (e: React.ClipboardEvent) => void;
   onZoomImage: (img: { src: string; caption: string }) => void;
@@ -148,8 +143,6 @@ export function GamifiedExamStage({
   questions,
   responses,
   setResponses,
-  integrityWarning,
-  integrityPenaltySignal,
   submitting,
   onBlockedPaste,
   onZoomImage,
@@ -174,7 +167,6 @@ export function GamifiedExamStage({
 
   const questionStartRef = useRef<number>(Date.now());
   const focusChimePlayedRef = useRef<boolean>(false);
-  const lastIntegritySignalRef = useRef<number>(integrityPenaltySignal);
 
   const currentQuestion = questions[currentIndex];
   const animatedRp = useAnimatedNumber(gameState.rp);
@@ -209,26 +201,6 @@ export function GamifiedExamStage({
     return () => window.clearInterval(id);
   }, [currentOutcome, timingRules.focusSeconds]);
 
-  // React to tab switch or paste attempt with immediate RP penalty
-  useEffect(() => {
-    if (integrityPenaltySignal <= lastIntegritySignalRef.current) return;
-    lastIntegritySignalRef.current = integrityPenaltySignal;
-
-    setGameState((prev) => {
-      const { nextState, penaltyRp } = applyIntegrityGamePenalty(prev);
-      gameSound.playCriticalLoss(true);
-      setShakeKey((k) => k + 1);
-      setDangerFlashKey((k) => k + 1);
-      setFloatingPopup({
-        key: Date.now(),
-        text: `-${penaltyRp} RP`,
-        subtext: '화면 이탈/붙여넣기 패널티 · 콤보 초기화!',
-        positive: false,
-      });
-      return nextState;
-    });
-  }, [integrityPenaltySignal]);
-
   // Auto-hide badge toast
   useEffect(() => {
     if (!badgeToast) return;
@@ -255,14 +227,6 @@ export function GamifiedExamStage({
   const hasAnswer =
     typeof currentVal === 'number' ||
     (typeof currentVal === 'string' && currentVal.trim().length > 0);
-
-  const liveNonsenseReason =
-    !currentOutcome &&
-    (currentQuestion.type === 'descriptive' || currentQuestion.type === 'short_answer') &&
-    typeof currentVal === 'string' &&
-    currentVal.trim().length > 0
-      ? detectNonsenseSubjective(currentVal, currentQuestion.type, currentQuestion.prompt)
-      : null;
 
   // Preview risk/reward numbers to create healthy tension before lock-in!
   const nextPotentialMultiplier = getComboMultiplier(gameState.combo + 1);
@@ -513,13 +477,6 @@ export function GamifiedExamStage({
             })}
           </div>
         </div>
-
-        {integrityWarning && (
-          <div className="flex items-center gap-2 border-t border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
-            <span>{integrityWarning} (탐구 점수 -200 RP 패널티 적용)</span>
-          </div>
-        )}
       </div>
 
       {/* Interactive One-Button Textbook Arcade Arena */}
@@ -786,7 +743,7 @@ export function GamifiedExamStage({
                 onChange={(e) =>
                   setResponses((prev) => ({ ...prev, [currentQuestion.id]: e.target.value }))
                 }
-                placeholder="정답을 직접 입력하세요 (붙여넣기 불가)"
+                placeholder="정답을 직접 입력하세요"
                 className="select-text w-full rounded-2xl border-2 border-slate-300 px-4 py-3.5 text-base font-semibold focus:border-blue-500 focus:outline-none disabled:bg-slate-50"
               />
               {currentOutcome && !currentOutcome.isPositive && currentQuestion.acceptedAnswers?.[0] && (
@@ -808,7 +765,7 @@ export function GamifiedExamStage({
                 onChange={(e) =>
                   setResponses((prev) => ({ ...prev, [currentQuestion.id]: e.target.value }))
                 }
-                placeholder="배운 과학 원리와 이유를 넣어 자신의 생각을 자세히 써 보세요. (복사·붙여넣기 불가)"
+                placeholder="배운 과학 원리와 이유를 넣어 자신의 생각을 자세히 써 보세요."
                 className="select-text w-full rounded-2xl border-2 border-slate-300 px-4 py-3.5 text-sm leading-relaxed focus:border-blue-500 focus:outline-none disabled:bg-slate-50 sm:text-base"
               />
               {!currentOutcome && (
@@ -822,18 +779,6 @@ export function GamifiedExamStage({
                   </span>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Live Nonsense Warning before lock-in */}
-          {liveNonsenseReason && (
-            <div className="mt-3 flex items-start gap-2 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              <span>
-                무성의·찍기 응답({liveNonsenseReason})이 감지되었습니다! 이대로 확정하면{' '}
-                <strong>-500 RP 치명타 및 콤보 초기화</strong>가 발생합니다. 배운 과학 개념으로 다시
-                적어 보세요!
-              </span>
             </div>
           )}
 

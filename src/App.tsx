@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GraduationCap, Shield, FlaskConical } from 'lucide-react';
 import { QrDeployModal } from './components/QrDeployModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -25,6 +25,31 @@ export function App() {
   const [submissions, setSubmissions] = useState<Submission[]>(() => loadLocalSubmissions());
   const [showSettings, setShowSettings] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const logoTapRef = useRef<{ count: number; lastTap: number }>({ count: 0, lastTap: 0 });
+
+  const openTeacherMode = () => {
+    setMode('teacher');
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#teacher`
+    );
+  };
+
+  const handleSecretLogoTap = () => {
+    if (mode === 'teacher') return;
+    const now = Date.now();
+    if (now - logoTapRef.current.lastTap > 1800) {
+      logoTapRef.current = { count: 1, lastTap: now };
+      return;
+    }
+    const nextCount = logoTapRef.current.count + 1;
+    logoTapRef.current = { count: nextCount, lastTap: now };
+    if (nextCount >= 5) {
+      logoTapRef.current = { count: 0, lastTap: 0 };
+      openTeacherMode();
+    }
+  };
 
   const qrParams = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
@@ -51,10 +76,20 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (window.location.hash === '#teacher') setMode('teacher');
+      setMode(window.location.hash === '#teacher' ? 'teacher' : 'student');
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'T' || e.key === 't')) {
+        e.preventDefault();
+        openTeacherMode();
+      }
     };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const handleSaveSettings = (next: TeacherSettings) => {
@@ -83,7 +118,10 @@ export function App() {
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-2">
+          <div
+            onClick={handleSecretLogoTap}
+            className="flex select-none items-center gap-2"
+          >
             <FlaskConical className="h-5 w-5 text-blue-600" />
             <span className="text-sm font-bold text-slate-900">5-2 과학 교과 평가</span>
             <span className="hidden rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline">
@@ -91,46 +129,29 @@ export function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('student');
-                window.history.replaceState(
-                  null,
-                  '',
-                  window.location.pathname + window.location.search
-                );
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                mode === 'student'
-                  ? 'bg-white text-blue-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <GraduationCap className="h-3.5 w-3.5" />
-              학생 응시
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('teacher');
-                window.history.replaceState(
-                  null,
-                  '',
-                  `${window.location.pathname}${window.location.search}#teacher`
-                );
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                mode === 'teacher'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Shield className="h-3.5 w-3.5" />
-              교사 대시보드
-            </button>
-          </div>
+          {mode === 'teacher' && (
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('student');
+                  window.history.replaceState(
+                    null,
+                    '',
+                    window.location.pathname + window.location.search
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:text-slate-900"
+              >
+                <GraduationCap className="h-3.5 w-3.5" />
+                학생 응시 화면
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs">
+                <Shield className="h-3.5 w-3.5" />
+                교사 대시보드
+              </span>
+            </div>
+          )}
         </div>
       </header>
 

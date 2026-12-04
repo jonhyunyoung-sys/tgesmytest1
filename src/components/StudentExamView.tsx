@@ -7,7 +7,6 @@ import {
   Lock,
   ZoomIn,
   X,
-  ShieldAlert,
   KeyRound,
   ShieldCheck,
   Loader2,
@@ -74,7 +73,6 @@ export function StudentExamView({
     lockedGameTheme ?? 'rhythm'
   );
   const [completedGameState, setCompletedGameState] = useState<GameSessionState | null>(null);
-  const [integrityPenaltySignal, setIntegrityPenaltySignal] = useState(0);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
   );
@@ -161,23 +159,15 @@ export function StudentExamView({
   const totalAwayMsRef = useRef<number>(0);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [pasteAttemptCount, setPasteAttemptCount] = useState(0);
-  const [integrityWarning, setIntegrityWarning] = useState('');
 
-  // 시험 진행 중에만 화면 이탈 / 탭 전환 감지
+  // 시험 진행 중에만 화면 이탈 / 탭 전환 조용히 기록 (학생에게 경고 미표시)
   useEffect(() => {
     if (step !== 'exam') return;
 
     const recordLeave = () => {
       if (awayStartMsRef.current === null) {
         awayStartMsRef.current = Date.now();
-        setTabSwitchCount((prev) => {
-          const next = prev + 1;
-          setIntegrityWarning(
-            `시험 화면을 벗어난 기록이 감지되었습니다 (${next}회). 검색이나 다른 앱 사용은 선생님께 자동 기록됩니다.`
-          );
-          return next;
-        });
-        setIntegrityPenaltySignal((prev) => prev + 1);
+        setTabSwitchCount((prev) => prev + 1);
       }
     };
 
@@ -253,27 +243,18 @@ export function StudentExamView({
     setErrorMessage('');
     setResponses({});
     setCompletedGameState(null);
-    setIntegrityPenaltySignal(0);
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
     awayStartMsRef.current = null;
     totalAwayMsRef.current = 0;
     setTabSwitchCount(0);
     setPasteAttemptCount(0);
-    setIntegrityWarning('');
     setStep('exam');
   };
 
   const handleBlockedPaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    setPasteAttemptCount((prev) => {
-      const next = prev + 1;
-      setIntegrityWarning(
-        `복사·붙여넣기는 사용할 수 없습니다 (시도 ${next}회 기록됨). 자신의 생각으로 직접 입력해 주세요.`
-      );
-      return next;
-    });
-    setIntegrityPenaltySignal((prev) => prev + 1);
+    setPasteAttemptCount((prev) => prev + 1);
   };
 
   const submitCurrentExam = async (skipUnansweredConfirm = false, finalGame?: GameSessionState) => {
@@ -852,8 +833,6 @@ export function StudentExamView({
           questions={questions}
           responses={responses}
           setResponses={setResponses}
-          integrityWarning={integrityWarning}
-          integrityPenaltySignal={integrityPenaltySignal}
           submitting={submitting}
           onBlockedPaste={handleBlockedPaste}
           onZoomImage={setZoomedImage}
@@ -888,12 +867,6 @@ export function StudentExamView({
             style={{ width: `${Math.round((answeredCount / questions.length) * 100)}%` }}
           />
         </div>
-        {integrityWarning && (
-          <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
-            <span>{integrityWarning}</span>
-          </div>
-        )}
       </div>
 
       {/* 문항 목록 */}
@@ -1017,7 +990,7 @@ export function StudentExamView({
               onPaste={handleBlockedPaste}
               onDrop={(e) => e.preventDefault()}
               onChange={(e) => setResponses((prev) => ({ ...prev, [q.id]: e.target.value }))}
-              placeholder="정답을 직접 입력하세요 (붙여넣기 불가)"
+              placeholder="정답을 직접 입력하세요"
               className="select-text w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-500 focus:outline-none"
             />
           )}
@@ -1029,7 +1002,7 @@ export function StudentExamView({
               onPaste={handleBlockedPaste}
               onDrop={(e) => e.preventDefault()}
               onChange={(e) => setResponses((prev) => ({ ...prev, [q.id]: e.target.value }))}
-              placeholder="배운 과학 개념을 넣어 자신의 생각을 직접 자세히 써 보세요. (복사·붙여넣기 불가)"
+              placeholder="배운 과학 개념을 넣어 자신의 생각을 직접 자세히 써 보세요."
               className="select-text w-full rounded-xl border border-slate-300 px-4 py-3 text-sm leading-relaxed focus:border-blue-500 focus:outline-none"
             />
           )}
