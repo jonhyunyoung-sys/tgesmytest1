@@ -27,12 +27,18 @@ import {
   DeckbuilderGame,
   type DeckbuilderCompletionPayload,
 } from './DeckbuilderGame';
+import {
+  IslandSurvivalCompletionView,
+  IslandSurvivalGame,
+  type IslandSurvivalCompletionPayload,
+} from './IslandSurvivalGame';
 
 export type SelectedStrategyGame =
   | 'dice_board'
   | 'dungeon_crawl'
   | 'tower_defense'
-  | 'deck_builder';
+  | 'deck_builder'
+  | 'island_survival';
 
 export const DICE_WINDOW_SESSION_KEY = 'science_5_2_dice_window_session';
 export const DICE_WINDOW_RESULT_KEY = 'science_5_2_dice_window_last_submission';
@@ -68,7 +74,8 @@ export function loadDiceWindowSession(): DiceWindowSessionPayload | null {
       gameType:
         parsed.gameType === 'dungeon_crawl' ||
         parsed.gameType === 'tower_defense' ||
-        parsed.gameType === 'deck_builder'
+        parsed.gameType === 'deck_builder' ||
+        parsed.gameType === 'island_survival'
           ? parsed.gameType
           : 'dice_board',
       googleScriptUrl: parsed.googleScriptUrl || '',
@@ -104,6 +111,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
   const [dungeonSummary, setDungeonSummary] = useState<DungeonCompletionPayload | null>(null);
   const [tdSummary, setTdSummary] = useState<TdCompletionPayload | null>(null);
   const [deckSummary, setDeckSummary] = useState<DeckbuilderCompletionPayload | null>(null);
+  const [islandSummary, setIslandSummary] = useState<IslandSurvivalCompletionPayload | null>(null);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; caption: string } | null>(null);
 
   const startedAtMsRef = useRef<number>(Date.now());
@@ -260,6 +268,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     setDungeonSummary(null);
     setTdSummary(null);
     setDeckSummary(null);
+    setIslandSummary(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
@@ -355,6 +364,27 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     );
   }
 
+  if (submittedRecord && islandSummary) {
+    return (
+      <IslandSurvivalCompletionView
+        submission={submittedRecord}
+        summary={islandSummary}
+        questions={questions}
+        examConfig={session.examConfig}
+        currentSetIndex={currentSetIndex}
+        currentDifficulty={currentDifficulty}
+        retryIds={retryIds}
+        googleScriptUrl={session.googleScriptUrl}
+        accessCode={session.accessCode}
+        errorMessage={errorMessage}
+        onStartNextSet={
+          currentSetIndex + 1 < session.examConfig.totalSets ? handleStartNextSet : undefined
+        }
+        onRestart={handleCloseWindow}
+      />
+    );
+  }
+
   const sharedProps = {
     googleScriptUrl: session.googleScriptUrl,
     accessCode: session.accessCode,
@@ -379,7 +409,23 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
 
   return (
     <>
-      {session.gameType === 'deck_builder' ? (
+      {session.gameType === 'island_survival' ? (
+        <IslandSurvivalGame
+          key={`win-island-${currentSetIndex}-${currentDifficulty}`}
+          {...sharedProps}
+          onComplete={(summary) => {
+            setIslandSummary(summary);
+            void finalizeSubmission({
+              rp: summary.score,
+              maxCombo: summary.maxStreak,
+              bossesDefeated: summary.daysSurvived,
+              themeId: 'island_survival',
+              rankGrade: summary.rankGrade,
+              focusRate: summary.focusRate,
+            });
+          }}
+        />
+      ) : session.gameType === 'deck_builder' ? (
         <DeckbuilderGame
           key={`win-deck-${currentSetIndex}-${currentDifficulty}`}
           {...sharedProps}

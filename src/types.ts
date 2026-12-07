@@ -190,6 +190,7 @@ export type GameSummaryThemeId =
   | 'dungeon_crawl'
   | 'tower_defense'
   | 'deck_builder'
+  | 'island_survival'
   | 'rhythm'
   | 'jump'
   | 'tower'

@@ -18,6 +18,7 @@ import {
   ExternalLink,
   Swords,
   Layers,
+  Flame,
 } from 'lucide-react';
 import {
   getActiveBankSource,
@@ -64,6 +65,11 @@ import {
   DeckbuilderGame,
   type DeckbuilderCompletionPayload,
 } from './DeckbuilderGame';
+import {
+  IslandSurvivalCompletionView,
+  IslandSurvivalGame,
+  type IslandSurvivalCompletionPayload,
+} from './IslandSurvivalGame';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
 import {
   saveDiceWindowSession,
@@ -128,6 +134,8 @@ export function StudentExamView({
     useState<TdCompletionPayload | null>(null);
   const [completedDeckSummary, setCompletedDeckSummary] =
     useState<DeckbuilderCompletionPayload | null>(null);
+  const [completedIslandSummary, setCompletedIslandSummary] =
+    useState<IslandSurvivalCompletionPayload | null>(null);
   const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
@@ -401,6 +409,7 @@ export function StudentExamView({
     setCompletedDungeonSummary(null);
     setCompletedTdSummary(null);
     setCompletedDeckSummary(null);
+    setCompletedIslandSummary(null);
     setSubmittedRecord(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
@@ -422,7 +431,8 @@ export function StudentExamView({
     boardSummary?: DiceBoardCompletionPayload,
     dungeonSummary?: DungeonCompletionPayload,
     tdSummary?: TdCompletionPayload,
-    deckSummary?: DeckbuilderCompletionPayload
+    deckSummary?: DeckbuilderCompletionPayload,
+    islandSummary?: IslandSurvivalCompletionPayload
   ) => {
     if (!skipUnansweredConfirm) {
       const unanswered = questions.filter((q) => {
@@ -446,21 +456,33 @@ export function StudentExamView({
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
+      setCompletedIslandSummary(null);
     } else if (dungeonSummary) {
       setCompletedDungeonSummary(dungeonSummary);
       setCompletedBoardSummary(null);
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
+      setCompletedIslandSummary(null);
     } else if (tdSummary) {
       setCompletedTdSummary(tdSummary);
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
       setCompletedDeckSummary(null);
+      setCompletedIslandSummary(null);
     } else if (deckSummary) {
       setCompletedDeckSummary(deckSummary);
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
+      setCompletedIslandSummary(null);
+    } else if (islandSummary) {
+      setCompletedIslandSummary(islandSummary);
+      setCompletedBoardSummary(null);
+      setCompletedDungeonSummary(null);
+      setCompletedTdSummary(null);
+      setCompletedDeckSummary(null);
+    } else {
+      setCompletedIslandSummary(null);
     }
 
     const graded = gradeSubmission(questions, responses, {
@@ -517,7 +539,16 @@ export function StudentExamView({
                 rankGrade: deckSummary.rankGrade,
                 focusRate: deckSummary.focusRate,
               }
-            : undefined;
+            : islandSummary
+              ? {
+                  rp: islandSummary.score,
+                  maxCombo: islandSummary.maxStreak,
+                  bossesDefeated: islandSummary.daysSurvived,
+                  themeId: 'island_survival' as const,
+                  rankGrade: islandSummary.rankGrade,
+                  focusRate: islandSummary.focusRate,
+                }
+              : undefined;
 
     const submission: Submission = {
       submissionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -569,7 +600,9 @@ export function StudentExamView({
         </div>
         <h2 className="font-arcade text-2xl text-slate-900">
           새 창에서{' '}
-          {selectedGame === 'deck_builder'
+          {selectedGame === 'island_survival'
+            ? '무인도 과학 생존'
+            : selectedGame === 'deck_builder'
             ? '사이언스 덱빌더'
             : selectedGame === 'tower_defense'
               ? '사이언스 디펜스'
@@ -584,7 +617,9 @@ export function StudentExamView({
           </strong>{' '}
           학생의{' '}
           <strong>
-            {selectedGame === 'deck_builder'
+            {selectedGame === 'island_survival'
+              ? '서바이벌 기지 건설 창'
+              : selectedGame === 'deck_builder'
               ? '로그라이크 카드 배틀 창'
               : selectedGame === 'tower_defense'
                 ? '타워 디펜스 전략 게임 창'
@@ -832,7 +867,12 @@ export function StudentExamView({
                           : '원하는 전략 게임을 골라 보세요! (새 창 실행)'}
                       </p>
                       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-black text-indigo-900">
-                        {selectedGame === 'deck_builder' ? (
+                        {selectedGame === 'island_survival' ? (
+                          <>
+                            <Flame className="h-3.5 w-3.5 text-emerald-600" />
+                            무인도 과학 생존
+                          </>
+                        ) : selectedGame === 'deck_builder' ? (
                           <>
                             <Layers className="h-3.5 w-3.5 text-violet-600" />
                             사이언스 덱빌더
@@ -1004,11 +1044,90 @@ export function StudentExamView({
                           </div>
                         </button>
                       )}
+
+                      {/* GAME #5: 무인도 과학 생존 */}
+                      {(!lockedStrategyGame || lockedStrategyGame === 'island_survival') && (
+                        <button
+                          type="button"
+                          disabled={Boolean(lockedStrategyGame)}
+                          onClick={() => setSelectedGame('island_survival')}
+                          className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition sm:col-span-2 ${
+                            selectedGame === 'island_survival'
+                              ? 'border-emerald-500 ring-2 ring-amber-300 shadow-lg'
+                              : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
+                            <img
+                              src="images/textbook/u3_camping.webp"
+                              alt="무인도 과학 생존"
+                              className="h-full w-full object-cover opacity-50 transition group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-teal-950/90 via-emerald-950/75 to-amber-900/50" />
+                            <img
+                              src="images/game/char_trio.webp"
+                              alt="무인도 탐험대"
+                              className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
+                            />
+                            <div className="relative z-10 p-2.5 text-white">
+                              <span className="inline-flex rounded-full bg-emerald-300 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                #5 서바이벌 타이쿤
+                              </span>
+                              <p className="font-arcade mt-1 text-base">무인도 과학 생존</p>
+                              <p className="mt-0.5 max-w-[70%] text-[10px] leading-snug text-slate-200">
+                                식수·자재·에너지 수집 · 과학 기지 건설 · 구조 탑 탈출
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Dynamic Rules Card for Selected Game */}
-                  {selectedGame === 'deck_builder' ? (
+                  {selectedGame === 'island_survival' ? (
+                    <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-amber-50 p-3.5 text-xs text-slate-900">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-emerald-900">
+                        <Flame className="h-4 w-4 text-emerald-600" />
+                        무인도 과학 생존 (서바이벌 타이쿤) 핵심 규칙
+                      </p>
+                      <ul className="space-y-1.5 leading-relaxed font-medium text-slate-800">
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/gem_blue.png"
+                            alt="자원"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>문제 풀이로 식수·자재·에너지 획득</strong> · 정수기·기상관측소·단열
+                            쉘터 등 5-2 과학 시설을 짓고 강화해 날마다 바뀌는 날씨를 버텨내세요!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/rpg_tower.png"
+                            alt="구조 탑"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>연속 정답 → 보급 상자 & 설계도!</strong> · 설계도를 모아{' '}
+                            <strong>구조 신호 탑</strong>을 완성하면 무인도 탈출 성공!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/rpg_fire.png"
+                            alt="오답 주의"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>오답 시 체력·자원 손실!</strong> · 날이 지날수록 폭우·폭염 같은
+                            재해가 강해지니 차분하게 읽고 정독하세요!
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  ) : selectedGame === 'deck_builder' ? (
                     <div className="rounded-2xl border-2 border-violet-300 bg-gradient-to-br from-violet-50 via-indigo-50/70 to-fuchsia-50 p-3.5 text-xs text-slate-900">
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-violet-900">
                         <Layers className="h-4 w-4 text-violet-600" />
@@ -1489,7 +1608,9 @@ export function StudentExamView({
                     type="submit"
                     className={`arcade-btn-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
                       playMode === 'game'
-                        ? selectedGame === 'deck_builder'
+                        ? selectedGame === 'island_survival'
+                          ? 'font-arcade border-emerald-900 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 text-xl hover:brightness-110'
+                          : selectedGame === 'deck_builder'
                           ? 'font-arcade border-violet-900 bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-500 text-xl hover:brightness-110'
                           : selectedGame === 'tower_defense'
                             ? 'font-arcade border-teal-900 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-500 text-xl hover:brightness-110'
@@ -1500,7 +1621,9 @@ export function StudentExamView({
                     }`}
                   >
                     {playMode === 'game' &&
-                      (selectedGame === 'deck_builder' ? (
+                      (selectedGame === 'island_survival' ? (
+                        <Flame className="h-6 w-6 text-amber-300" />
+                      ) : selectedGame === 'deck_builder' ? (
                         <Layers className="h-6 w-6 text-amber-300" />
                       ) : selectedGame === 'tower_defense' ? (
                         <ShieldCheck className="h-6 w-6 text-amber-300" />
@@ -1511,7 +1634,9 @@ export function StudentExamView({
                       ))}
                     <span>
                       {playMode === 'game'
-                        ? selectedGame === 'deck_builder'
+                        ? selectedGame === 'island_survival'
+                          ? '무인도 과학 생존 새 창으로 시작!'
+                          : selectedGame === 'deck_builder'
                           ? '사이언스 덱빌더 새 창으로 시작!'
                           : selectedGame === 'tower_defense'
                             ? '사이언스 디펜스 새 창으로 시작!'
@@ -1549,8 +1674,30 @@ export function StudentExamView({
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
+      setCompletedIslandSummary(null);
       setStep('info');
     };
+
+    if (playMode === 'game' && completedIslandSummary) {
+      return (
+        <IslandSurvivalCompletionView
+          submission={submittedRecord}
+          summary={completedIslandSummary}
+          questions={questions}
+          examConfig={examConfig}
+          currentSetIndex={currentSetIndex}
+          currentDifficulty={currentDifficulty}
+          retryIds={activeRetryIds}
+          googleScriptUrl={googleScriptUrl}
+          accessCode={accessCodeInput}
+          errorMessage={errorMessage}
+          onStartNextSet={
+            currentSetIndex + 1 < examConfig.totalSets ? handleStartNextSet : undefined
+          }
+          onRestart={handleResetToStart}
+        />
+      );
+    }
 
     if (playMode === 'game' && completedDeckSummary) {
       return (
@@ -1722,7 +1869,30 @@ export function StudentExamView({
   if (playMode === 'game') {
     return (
       <>
-        {selectedGame === 'deck_builder' ? (
+        {selectedGame === 'island_survival' ? (
+          <IslandSurvivalGame
+            key={`island-set-${currentSetIndex}-${currentDifficulty}`}
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCodeInput}
+            className={className}
+            studentNumber={studentNumber}
+            studentName={studentName}
+            presetTitle={selectedPreset.title}
+            questions={questions}
+            examConfig={examConfig}
+            currentSetIndex={currentSetIndex}
+            currentDifficulty={currentDifficulty}
+            retryQuestionIds={activeRetryIds}
+            responses={responses}
+            setResponses={setResponses}
+            submitting={submitting}
+            onBlockedPaste={handleBlockedPaste}
+            onZoomImage={setZoomedImage}
+            onComplete={(summary) => {
+              void submitCurrentExam(true, undefined, undefined, undefined, undefined, summary);
+            }}
+          />
+        ) : selectedGame === 'deck_builder' ? (
           <DeckbuilderGame
             key={`deck-set-${currentSetIndex}-${currentDifficulty}`}
             googleScriptUrl={googleScriptUrl}

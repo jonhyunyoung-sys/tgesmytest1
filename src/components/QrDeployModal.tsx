@@ -482,7 +482,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 <p className="mb-2 text-[11px] font-extrabold text-amber-950">
                   전략 게임 선택 (새 창 실행 · 느린 템포 집중 학습)
                 </p>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => setStrategyGameChoice('student_choice')}
@@ -492,7 +492,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
                     }`}
                   >
-                    학생 자유 (4종)
+                    학생 자유 (5종)
                   </button>
                   <button
                     type="button"
@@ -537,6 +537,17 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                     }`}
                   >
                     사이언스 덱빌더
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('island_survival')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'island_survival'
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-emerald-50'
+                    }`}
+                  >
+                    무인도 생존
                   </button>
                 </div>
               </div>
@@ -785,12 +796,16 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
               >
                 {playMode === 'game'
                   ? strategyGameChoice === 'student_choice'
-                    ? '전략 게임 (마블·던전·디펜스 3종)'
-                    : strategyGameChoice === 'dungeon_crawl'
-                      ? '사이언스 던전 (던전크롤 RPG)'
-                      : strategyGameChoice === 'tower_defense'
-                        ? '사이언스 디펜스 (타워 디펜스)'
-                        : '사이언스 마블 (주사위 게임)'
+                    ? '전략 게임 (5종 자유 선택)'
+                    : strategyGameChoice === 'island_survival'
+                      ? '무인도 과학 생존 (서바이벌 타이쿤)'
+                      : strategyGameChoice === 'deck_builder'
+                        ? '사이언스 덱빌더 (로그라이크 카드)'
+                        : strategyGameChoice === 'tower_defense'
+                          ? '사이언스 디펜스 (타워 디펜스)'
+                          : strategyGameChoice === 'dungeon_crawl'
+                            ? '사이언스 던전 (던전크롤 RPG)'
+                            : '사이언스 마블 (주사위 게임)'
                   : '일반 평가 모드'}
               </span>
               <span className="rounded-full bg-indigo-100 px-3 py-0.5 text-xs font-bold text-indigo-800">

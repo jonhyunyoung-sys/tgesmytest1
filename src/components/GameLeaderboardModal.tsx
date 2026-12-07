@@ -45,6 +45,12 @@ const DECK_THEME_META = {
   heroImage: 'images/game/char_sieve_girl.webp',
 };
 
+const ISLAND_THEME_META = {
+  shortName: '무인도 과학 생존',
+  iconImage: 'images/kenney/rpg_campfire.png',
+  heroImage: 'images/game/char_trio.webp',
+};
+
 function getSafeTheme(themeId: string) {
   if (themeId === 'dice_board') {
     return DICE_BOARD_THEME_META;
@@ -57,6 +63,9 @@ function getSafeTheme(themeId: string) {
   }
   if (themeId === 'deck_builder') {
     return DECK_THEME_META;
+  }
+  if (themeId === 'island_survival') {
+    return ISLAND_THEME_META;
   }
   if (themeId === 'rhythm' || themeId === 'jump' || themeId === 'tower' || themeId === 'rocket') {
     return GAME_THEMES[themeId as GameThemeId];

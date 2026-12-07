@@ -123,7 +123,8 @@ export function App() {
       rawGame === 'dice_board' ||
       rawGame === 'dungeon_crawl' ||
       rawGame === 'tower_defense' ||
-      rawGame === 'deck_builder'
+      rawGame === 'deck_builder' ||
+      rawGame === 'island_survival'
         ? rawGame
         : undefined;
 
