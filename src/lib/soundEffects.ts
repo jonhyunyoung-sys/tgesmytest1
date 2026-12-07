@@ -246,6 +246,20 @@ class GameSoundEngine {
       });
     });
   }
+
+  playFeverIgnite(tier: 1 | 2 | 3) {
+    // Rising thermal ignition sweep + sparkling chord for Fever 3 / Super 5 / Hyper 8!
+    const base = tier === 3 ? 659.25 : tier === 2 ? 587.33 : 523.25;
+    this.playTone(base * 0.5, 0.32, { type: 'sawtooth', volume: 0.07, endFreq: base * 1.5 });
+    const chord = [base, base * 1.25, base * 1.5, base * 2];
+    chord.forEach((freq, idx) => {
+      this.playTone(freq, 0.28, {
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        volume: 0.11,
+        delay: 0.06 + idx * 0.055,
+      });
+    });
+  }
 }
 
 export const gameSound = new GameSoundEngine();

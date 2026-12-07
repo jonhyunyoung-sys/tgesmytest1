@@ -167,6 +167,8 @@ export function GamifiedExamStage({
   const [actionSeq, setActionSeq] = useState(0);
   const [shakeKey, setShakeKey] = useState(0);
   const [dangerFlashKey, setDangerFlashKey] = useState(0);
+  const [hitFlashKey, setHitFlashKey] = useState(0);
+  const [hitFlashTone, setHitFlashTone] = useState<'gold' | 'cyan'>('gold');
   const [confettiKey, setConfettiKey] = useState(0);
   const [confidenceBoost, setConfidenceBoost] = useState(false);
   const [useShieldGuard, setUseShieldGuard] = useState(false);
@@ -321,6 +323,8 @@ export function GamifiedExamStage({
 
     if (outcome.shieldBlocked) {
       gameSound.playShieldBlock();
+      setHitFlashTone('cyan');
+      setHitFlashKey((k) => k + 1);
       setFloatingPopup({
         key: Date.now(),
         text: '방패 방어 성공!',
@@ -354,6 +358,8 @@ export function GamifiedExamStage({
         tone: 'positive',
       });
     } else {
+      setHitFlashTone('gold');
+      setHitFlashKey((k) => k + 1);
       if (outcome.bossDefeated) {
         gameSound.playBossDefeat();
         setConfettiKey((k) => k + 1);
@@ -362,6 +368,10 @@ export function GamifiedExamStage({
         if (outcome.newCombo >= 3 || outcome.unitCleared || outcome.usedConfidenceBoost) {
           setConfettiKey((k) => k + 1);
         }
+      }
+      if (outcome.newCombo === 3 || outcome.newCombo === 5 || outcome.newCombo === 8) {
+        const feverTier = outcome.newCombo >= 8 ? 3 : outcome.newCombo >= 5 ? 2 : 1;
+        window.setTimeout(() => gameSound.playFeverIgnite(feverTier), 180);
       }
       if (outcome.unitCleared && !outcome.bossDefeated) {
         window.setTimeout(() => gameSound.playUnitClear(), 260);
@@ -402,20 +412,31 @@ export function GamifiedExamStage({
   };
 
   const isFever = gameState.combo >= 3;
+  const isSuperFever = gameState.combo >= 5;
+  const isHyperFever = gameState.combo >= 8;
   const isFailState = Boolean(currentOutcome?.isCriticalLoss);
+  const hasAmbientFire = !isFailState && (isFever || (confidenceBoost && isFocusedReady));
 
   return (
     <div
       className="fixed inset-0 z-30 flex h-dvh w-screen flex-col overflow-y-auto bg-slate-950 text-white select-none md:overflow-hidden"
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* Full-Viewport Immersive World Background */}
+      {/* Full-Viewport Immersive World Background + Fever Fire Stage Lighting */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <img
           src={fullBackdrop}
           alt=""
           className={`h-full w-full scale-105 object-cover transition-all duration-700 ${
-            isFailState ? 'opacity-25 grayscale blur-xs' : 'opacity-55 blur-[2px]'
+            isFailState
+              ? 'opacity-25 grayscale blur-xs'
+              : isHyperFever
+                ? 'opacity-72 saturate-150 brightness-110 blur-[1px]'
+                : isSuperFever
+                  ? 'opacity-65 saturate-140 brightness-105 blur-[1.5px]'
+                  : isFever
+                    ? 'opacity-62 saturate-125 blur-[1.5px]'
+                    : 'opacity-55 blur-[2px]'
           }`}
         />
         <div
@@ -424,14 +445,119 @@ export function GamifiedExamStage({
               ? 'from-rose-950/85 via-slate-950/80 to-slate-950/90'
               : isBossStage && !currentOutcome
                 ? 'from-rose-950/75 via-indigo-950/70 to-slate-950/85'
-                : isFever
-                  ? 'from-indigo-950/65 via-purple-950/60 to-amber-950/70'
-                  : 'from-slate-950/70 via-indigo-950/60 to-slate-900/75'
+                : isHyperFever
+                  ? 'from-indigo-950/50 via-fuchsia-950/45 to-orange-950/55'
+                  : isSuperFever
+                    ? 'from-slate-950/50 via-rose-950/50 to-amber-900/55'
+                    : isFever
+                      ? 'from-indigo-950/60 via-purple-950/55 to-amber-950/65'
+                      : 'from-slate-950/70 via-indigo-950/60 to-slate-900/75'
           }`}
         />
-        <div className="absolute -top-28 -left-28 h-96 w-96 rounded-full bg-cyan-400/15 blur-3xl" />
-        <div className="absolute -right-24 -bottom-24 h-96 w-96 rounded-full bg-amber-400/15 blur-3xl" />
+
+        {/* Ambient Corner Blooms (ignite into blazing firelight during Fever) */}
+        <div
+          className={`absolute -top-28 -left-28 h-96 w-96 rounded-full blur-3xl transition-all duration-700 ${
+            hasAmbientFire
+              ? isHyperFever
+                ? 'scale-125 bg-cyan-400/35'
+                : 'scale-115 bg-orange-500/30'
+              : 'bg-cyan-400/15'
+          }`}
+        />
+        <div
+          className={`absolute -right-24 -bottom-24 h-96 w-96 rounded-full blur-3xl transition-all duration-700 ${
+            hasAmbientFire
+              ? isSuperFever
+                ? 'scale-135 bg-orange-500/45'
+                : 'scale-120 bg-amber-400/35'
+              : 'bg-amber-400/15'
+          }`}
+        />
+
+        {/* Full-Screen Rising Fever Fire Backdrop */}
+        {hasAmbientFire && (
+          <>
+            <div
+              className="animate-fever-blaze absolute inset-x-0 bottom-0 h-[62%]"
+              style={{
+                background: isHyperFever
+                  ? 'radial-gradient(ellipse 85% 70% at 50% 100%, rgba(251,146,60,0.68) 0%, rgba(244,63,94,0.42) 38%, rgba(56,189,248,0.22) 68%, transparent 100%)'
+                  : isSuperFever
+                    ? 'radial-gradient(ellipse 85% 68% at 50% 100%, rgba(249,115,22,0.65) 0%, rgba(239,68,68,0.4) 40%, rgba(245,158,11,0.18) 70%, transparent 100%)'
+                    : 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(251,191,36,0.48) 0%, rgba(249,115,22,0.26) 45%, transparent 82%)',
+              }}
+            />
+            <div
+              className="animate-fever-blaze absolute -bottom-16 left-[8%] h-72 w-72 rounded-full blur-3xl"
+              style={{
+                background: isSuperFever
+                  ? 'rgba(239,68,68,0.45)'
+                  : 'rgba(251,146,60,0.34)',
+                animationDelay: '0.35s',
+              }}
+            />
+            <div
+              className="animate-fever-blaze absolute right-[8%] -bottom-16 h-72 w-72 rounded-full blur-3xl"
+              style={{
+                background: isHyperFever
+                  ? 'rgba(244,114,182,0.42)'
+                  : 'rgba(251,191,36,0.38)',
+                animationDelay: '0.7s',
+              }}
+            />
+          </>
+        )}
+
+        {/* Sweeping Full-Screen Concert Spotlights during Fever */}
+        {!isFailState && isFever && (
+          <>
+            <div
+              className="animate-spotlight-left absolute -top-12 left-[14%] h-[135%] w-56 blur-2xl"
+              style={{
+                background: isHyperFever
+                  ? 'linear-gradient(180deg, rgba(56,189,248,0.5) 0%, rgba(244,114,182,0.22) 55%, transparent 100%)'
+                  : 'linear-gradient(180deg, rgba(251,191,36,0.46) 0%, rgba(249,115,22,0.2) 55%, transparent 100%)',
+                clipPath: 'polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%)',
+              }}
+            />
+            <div
+              className="animate-spotlight-right absolute -top-12 right-[14%] h-[135%] w-56 blur-2xl"
+              style={{
+                background: isSuperFever
+                  ? 'linear-gradient(180deg, rgba(249,115,22,0.48) 0%, rgba(250,204,21,0.2) 55%, transparent 100%)'
+                  : 'linear-gradient(180deg, rgba(251,191,36,0.4) 0%, rgba(245,158,11,0.16) 55%, transparent 100%)',
+                clipPath: 'polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%)',
+              }}
+            />
+          </>
+        )}
       </div>
+
+      {/* Full-Screen Pulsing Fever Fire Edge Rim */}
+      {!isFailState && isFever && (
+        <div
+          className={`pointer-events-none fixed inset-0 z-20 ${
+            isHyperFever ? 'animate-hyper-rim' : 'animate-fever-rim'
+          }`}
+        />
+      )}
+
+      {/* Golden / Cyan Dopamine Hit-Flash Overlay on Correct Hit or Shield Block */}
+      {hitFlashKey > 0 && (
+        <div
+          key={hitFlashKey}
+          className="animate-hit-flash pointer-events-none fixed inset-0 z-40"
+          style={{
+            background:
+              hitFlashTone === 'cyan'
+                ? 'radial-gradient(circle at 50% 50%, rgba(165,243,252,0.34), rgba(6,182,212,0.18) 55%, transparent 100%)'
+                : isSuperFever
+                  ? 'radial-gradient(circle at 50% 50%, rgba(254,240,138,0.45), rgba(249,115,22,0.22) 58%, transparent 100%)'
+                  : 'radial-gradient(circle at 50% 50%, rgba(254,240,138,0.34), rgba(16,185,129,0.16) 58%, transparent 100%)',
+          }}
+        />
+      )}
 
       {/* Red danger flash overlay on critical miss */}
       {dangerFlashKey > 0 && (
@@ -464,12 +590,16 @@ export function GamifiedExamStage({
 
       {/* ROW 1: Compact Full-Width Top Studio HUD Bar */}
       <header
-        className={`relative z-20 shrink-0 border-b bg-slate-950/75 backdrop-blur-md transition-colors ${
+        className={`relative z-20 shrink-0 border-b bg-slate-950/75 backdrop-blur-md transition-all duration-500 ${
           isBossStage && !currentOutcome
-            ? 'border-rose-400/70'
-            : isFever
-              ? 'border-amber-400/70'
-              : 'border-white/15'
+            ? 'border-rose-400/75 shadow-[0_4px_20px_rgba(244,63,94,0.22)]'
+            : isHyperFever && !isFailState
+              ? 'border-amber-300/90 shadow-[0_4px_26px_rgba(249,115,22,0.38)]'
+              : isSuperFever && !isFailState
+                ? 'border-orange-400/85 shadow-[0_4px_22px_rgba(249,115,22,0.28)]'
+                : isFever && !isFailState
+                  ? 'border-amber-400/70 shadow-[0_4px_16px_rgba(251,191,36,0.2)]'
+                  : 'border-white/15'
         }`}
       >
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 md:flex-nowrap md:px-5">
@@ -517,19 +647,26 @@ export function GamifiedExamStage({
               <span className="text-[11px] font-bold text-slate-400">RP</span>
             </div>
 
-            {/* Combo Pill */}
+            {/* Combo & Fever Tier Pill */}
             <div
               className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black transition-all lg:text-sm ${
-                gameState.combo >= 5
-                  ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.6)]'
-                  : gameState.combo >= 3
-                    ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/70'
-                    : gameState.combo >= 1
-                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/50'
-                      : 'bg-white/10 text-slate-300'
+                gameState.combo >= 8
+                  ? 'bg-gradient-to-r from-amber-300 via-orange-400 to-fuchsia-500 text-slate-950 shadow-[0_0_20px_rgba(249,115,22,0.85)] ring-2 ring-amber-200/80'
+                  : gameState.combo >= 5
+                    ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 shadow-[0_0_18px_rgba(245,158,11,0.75)] ring-1 ring-amber-200/70'
+                    : gameState.combo >= 3
+                      ? 'bg-gradient-to-r from-amber-500/30 to-orange-500/30 text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.45)] ring-1 ring-amber-400/80'
+                      : gameState.combo >= 1
+                        ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/50'
+                        : 'bg-white/10 text-slate-300'
               }`}
             >
               <Flame className={`h-3.5 w-3.5 ${gameState.combo >= 3 ? 'animate-bounce' : ''}`} />
+              {gameState.combo >= 3 && (
+                <span className="hidden text-[10px] tracking-wider uppercase sm:inline">
+                  {gameState.combo >= 8 ? 'HYPER' : gameState.combo >= 5 ? 'SUPER' : 'FEVER'}
+                </span>
+              )}
               <span>{gameState.combo}연속</span>
               <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px]">
                 ×{getComboMultiplier(Math.max(1, gameState.combo))}
@@ -849,18 +986,20 @@ export function GamifiedExamStage({
           <article
             key={`${currentQuestion.id}-${shakeKey}`}
             onCopy={(e) => e.preventDefault()}
-            className={`flex h-full flex-col overflow-hidden rounded-3xl border-2 bg-white/95 text-slate-900 shadow-2xl backdrop-blur-md transition-colors md:min-h-0 ${
+            className={`flex h-full flex-col overflow-hidden rounded-3xl border-2 bg-white/95 text-slate-900 shadow-2xl backdrop-blur-md transition-all duration-300 md:min-h-0 ${
               shakeKey > 0 && currentOutcome?.isCriticalLoss
                 ? 'animate-game-shake border-rose-500'
                 : currentOutcome?.shieldBlocked
-                  ? 'border-cyan-400'
+                  ? 'border-cyan-400 shadow-[0_0_28px_rgba(34,211,238,0.3)]'
                   : currentOutcome?.isPositive
-                    ? 'border-emerald-400'
+                    ? 'border-emerald-400 shadow-[0_0_28px_rgba(52,211,153,0.3)]'
                     : isBossStage
-                      ? 'border-rose-300'
-                      : isFever
-                        ? 'border-amber-300'
-                        : 'border-white/75'
+                      ? 'border-rose-400 shadow-[0_0_28px_rgba(244,63,94,0.28)]'
+                      : isSuperFever
+                        ? 'border-orange-400 shadow-[0_0_34px_rgba(249,115,22,0.38)]'
+                        : isFever
+                          ? 'border-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.28)]'
+                          : 'border-white/75'
             }`}
           >
             {/* Compact Top Strip: Question Metadata + Inline Focus Meter */}
@@ -1170,8 +1309,10 @@ export function GamifiedExamStage({
                       : isStillRushing
                         ? 'border-amber-700 bg-amber-500 hover:bg-amber-600'
                         : isBossStage
-                          ? 'border-rose-800 bg-gradient-to-r from-rose-600 via-orange-500 to-amber-500 hover:brightness-110'
-                          : `border-black/30 bg-gradient-to-r ${arcadeTheme.accentGradient} hover:brightness-110`
+                          ? 'border-rose-800 bg-gradient-to-r from-rose-600 via-orange-500 to-amber-500 shadow-[0_0_24px_rgba(244,63,94,0.45)] hover:brightness-110'
+                          : isFever
+                            ? `border-orange-900/60 bg-gradient-to-r ${arcadeTheme.accentGradient} shadow-[0_0_24px_rgba(251,146,60,0.5)] ring-2 ring-amber-300/60 hover:brightness-110`
+                            : `border-black/30 bg-gradient-to-r ${arcadeTheme.accentGradient} hover:brightness-110`
                   }`}
                 >
                   {isBossStage ? <Crown className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
