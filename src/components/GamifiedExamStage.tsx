@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Award,
+  BookOpen,
   CheckCircle2,
   Crown,
   Flame,
@@ -53,11 +54,13 @@ import {
   type SupplyCrateOption,
 } from '../lib/idleLabEngine';
 import { gameSound } from '../lib/soundEffects';
-import type { Question, Submission } from '../types';
+import { getDifficultyLabel } from '../lib/personalizedExam';
+import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
 import { IdleLabWorkshopModal } from './IdleLabPanel';
 import { MysteryCrateModal } from './MysteryCrateModal';
 import { getImmersiveBackdropImage, OneButtonGameArena } from './OneButtonGameArena';
+import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 function useAnimatedNumber(target: number, durationMs = 460): number {
   const [display, setDisplay] = useState(target);
@@ -150,6 +153,10 @@ interface GamifiedExamStageProps {
   studentName: string;
   presetTitle: string;
   questions: Question[];
+  examConfig: ExamConfig;
+  currentSetIndex: number;
+  currentDifficulty: DifficultyMode;
+  retryQuestionIds: string[];
   responses: Record<string, string | number>;
   setResponses: React.Dispatch<React.SetStateAction<Record<string, string | number>>>;
   submitting: boolean;
@@ -168,6 +175,10 @@ export function GamifiedExamStage({
   studentName,
   presetTitle,
   questions,
+  examConfig,
+  currentSetIndex,
+  currentDifficulty,
+  retryQuestionIds,
   responses,
   setResponses,
   submitting,
@@ -929,7 +940,11 @@ export function GamifiedExamStage({
               {className} {studentNumber}번 {studentName}
             </span>
             <span className="rounded-lg bg-black/45 px-2.5 py-1 font-mono text-xs font-black text-sky-200">
+              {examConfig.totalSets > 1 ? `SET ${currentSetIndex + 1}/${examConfig.totalSets} · ` : ''}
               STAGE {currentIndex + 1}/{questions.length}
+            </span>
+            <span className="hidden rounded-lg border border-violet-300/35 bg-violet-500/20 px-2 py-1 text-[11px] font-bold text-violet-200 md:inline-block">
+              {getDifficultyLabel(currentDifficulty)}
             </span>
           </div>
 
@@ -1439,6 +1454,22 @@ export function GamifiedExamStage({
                           ? '단답형'
                           : '서술형 탐구'}
                   </span>
+                  <span
+                    className={`rounded-xl px-2 py-1 text-[11px] font-extrabold ${
+                      currentQuestion.difficulty === '상'
+                        ? 'bg-rose-100 text-rose-700'
+                        : currentQuestion.difficulty === '하'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-sky-100 text-sky-700'
+                    }`}
+                  >
+                    난이도 {currentQuestion.difficulty}
+                  </span>
+                  {retryQuestionIds.includes(currentQuestion.id) && (
+                    <span className="rounded-xl bg-amber-100 px-2 py-1 text-[11px] font-black text-amber-800 ring-1 ring-amber-300">
+                      복습 재도전
+                    </span>
+                  )}
                 </div>
 
                 {!currentOutcome ? (
@@ -1690,20 +1721,22 @@ export function GamifiedExamStage({
                 </div>
               )}
 
-              {/* Post-Answer Science Learning Note */}
-              {currentOutcome && currentQuestion.explanation && (
-                <div className="animate-game-pop flex items-start gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-xs leading-relaxed text-slate-800 lg:text-sm">
-                  <img
-                    src={theme.iconImage}
-                    alt="과학 핵심 노트"
-                    className="mt-0.5 h-6 w-6 shrink-0 rounded-full border border-blue-200 bg-white object-cover"
-                  />
-                  <p>
-                    <span className="font-extrabold text-blue-700">과학 핵심 노트: </span>
-                    {currentQuestion.explanation}
-                  </p>
-                </div>
-              )}
+              {/* Post-Answer Science Learning Note (respects showWrongExplanations toggle) */}
+              {currentOutcome &&
+                currentQuestion.explanation &&
+                examConfig.showWrongExplanations && (
+                  <div className="animate-game-pop flex items-start gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-xs leading-relaxed text-slate-800 lg:text-sm">
+                    <img
+                      src={theme.iconImage}
+                      alt="과학 핵심 노트"
+                      className="mt-0.5 h-6 w-6 shrink-0 rounded-full border border-blue-200 bg-white object-cover"
+                    />
+                    <p>
+                      <span className="font-extrabold text-blue-700">과학 핵심 노트: </span>
+                      {currentQuestion.explanation}
+                    </p>
+                  </div>
+                )}
             </div>
 
             {/* Pinned Bottom Action Button (Right-Thumb iPad Zone!) */}
@@ -1799,25 +1832,37 @@ export function GamifiedExamStage({
 interface GamifiedCompletionViewProps {
   gameTheme: GameThemeId;
   submission: Submission;
+  questions: Question[];
+  examConfig: ExamConfig;
+  currentSetIndex: number;
+  currentDifficulty: DifficultyMode;
+  retryIds: string[];
   gameState: GameSessionState;
   totalQuestions: number;
   googleScriptUrl: string;
   accessCode: string;
   errorMessage: string;
+  onStartNextSet?: () => void;
   onRestart: () => void;
 }
 
 export function GamifiedCompletionView({
   gameTheme,
   submission,
+  questions,
+  examConfig,
+  currentSetIndex,
+  currentDifficulty,
+  retryIds,
   gameState,
   totalQuestions,
   googleScriptUrl,
   accessCode,
   errorMessage,
+  onStartNextSet,
   onRestart,
 }: GamifiedCompletionViewProps) {
-  const [activeTab, setActiveTab] = useState<'summary' | 'leaderboard'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'review' | 'leaderboard'>('summary');
   const [rankSnapshot, setRankSnapshot] = useState<{
     classRank: number | null;
     classTotal: number;
@@ -1835,6 +1880,10 @@ export function GamifiedCompletionView({
   const unlockedBadges = gameState.unlockedBadgeIds
     .map((id) => BADGE_CATALOG[id])
     .filter((b): b is GameBadge => Boolean(b));
+  const wrongCount = submission.answers.filter((ans) =>
+    ans.type === 'descriptive' ? ans.earnedPoints < ans.maxPoints : ans.isCorrect === false
+  ).length;
+  const hasNextSet = currentSetIndex + 1 < examConfig.totalSets;
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950 p-4 md:p-6">
@@ -1917,8 +1966,12 @@ export function GamifiedCompletionView({
 
           {/* Right Stats, Badges, Leaderboard Tabs & Confirmation Column */}
           <div className="flex flex-col justify-between space-y-4 p-5 md:col-span-7 lg:p-6">
-            {/* 2-Tab Switcher: 내 탐험 결과 | 명예의 전당 */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+            {/* Tab Switcher: 내 탐험 결과 | (오답 해설) | 명예의 전당 */}
+            <div
+              className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1 ${
+                examConfig.showWrongExplanations ? 'grid-cols-3' : 'grid-cols-2'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setActiveTab('summary')}
@@ -1929,8 +1982,22 @@ export function GamifiedCompletionView({
                 }`}
               >
                 <Award className="h-4 w-4 text-blue-600" />
-                내 탐험 결과
+                탐험 결과
               </button>
+              {examConfig.showWrongExplanations && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('review')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                    activeTab === 'review'
+                      ? 'bg-white text-indigo-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4 text-indigo-600" />
+                  오답 해설 ({wrongCount})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab('leaderboard')}
@@ -1941,12 +2008,26 @@ export function GamifiedCompletionView({
                 }`}
               >
                 <Trophy className="h-4 w-4 text-amber-500" />
-                명예의 전당 (리더보드)
+                명예의 전당
               </button>
             </div>
 
             {activeTab === 'summary' ? (
-              <div className="space-y-4">
+              <div className="max-h-[62dvh] space-y-3 overflow-y-auto pr-1">
+                {/* Official Score Card & Next-Set Transition (when configured) */}
+                {(examConfig.showScoreToStudent || hasNextSet) && (
+                  <WrongAnswerReviewPanel
+                    submission={submission}
+                    questions={questions}
+                    examConfig={{ ...examConfig, showWrongExplanations: false }}
+                    currentSetIndex={currentSetIndex}
+                    currentDifficulty={currentDifficulty}
+                    retryIds={retryIds}
+                    onStartNextSet={onStartNextSet}
+                    compact
+                  />
+                )}
+
                 <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                     <p className="text-[11px] font-bold text-slate-500">최고 콤보</p>
@@ -2024,6 +2105,19 @@ export function GamifiedCompletionView({
                     {errorMessage}
                   </div>
                 )}
+              </div>
+            ) : activeTab === 'review' ? (
+              <div className="max-h-[62dvh] overflow-y-auto pr-1">
+                <WrongAnswerReviewPanel
+                  submission={submission}
+                  questions={questions}
+                  examConfig={{ ...examConfig, showScoreToStudent: false }}
+                  currentSetIndex={currentSetIndex}
+                  currentDifficulty={currentDifficulty}
+                  retryIds={retryIds}
+                  onStartNextSet={onStartNextSet}
+                  compact
+                />
               </div>
             ) : (
               <div className="min-h-0 flex-1">

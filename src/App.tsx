@@ -12,7 +12,13 @@ import {
   setTeacherSessionAuthenticated,
 } from './lib/teacherAuth';
 import type { ExamPlayMode, GameThemeId } from './lib/gamificationEngine';
-import type { Submission, TeacherSettings } from './types';
+import {
+  DEFAULT_EXAM_CONFIG,
+  type DifficultyMode,
+  type ExamConfig,
+  type Submission,
+  type TeacherSettings,
+} from './types';
 
 export function App() {
   const [mode, setMode] = useState<'student' | 'teacher'>(() =>
@@ -64,6 +70,49 @@ export function App() {
       rawTheme === 'rocket'
         ? rawTheme
         : undefined;
+
+    const parseBool = (key: string, fallback: boolean): boolean => {
+      const v = params.get(key);
+      if (v === '1' || v === 'true') return true;
+      if (v === '0' || v === 'false') return false;
+      return fallback;
+    };
+    const rawSets = Number(params.get('sets'));
+    const rawQps = Number(params.get('qps'));
+    const rawDiff = params.get('diff');
+    const initialDifficulty: DifficultyMode =
+      rawDiff === 'low' || rawDiff === '하'
+        ? '하'
+        : rawDiff === 'mid' || rawDiff === '중'
+          ? '중'
+          : rawDiff === 'high' || rawDiff === '상'
+            ? '상'
+            : DEFAULT_EXAM_CONFIG.initialDifficulty;
+
+    const hasLockedExamConfig =
+      params.has('sets') ||
+      params.has('qps') ||
+      params.has('diff') ||
+      params.has('score') ||
+      params.has('exp');
+
+    const examConfig: ExamConfig = {
+      totalSets:
+        Number.isFinite(rawSets) && rawSets >= 1 && rawSets <= 5
+          ? Math.round(rawSets)
+          : DEFAULT_EXAM_CONFIG.totalSets,
+      questionsPerSet:
+        Number.isFinite(rawQps) && rawQps >= 5 && rawQps <= 30
+          ? Math.round(rawQps)
+          : DEFAULT_EXAM_CONFIG.questionsPerSet,
+      initialDifficulty,
+      adaptiveDifficulty: parseBool('adapt', DEFAULT_EXAM_CONFIG.adaptiveDifficulty),
+      smartWrongRetry: parseBool('retry', DEFAULT_EXAM_CONFIG.smartWrongRetry),
+      showScoreToStudent: parseBool('score', DEFAULT_EXAM_CONFIG.showScoreToStudent),
+      showWrongExplanations: parseBool('exp', DEFAULT_EXAM_CONFIG.showWrongExplanations),
+      autoGradeDescriptive: parseBool('auto', DEFAULT_EXAM_CONFIG.autoGradeDescriptive),
+    };
+
     return {
       exam: params.get('exam') || 'personalized_20',
       className: params.get('class') || undefined,
@@ -71,6 +120,8 @@ export function App() {
       accessToken: params.get('t') || undefined,
       lockedExamMode,
       lockedGameTheme,
+      examConfig,
+      hasLockedExamConfig,
     };
   }, []);
 
@@ -163,6 +214,8 @@ export function App() {
             lockedClassName={qrParams.className}
             lockedExamMode={qrParams.lockedExamMode}
             lockedGameTheme={qrParams.lockedGameTheme}
+            initialExamConfig={qrParams.examConfig}
+            lockedExamConfig={qrParams.hasLockedExamConfig}
             initialAccessCode={qrParams.accessCode}
             initialAccessToken={qrParams.accessToken}
             expectedAccessCode={settings.examAccessCode}

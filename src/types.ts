@@ -2,6 +2,30 @@ export type QuestionType = 'multiple_choice' | 'true_false' | 'short_answer' | '
 
 export type EvaluationCategory = '지식·이해' | '과정·기능' | '가치·태도';
 
+export type DifficultyMode = 'mixed' | '하' | '중' | '상';
+
+export interface ExamConfig {
+  totalSets: number;
+  questionsPerSet: number;
+  initialDifficulty: DifficultyMode;
+  adaptiveDifficulty: boolean;
+  smartWrongRetry: boolean;
+  showScoreToStudent: boolean;
+  showWrongExplanations: boolean;
+  autoGradeDescriptive: boolean;
+}
+
+export const DEFAULT_EXAM_CONFIG: ExamConfig = {
+  totalSets: 1,
+  questionsPerSet: 20,
+  initialDifficulty: 'mixed',
+  adaptiveDifficulty: true,
+  smartWrongRetry: true,
+  showScoreToStudent: true,
+  showWrongExplanations: true,
+  autoGradeDescriptive: true,
+};
+
 export interface AchievementStandard {
   code: string;
   description: string;
@@ -111,6 +135,9 @@ export interface GradedAnswer {
   maxPoints: number;
   isCorrect: boolean | null;
   recordTag: string;
+  matchedKeywords?: string[];
+  missingKeywords?: string[];
+  autoGradedReason?: string;
 }
 
 export interface StandardSummaryItem {
@@ -181,6 +208,14 @@ export interface LeaderboardEntry {
   focusRate: number;
 }
 
+export interface SubmissionSetInfo {
+  setNumber: number;
+  totalSets: number;
+  questionsPerSet: number;
+  difficultyMode: DifficultyMode;
+  retryQuestionCount: number;
+}
+
 export interface Submission {
   submissionId: string;
   submittedAt: string;
@@ -199,6 +234,7 @@ export interface Submission {
   record: SavedRecord | null;
   integrity?: IntegrityTelemetry;
   gameSummary?: GameSummary;
+  setInfo?: SubmissionSetInfo;
   source?: 'sheets' | 'local';
 }
 

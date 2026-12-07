@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import {
   getActiveBankSource,
+  getAdaptiveSetQuestions,
   getPresetById,
-  getPresetQuestions,
   questionBank,
   setRuntimeQuestionBank,
 } from '../data/assessmentBank';
@@ -38,11 +38,18 @@ import {
 } from '../lib/gamificationEngine';
 import { gradeSubmission } from '../lib/grading';
 import { evaluateSubmissionIntegrity } from '../lib/integrityMonitor';
+import { computeNextSetDifficulty, getDifficultyLabel } from '../lib/personalizedExam';
 import { formatStudentCode } from '../lib/recordGenerator';
 import { fetchExamBankFromSheets, submitExamToSheets } from '../lib/sheetsApi';
-import type { Submission } from '../types';
+import {
+  DEFAULT_EXAM_CONFIG,
+  type DifficultyMode,
+  type ExamConfig,
+  type Submission,
+} from '../types';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
 import { GamifiedCompletionView, GamifiedExamStage } from './GamifiedExamStage';
+import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
 const NUMBER_OPTIONS = Array.from({ length: 35 }, (_, i) => String(i + 1));
@@ -53,6 +60,8 @@ interface StudentExamViewProps {
   lockedClassName?: string;
   lockedExamMode?: ExamPlayMode;
   lockedGameTheme?: GameThemeId;
+  initialExamConfig?: ExamConfig;
+  lockedExamConfig?: boolean;
   initialAccessCode?: string;
   initialAccessToken?: string;
   expectedAccessCode?: string;
@@ -66,6 +75,8 @@ export function StudentExamView({
   lockedClassName,
   lockedExamMode,
   lockedGameTheme,
+  initialExamConfig,
+  lockedExamConfig,
   initialAccessCode,
   initialAccessToken,
   expectedAccessCode,
@@ -77,6 +88,15 @@ export function StudentExamView({
   const [selectedGameTheme, setSelectedGameTheme] = useState<GameThemeId>(
     lockedGameTheme ?? 'rhythm'
   );
+  const [examConfig, setExamConfig] = useState<ExamConfig>(
+    initialExamConfig ?? DEFAULT_EXAM_CONFIG
+  );
+  const [currentSetIndex, setCurrentSetIndex] = useState<number>(0);
+  const [currentDifficulty, setCurrentDifficulty] = useState<DifficultyMode>(
+    (initialExamConfig ?? DEFAULT_EXAM_CONFIG).initialDifficulty
+  );
+  const [pendingRetryIds, setPendingRetryIds] = useState<string[]>([]);
+  const [masteredIds, setMasteredIds] = useState<string[]>([]);
   const [completedGameState, setCompletedGameState] = useState<GameSessionState | null>(null);
   const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
@@ -216,10 +236,31 @@ export function StudentExamView({
     [className, studentNumber]
   );
 
-  const questions = useMemo(() => {
+  const activeSetResult = useMemo(() => {
     void bankVersion;
-    return getPresetQuestions(selectedPreset.id, studentCode);
-  }, [selectedPreset.id, studentCode, bankVersion]);
+    return getAdaptiveSetQuestions({
+      presetId: selectedPreset.id,
+      studentCode,
+      setIndex: currentSetIndex,
+      questionsPerSet: examConfig.questionsPerSet,
+      difficultyMode: currentDifficulty,
+      retryQuestionIds: examConfig.smartWrongRetry ? pendingRetryIds : [],
+      excludeMasteredIds: masteredIds,
+    });
+  }, [
+    selectedPreset.id,
+    studentCode,
+    bankVersion,
+    currentSetIndex,
+    examConfig.questionsPerSet,
+    examConfig.smartWrongRetry,
+    currentDifficulty,
+    pendingRetryIds,
+    masteredIds,
+  ]);
+
+  const questions = activeSetResult.questions;
+  const activeRetryIds = activeSetResult.retryIds;
 
   const totalPossiblePoints = useMemo(
     () => questions.reduce((acc, q) => acc + q.points, 0),
@@ -247,8 +288,61 @@ export function StudentExamView({
       return;
     }
     setErrorMessage('');
+    setCurrentSetIndex(0);
+    setCurrentDifficulty(examConfig.initialDifficulty);
+    setPendingRetryIds([]);
+    setMasteredIds([]);
     setResponses({});
     setCompletedGameState(null);
+    startedAtMsRef.current = Date.now();
+    startedAtIsoRef.current = new Date().toISOString();
+    awayStartMsRef.current = null;
+    totalAwayMsRef.current = 0;
+    setTabSwitchCount(0);
+    setPasteAttemptCount(0);
+    setStep('exam');
+  };
+
+  const handleStartNextSet = () => {
+    if (!submittedRecord) return;
+    const wrongInSet = submittedRecord.answers
+      .filter((ans) =>
+        ans.type === 'descriptive'
+          ? ans.earnedPoints < ans.maxPoints * 0.7
+          : ans.isCorrect === false
+      )
+      .map((ans) => ans.questionId);
+    const correctInSet = submittedRecord.answers
+      .filter((ans) =>
+        ans.type === 'descriptive'
+          ? ans.earnedPoints >= ans.maxPoints * 0.7
+          : ans.isCorrect === true
+      )
+      .map((ans) => ans.questionId);
+
+    // Carry unresolved wrong questions forward; remove newly mastered ones from retry queue
+    const nextMastered = Array.from(new Set([...masteredIds, ...correctInSet]));
+    const nextRetry = examConfig.smartWrongRetry
+      ? Array.from(
+          new Set([
+            ...wrongInSet,
+            ...pendingRetryIds.filter((id) => !correctInSet.includes(id)),
+          ])
+        )
+      : [];
+
+    const nextDiff = examConfig.adaptiveDifficulty
+      ? computeNextSetDifficulty(currentDifficulty, submittedRecord.percentage).next
+      : currentDifficulty;
+
+    setMasteredIds(nextMastered);
+    setPendingRetryIds(nextRetry);
+    setCurrentDifficulty(nextDiff);
+    setCurrentSetIndex((prev) => prev + 1);
+    setResponses({});
+    setCompletedGameState(null);
+    setSubmittedRecord(null);
+    setErrorMessage('');
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
     awayStartMsRef.current = null;
@@ -285,7 +379,9 @@ export function StudentExamView({
       setCompletedGameState(finalGame);
     }
 
-    const graded = gradeSubmission(questions, responses);
+    const graded = gradeSubmission(questions, responses, {
+      autoGradeDescriptive: examConfig.autoGradeDescriptive,
+    });
     const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtMsRef.current) / 1000));
     const totalAwaySeconds = Math.round(totalAwayMsRef.current / 1000);
     const promptByQuestionId: Record<string, string> = {};
@@ -325,6 +421,13 @@ export function StudentExamView({
       ...graded,
       integrity,
       gameSummary,
+      setInfo: {
+        setNumber: currentSetIndex + 1,
+        totalSets: examConfig.totalSets,
+        questionsPerSet: examConfig.questionsPerSet,
+        difficultyMode: currentDifficulty,
+        retryQuestionCount: activeRetryIds.length,
+      },
       record: null,
       source: googleScriptUrl ? 'sheets' : 'local',
     };
@@ -741,13 +844,138 @@ export function StudentExamView({
                       )}
                     </div>
                     <p className="text-xs leading-relaxed text-slate-600">
-                      1~3단원 · 총 <strong>{questions.length}문항</strong> ({totalPossiblePoints}점
-                      만점)
+                      1~3단원 ·{' '}
+                      <strong>
+                        {examConfig.totalSets}세트 × {examConfig.questionsPerSet}문항
+                      </strong>{' '}
+                      (세트당 {totalPossiblePoints}점 만점 · {getDifficultyLabel(examConfig.initialDifficulty)})
                       <br />
                       {isClassLocked
                         ? `${className.replace('-', '학년 ')}반 자동 배정 · 출석번호와 이름을 입력하세요.`
                         : '학반·출석번호·이름을 정확히 입력하고 시작하세요.'}
                     </p>
+
+                    {/* Compact Set / Question-Count / Smart Option selector when not locked by QR */}
+                    {!lockedExamConfig ? (
+                      <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5 text-[11px]">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <div>
+                            <label className="mb-0.5 block font-bold text-slate-600">세트 수</label>
+                            <select
+                              value={examConfig.totalSets}
+                              onChange={(e) =>
+                                setExamConfig((prev) => ({
+                                  ...prev,
+                                  totalSets: Number(e.target.value),
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-bold text-slate-800"
+                            >
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <option key={n} value={n}>
+                                  {n}세트
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block font-bold text-slate-600">세트당 문항</label>
+                            <select
+                              value={examConfig.questionsPerSet}
+                              onChange={(e) =>
+                                setExamConfig((prev) => ({
+                                  ...prev,
+                                  questionsPerSet: Number(e.target.value),
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-bold text-slate-800"
+                            >
+                              {[5, 10, 15, 20, 25, 30].map((n) => (
+                                <option key={n} value={n}>
+                                  {n}문항
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block font-bold text-slate-600">시작 난이도</label>
+                            <select
+                              value={examConfig.initialDifficulty}
+                              onChange={(e) => {
+                                const d = e.target.value as DifficultyMode;
+                                setExamConfig((prev) => ({ ...prev, initialDifficulty: d }));
+                                setCurrentDifficulty(d);
+                              }}
+                              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-bold text-slate-800"
+                            >
+                              <option value="mixed">균형 혼합</option>
+                              <option value="하">기초(하)</option>
+                              <option value="중">기본(중)</option>
+                              <option value="상">심화(상)</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              ['showScoreToStudent', '점수 공개'],
+                              ['showWrongExplanations', '오답 해설'],
+                              ['smartWrongRetry', '오답 재출제'],
+                              ['adaptiveDifficulty', '난이도 자동조절'],
+                              ['autoGradeDescriptive', '서술형 자동채점'],
+                            ] as const
+                          ).map(([key, label]) => {
+                            const active = examConfig[key];
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() =>
+                                  setExamConfig((prev) => ({ ...prev, [key]: !prev[key] }))
+                                }
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
+                                  active
+                                    ? 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-300'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {active ? '✓ ' : ''}
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-bold">
+                        {examConfig.showScoreToStudent && (
+                          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800">
+                            점수 공개
+                          </span>
+                        )}
+                        {examConfig.showWrongExplanations && (
+                          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-800">
+                            오답 해설
+                          </span>
+                        )}
+                        {examConfig.smartWrongRetry && examConfig.totalSets > 1 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                            오답 재출제
+                          </span>
+                        )}
+                        {examConfig.adaptiveDifficulty && examConfig.totalSets > 1 && (
+                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">
+                            난이도 자동조절
+                          </span>
+                        )}
+                        {examConfig.autoGradeDescriptive && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                            서술형 자동채점
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -895,23 +1123,35 @@ export function StudentExamView({
         <GamifiedCompletionView
           gameTheme={selectedGameTheme}
           submission={submittedRecord}
+          questions={questions}
+          examConfig={examConfig}
+          currentSetIndex={currentSetIndex}
+          currentDifficulty={currentDifficulty}
+          retryIds={activeRetryIds}
           gameState={completedGameState}
           totalQuestions={questions.length}
           googleScriptUrl={googleScriptUrl}
           accessCode={accessCodeInput}
           errorMessage={errorMessage}
+          onStartNextSet={
+            currentSetIndex + 1 < examConfig.totalSets ? handleStartNextSet : undefined
+          }
           onRestart={handleResetToStart}
         />
       );
     }
 
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-          <CheckCircle2 className="h-9 w-9" />
+      <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-8">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+          <CheckCircle2 className="h-8 w-8" />
         </div>
-        <h2 className="text-2xl font-bold text-slate-900">시험 제출이 완료되었습니다!</h2>
-        <p className="mt-2 text-sm text-slate-600">
+        <h2 className="text-2xl font-bold text-slate-900">
+          {examConfig.totalSets > 1
+            ? `${currentSetIndex + 1} / ${examConfig.totalSets}세트 제출 완료!`
+            : '시험 제출이 완료되었습니다!'}
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-600">
           {submittedRecord.className} {submittedRecord.studentNumber}번 {submittedRecord.studentName}{' '}
           학생의 답안이 안전하게 저장되었습니다.
         </p>
@@ -922,7 +1162,21 @@ export function StudentExamView({
           </div>
         )}
 
-        <div className="mt-6 rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
+        <div className="mt-5">
+          <WrongAnswerReviewPanel
+            submission={submittedRecord}
+            questions={questions}
+            examConfig={examConfig}
+            currentSetIndex={currentSetIndex}
+            currentDifficulty={currentDifficulty}
+            retryIds={activeRetryIds}
+            onStartNextSet={
+              currentSetIndex + 1 < examConfig.totalSets ? handleStartNextSet : undefined
+            }
+          />
+        </div>
+
+        <div className="mt-5 rounded-xl bg-slate-50 p-3.5 text-xs text-slate-500">
           <p>제출 시각: {submittedRecord.submittedAt}</p>
           <p className="mt-1">
             저장 경로:{' '}
@@ -933,7 +1187,7 @@ export function StudentExamView({
         <button
           type="button"
           onClick={handleResetToStart}
-          className="mt-6 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          className="mt-5 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
           처음 화면으로
         </button>
@@ -974,6 +1228,7 @@ export function StudentExamView({
     return (
       <>
         <GamifiedExamStage
+          key={`set-${currentSetIndex}-${currentDifficulty}`}
           gameTheme={selectedGameTheme}
           googleScriptUrl={googleScriptUrl}
           accessCode={accessCodeInput}
@@ -982,6 +1237,10 @@ export function StudentExamView({
           studentName={studentName}
           presetTitle={selectedPreset.title}
           questions={questions}
+          examConfig={examConfig}
+          currentSetIndex={currentSetIndex}
+          currentDifficulty={currentDifficulty}
+          retryQuestionIds={activeRetryIds}
           responses={responses}
           setResponses={setResponses}
           submitting={submitting}
@@ -1007,6 +1266,14 @@ export function StudentExamView({
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-semibold text-slate-800">
             {className} {studentNumber}번 {studentName} ·{' '}
+            {examConfig.totalSets > 1 && (
+              <span className="mr-1 rounded-md bg-indigo-100 px-1.5 py-0.5 text-xs font-extrabold text-indigo-800">
+                SET {currentSetIndex + 1}/{examConfig.totalSets}
+              </span>
+            )}
+            <span className="mr-1 rounded-md bg-violet-100 px-1.5 py-0.5 text-xs font-bold text-violet-800">
+              {getDifficultyLabel(currentDifficulty)}
+            </span>
             <span className="text-xs font-normal text-slate-500">{selectedPreset.title}</span>
           </span>
           <span className="font-medium text-blue-600">
@@ -1044,6 +1311,22 @@ export function StudentExamView({
                     ? '단답형'
                     : '서술형'}
             </span>
+            <span
+              className={`rounded-lg px-2 py-1 text-xs font-bold ${
+                q.difficulty === '상'
+                  ? 'bg-rose-100 text-rose-700'
+                  : q.difficulty === '하'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-sky-100 text-sky-700'
+              }`}
+            >
+              난이도 {q.difficulty}
+            </span>
+            {activeRetryIds.includes(q.id) && (
+              <span className="rounded-lg bg-amber-100 px-2 py-1 text-xs font-extrabold text-amber-800">
+                복습 재도전
+              </span>
+            )}
             <span className="ml-auto text-xs text-slate-400">배점 {q.points}점</span>
           </div>
 

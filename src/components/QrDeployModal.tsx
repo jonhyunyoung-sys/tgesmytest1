@@ -29,9 +29,66 @@ import {
   type GameThemeId,
 } from '../lib/gamificationEngine';
 import { setAccessCodeInSheets } from '../lib/sheetsApi';
-import type { TeacherSettings } from '../types';
+import { getDifficultyLabel } from '../lib/personalizedExam';
+import {
+  DEFAULT_EXAM_CONFIG,
+  type DifficultyMode,
+  type ExamConfig,
+  type TeacherSettings,
+} from '../types';
 
 const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
+const SET_COUNT_OPTIONS = [1, 2, 3, 4, 5];
+const QPS_OPTIONS = [5, 10, 15, 20, 25, 30];
+const DIFF_OPTIONS: { value: DifficultyMode; label: string }[] = [
+  { value: 'mixed', label: '균형 혼합' },
+  { value: '하', label: '기초(하)' },
+  { value: '중', label: '기본(중)' },
+  { value: '상', label: '심화(상)' },
+];
+
+function diffToParam(d: DifficultyMode): string {
+  if (d === '하') return 'low';
+  if (d === '중') return 'mid';
+  if (d === '상') return 'high';
+  return 'mixed';
+}
+
+function loadSavedDeployConfig(): ExamConfig {
+  try {
+    const raw = localStorage.getItem('science_5_2_last_deploy_config');
+    if (!raw) return DEFAULT_EXAM_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<ExamConfig>;
+    return {
+      totalSets:
+        typeof parsed.totalSets === 'number' && parsed.totalSets >= 1 && parsed.totalSets <= 5
+          ? parsed.totalSets
+          : DEFAULT_EXAM_CONFIG.totalSets,
+      questionsPerSet:
+        typeof parsed.questionsPerSet === 'number' &&
+        parsed.questionsPerSet >= 5 &&
+        parsed.questionsPerSet <= 30
+          ? parsed.questionsPerSet
+          : DEFAULT_EXAM_CONFIG.questionsPerSet,
+      initialDifficulty:
+        parsed.initialDifficulty === '하' ||
+        parsed.initialDifficulty === '중' ||
+        parsed.initialDifficulty === '상' ||
+        parsed.initialDifficulty === 'mixed'
+          ? parsed.initialDifficulty
+          : DEFAULT_EXAM_CONFIG.initialDifficulty,
+      adaptiveDifficulty: parsed.adaptiveDifficulty ?? DEFAULT_EXAM_CONFIG.adaptiveDifficulty,
+      smartWrongRetry: parsed.smartWrongRetry ?? DEFAULT_EXAM_CONFIG.smartWrongRetry,
+      showScoreToStudent: parsed.showScoreToStudent ?? DEFAULT_EXAM_CONFIG.showScoreToStudent,
+      showWrongExplanations:
+        parsed.showWrongExplanations ?? DEFAULT_EXAM_CONFIG.showWrongExplanations,
+      autoGradeDescriptive:
+        parsed.autoGradeDescriptive ?? DEFAULT_EXAM_CONFIG.autoGradeDescriptive,
+    };
+  } catch {
+    return DEFAULT_EXAM_CONFIG;
+  }
+}
 
 interface QrDeployModalProps {
   settings: TeacherSettings;
@@ -58,6 +115,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     }
   });
   const [gameThemeChoice, setGameThemeChoice] = useState<'student_choice' | GameThemeId>('student_choice');
+  const [examConfig, setExamConfig] = useState<ExamConfig>(() => loadSavedDeployConfig());
   const [accessCode, setAccessCode] = useState<string>(
     settings.examAccessCode || DEFAULT_EXAM_ACCESS_CODE
   );
@@ -92,12 +150,28 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     if (fixedClass) {
       url.searchParams.set('class', fixedClass);
     }
+    url.searchParams.set('sets', String(examConfig.totalSets));
+    url.searchParams.set('qps', String(examConfig.questionsPerSet));
+    url.searchParams.set('diff', diffToParam(examConfig.initialDifficulty));
+    url.searchParams.set('adapt', examConfig.adaptiveDifficulty ? '1' : '0');
+    url.searchParams.set('retry', examConfig.smartWrongRetry ? '1' : '0');
+    url.searchParams.set('score', examConfig.showScoreToStudent ? '1' : '0');
+    url.searchParams.set('exp', examConfig.showWrongExplanations ? '1' : '0');
+    url.searchParams.set('auto', examConfig.autoGradeDescriptive ? '1' : '0');
     if (embedCodeInQr && normalizedCode) {
       url.searchParams.set('code', normalizedCode);
       url.searchParams.set('t', computeQrAccessToken(selectedPreset.id, normalizedCode));
     }
     return url.toString();
-  }, [selectedPreset.id, playMode, gameThemeChoice, fixedClass, embedCodeInQr, normalizedCode]);
+  }, [
+    selectedPreset.id,
+    playMode,
+    gameThemeChoice,
+    fixedClass,
+    examConfig,
+    embedCodeInQr,
+    normalizedCode,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -133,6 +207,18 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     } catch {
       // ignore storage errors
     }
+  };
+
+  const updateExamConfig = (patch: Partial<ExamConfig>) => {
+    setExamConfig((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem('science_5_2_last_deploy_config', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   };
 
   const handleGenerateRandomCode = () => {
@@ -246,6 +332,9 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 일반 평가 모드
               </>
             )}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-4 py-1 text-base font-extrabold text-indigo-900">
+            {examConfig.totalSets}세트 × {examConfig.questionsPerSet}문항 · {getDifficultyLabel(examConfig.initialDifficulty)}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-4 py-1 text-base font-extrabold text-emerald-900">
             <KeyRound className="h-4 w-4" />
@@ -433,12 +522,158 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
             )}
           </div>
 
-          {/* 4. 수업 입장 코드 설정 (QR 자동 포함) */}
+          {/* 3-B. 출제 세트 / 세트당 문항 수 / 난이도 / 스마트 평가 옵션 */}
+          <div className="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50/45 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-extrabold text-indigo-950">
+                4. 세트·문항 수 & 스마트 평가 설정
+              </label>
+              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-black text-white">
+                총 {examConfig.totalSets}세트 × {examConfig.questionsPerSet}문항 ={' '}
+                {examConfig.totalSets * examConfig.questionsPerSet}문항
+              </span>
+            </div>
+
+            {/* 세트 수 선택 */}
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold text-slate-700">세트 수 선택</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {SET_COUNT_OPTIONS.map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    onClick={() => updateExamConfig({ totalSets: cnt })}
+                    className={`rounded-lg border py-1.5 text-xs font-bold transition ${
+                      examConfig.totalSets === cnt
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-400'
+                    }`}
+                  >
+                    {cnt}세트
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 세트당 문항 수 선택 */}
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold text-slate-700">세트당 문항 수 선택</p>
+              <div className="grid grid-cols-6 gap-1.5">
+                {QPS_OPTIONS.map((qps) => (
+                  <button
+                    key={qps}
+                    type="button"
+                    onClick={() => updateExamConfig({ questionsPerSet: qps })}
+                    className={`rounded-lg border py-1.5 text-xs font-bold transition ${
+                      examConfig.questionsPerSet === qps
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-400'
+                    }`}
+                  >
+                    {qps}문항
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 시작 난이도 선택 */}
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold text-slate-700">1세트 시작 난이도</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {DIFF_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => updateExamConfig({ initialDifficulty: opt.value })}
+                    className={`rounded-lg border py-1.5 text-xs font-bold transition ${
+                      examConfig.initialDifficulty === opt.value
+                        ? 'border-violet-600 bg-violet-600 text-white shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-violet-400'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 스마트 기능 5종 토글 */}
+            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={examConfig.showScoreToStudent}
+                  onChange={(e) => updateExamConfig({ showScoreToStudent: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600"
+                />
+                <span>
+                  <strong className="block text-slate-900">학생 최종 점수 공개</strong>
+                  <span className="text-[10px] text-slate-500">제출 후 100점 환산 점수·성취수준 표시</span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={examConfig.showWrongExplanations}
+                  onChange={(e) => updateExamConfig({ showWrongExplanations: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600"
+                />
+                <span>
+                  <strong className="block text-slate-900">틀린 문제 해설 표시</strong>
+                  <span className="text-[10px] text-slate-500">오답 노트 및 핵심 과학 원리 해설 제공</span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={examConfig.smartWrongRetry}
+                  onChange={(e) => updateExamConfig({ smartWrongRetry: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600"
+                />
+                <span>
+                  <strong className="block text-slate-900">틀린 문제 다음 세트 재출제</strong>
+                  <span className="text-[10px] text-slate-500">오답 문항을 다음 세트에 스마트 복습 포함</span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={examConfig.adaptiveDifficulty}
+                  onChange={(e) => updateExamConfig({ adaptiveDifficulty: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600"
+                />
+                <span>
+                  <strong className="block text-slate-900">점수별 다음 세트 난이도 조절</strong>
+                  <span className="text-[10px] text-slate-500">80점↑ 상승 · 50점↓ 기초 자동 맞춤</span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={examConfig.autoGradeDescriptive}
+                  onChange={(e) => updateExamConfig({ autoGradeDescriptive: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600"
+                />
+                <span>
+                  <strong className="block text-emerald-950">서술형 키워드 중심 자동 채점</strong>
+                  <span className="text-[10px] text-emerald-800">
+                    과학 핵심 키워드·동의어 포함 비율로 부분 점수까지 즉시 자동 채점 (교사 대시보드에서 언제든 수정 가능)
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* 5. 수업 입장 코드 설정 (QR 자동 포함) */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
             <div className="mb-2 flex items-center justify-between">
               <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
                 <KeyRound className="h-3.5 w-3.5 text-emerald-600" />
-                4. 수업 입장 코드 설정 (외부 무단 접속 차단)
+                5. 수업 입장 코드 설정 (외부 무단 접속 차단)
               </label>
               <button
                 type="button"
@@ -532,6 +767,13 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                     ? '게임 모드 (4종 자유선택)'
                     : `${GAME_THEMES[gameThemeChoice].name}`
                   : '일반 평가 모드'}
+              </span>
+              <span className="rounded-full bg-indigo-100 px-3 py-0.5 text-xs font-bold text-indigo-800">
+                {examConfig.totalSets}세트 × {examConfig.questionsPerSet}문항
+              </span>
+              <span className="rounded-full bg-violet-100 px-3 py-0.5 text-xs font-bold text-violet-800">
+                {getDifficultyLabel(examConfig.initialDifficulty)}
+                {examConfig.adaptiveDifficulty && examConfig.totalSets > 1 ? ' · 자동조절' : ''}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
                 <KeyRound className="h-3 w-3" />

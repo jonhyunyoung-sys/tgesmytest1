@@ -2,11 +2,14 @@ import commentDbJson from '../../data/comment-db.json';
 import questionBankJson from '../../data/question-bank.json';
 import rubricJson from '../../data/rubric.json';
 import {
+  buildAdaptiveSetExam,
   buildPersonalizedExam20,
   buildPersonalizedUnitExam20,
+  type AdaptiveSetExamResult,
 } from '../lib/personalizedExam';
 import type {
   CommentEntry,
+  DifficultyMode,
   Question,
   QuestionBankData,
   RubricStandardItem,
@@ -80,6 +83,30 @@ export function getPresetQuestions(presetId: string, studentCode = ''): Question
   return preset.questionIds
     .map((id) => questionMap.get(id))
     .filter((q): q is Question => Boolean(q));
+}
+
+export function getAdaptiveSetQuestions(params: {
+  presetId: string;
+  studentCode: string;
+  setIndex: number;
+  questionsPerSet: number;
+  difficultyMode: DifficultyMode;
+  retryQuestionIds?: string[];
+  excludeMasteredIds?: string[];
+}): AdaptiveSetExamResult {
+  const preset = getPresetById(params.presetId);
+  return buildAdaptiveSetExam({
+    allQuestions: questionBank.questions,
+    presetMode: preset.mode ?? 'personalized',
+    unitNumber: preset.unitNumber,
+    fixedQuestionIds: preset.questionIds,
+    studentCode: params.studentCode,
+    setIndex: params.setIndex,
+    questionsPerSet: params.questionsPerSet,
+    difficultyMode: params.difficultyMode,
+    retryQuestionIds: params.retryQuestionIds,
+    excludeMasteredIds: params.excludeMasteredIds,
+  });
 }
 
 export function getRubricLevelFromPercent(percent: number): '상' | '중' | '하' {

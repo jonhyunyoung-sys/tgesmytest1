@@ -38,7 +38,7 @@ import {
   getQuestionById,
   getRecommendedCommentsForStudent,
 } from '../data/assessmentBank';
-import { summarizeGradedAnswers } from '../lib/grading';
+import { gradeDescriptiveByKeywords, summarizeGradedAnswers } from '../lib/grading';
 import {
   auditCrossStudentIntegrity,
   formatDurationKorean,
@@ -671,6 +671,54 @@ export function TeacherDashboard({
       showNotice(res.error, 'error');
     } else {
       showNotice(`서술형 점수(${points}점)가 즉시 반영되었습니다.`);
+    }
+  };
+
+  const handleAutoGradeDescriptiveForSelected = async () => {
+    if (!selected) return;
+    let gradedCount = 0;
+    const nextAnswers = selected.answers.map((ans) => {
+      if (ans.type !== 'descriptive') return ans;
+      const qDef = getQuestionById(ans.questionId);
+      if (!qDef) return ans;
+      const auto = gradeDescriptiveByKeywords(
+        { ...qDef, points: ans.maxPoints },
+        String(ans.studentResponse ?? '')
+      );
+      gradedCount += 1;
+      return {
+        ...ans,
+        earnedPoints: auto.earnedPoints,
+        isCorrect: auto.isCorrect,
+        matchedKeywords: auto.matchedKeywords,
+        missingKeywords: auto.missingKeywords,
+        autoGradedReason: auto.reason,
+      };
+    });
+
+    if (gradedCount === 0) return;
+
+    const updatedSummary = summarizeGradedAnswers(nextAnswers, '키워드자동채점완료');
+    const updatedSubmission: Submission = {
+      ...selected,
+      ...updatedSummary,
+    };
+
+    setSubmissions((prev) =>
+      prev.map((s) => (s.submissionId === selected.submissionId ? updatedSubmission : s))
+    );
+
+    const res = await updateScoreInSheets(
+      settings.googleScriptUrl,
+      settings.teacherPin,
+      updatedSubmission
+    );
+    if (!res.ok && res.error) {
+      showNotice(res.error, 'error');
+    } else {
+      showNotice(
+        `서술형 ${gradedCount}문항을 키워드 중심으로 자동 채점해 반영했습니다. (총점 ${updatedSubmission.totalScore}/${updatedSubmission.maxScore}점)`
+      );
     }
   };
 
@@ -1703,13 +1751,34 @@ export function TeacherDashboard({
                     {/* 서술형 빠른 채점 */}
                     {descriptiveAnswers.length > 0 && (
                       <div>
-                        <h3 className="mb-3 flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
-                          <ClipboardList className="h-4 w-4 text-blue-600" />
-                          서술형 문항 빠른 채점 ({descriptiveAnswers.length}문항)
-                        </h3>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+                            <ClipboardList className="h-4 w-4 text-blue-600" />
+                            서술형 문항 빠른 채점 ({descriptiveAnswers.length}문항)
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={handleAutoGradeDescriptiveForSelected}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs transition hover:bg-emerald-700"
+                          >
+                            <Wand2 className="h-3.5 w-3.5" />
+                            키워드 자동 채점 일괄 적용
+                          </button>
+                        </div>
                         <div className="space-y-3">
                           {descriptiveAnswers.map((ans) => {
                             const qDef = getQuestionById(ans.questionId);
+                            const liveAnalysis = qDef
+                              ? gradeDescriptiveByKeywords(
+                                  { ...qDef, points: ans.maxPoints },
+                                  String(ans.studentResponse ?? '')
+                                )
+                              : null;
+                            const matchedKws =
+                              ans.matchedKeywords ?? liveAnalysis?.matchedKeywords ?? [];
+                            const missingKws =
+                              ans.missingKeywords ?? liveAnalysis?.missingKeywords ?? [];
+                            const autoReason = ans.autoGradedReason ?? liveAnalysis?.reason;
                             const quickScores =
                               ans.maxPoints === 8
                                 ? [0, 2, 4, 6, 8]
@@ -1723,6 +1792,7 @@ export function TeacherDashboard({
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="font-bold text-slate-900">
                                     {ans.questionId} · [{ans.standardCode}]
+                                    {qDef?.difficulty ? ` · 난이도 ${qDef.difficulty}` : ''}
                                   </span>
                                   <span className="rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-800">
                                     현재 {ans.earnedPoints} / {ans.maxPoints}점
@@ -1734,6 +1804,36 @@ export function TeacherDashboard({
                                 <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed font-medium text-slate-800">
                                   {String(ans.studentResponse || '(미작성)')}
                                 </div>
+                                {(matchedKws.length > 0 || missingKws.length > 0 || autoReason) && (
+                                  <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px]">
+                                    {autoReason && (
+                                      <p className="mb-1 font-bold text-emerald-900">
+                                        키워드 분석 추천: {autoReason}
+                                        {liveAnalysis
+                                          ? ` (추천 ${liveAnalysis.earnedPoints}점)`
+                                          : ''}
+                                      </p>
+                                    )}
+                                    <div className="flex flex-wrap gap-1">
+                                      {matchedKws.map((kw) => (
+                                        <span
+                                          key={`mk-${kw}`}
+                                          className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800"
+                                        >
+                                          ✓ {kw}
+                                        </span>
+                                      ))}
+                                      {missingKws.map((kw) => (
+                                        <span
+                                          key={`xk-${kw}`}
+                                          className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"
+                                        >
+                                          미포함: {kw}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                                 {qDef?.rubric && (
                                   <div className="mt-2 space-y-1 rounded-xl bg-blue-50/60 px-3 py-2 text-[11px] text-slate-600">
                                     <p>

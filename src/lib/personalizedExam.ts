@@ -1,7 +1,7 @@
-import type { Question } from '../types';
+import type { DifficultyMode, Question } from '../types';
 
 /**
- * FNV-1a 32-bit string hash -> deterministic seed from studentCode (e.g., "5-2-13")
+ * FNV-1a 32-bit string hash -> deterministic seed from studentCode + setIndex
  */
 function hashString(str: string): number {
   let h = 2166136261 >>> 0;
@@ -53,113 +53,330 @@ const UNIT_STANDARDS: Record<number, string[]> = {
   3: ['6과07-01', '6과07-02', '6과07-03', '6과07-04'],
 };
 
+export function getDifficultyLabel(mode: DifficultyMode): string {
+  if (mode === '하') return '기초 집중 (하)';
+  if (mode === '중') return '기본 표준 (중)';
+  if (mode === '상') return '심화 도전 (상)';
+  return '균형 혼합 (하·중·상)';
+}
+
 /**
- * 600문항 은행에서 학생코드별로 공정한 20문항(정확히 100점 만점) 개별 시험지 추출:
- * - 10개 성취기준별 2문항씩 균형 배치 (총 20문항)
- * - 단원별 서술형 정확히 1문항씩 포함 (총 3문항, 각 8점 = 24점)
- * - 비서술형 17문항 (객관식·O/X·단답형 혼합, 난이도 하/중/상 균형):
- *   11문항 × 4점 + 6문항 × 5점 + 1문항 × 6점? -> 간단명료하게:
- *   비서술형 17문항: 14문항 × 4점(56점) + 2문항 × 6점(12점) + 1문항 × 8점? 아니, 더 공정하게!
- *   - 서술형 3문항: 각 8점 (총 24점)
- *   - 단답형/O·X/객관식 17문항:
- *     - 단답형 3문항(단원당 1문항): 각 6점 (총 18점)
- *     - 객관식/O·X 14문항: 12문항 × 4점(48점) + 2문항 × 5점(10점) = 58점
- *   => 24 + 18 + 58 = 정확히 100점 만점!
+ * 이전 세트 점수(%)에 따라 다음 세트 난이도를 자동 결정합니다.
  */
-export function buildPersonalizedExam20(
-  allQuestions: Question[],
-  studentCode: string
-): Question[] {
-  const seed = hashString(`sci-5-2-exam-v2:${studentCode.trim() || 'preview'}`);
-  const rng = createRng(seed);
+export function computeNextSetDifficulty(
+  current: DifficultyMode,
+  prevPercentage: number
+): { next: DifficultyMode; direction: 'up' | 'same' | 'down'; reason: string } {
+  if (prevPercentage >= 80) {
+    if (current === '하') {
+      return {
+        next: '중',
+        direction: 'up',
+        reason: `이전 세트 ${prevPercentage}점 우수! 다음 세트는 기본(중) 난이도로 자동 상승합니다.`,
+      };
+    }
+    return {
+      next: '상',
+      direction: current === '상' ? 'same' : 'up',
+      reason:
+        current === '상'
+          ? `이전 세트 ${prevPercentage}점 최고 수준! 심화(상) 도전을 유지합니다.`
+          : `이전 세트 ${prevPercentage}점 우수! 다음 세트는 심화(상) 난이도로 자동 상승합니다.`,
+    };
+  }
 
-  // Choose which standard in each unit gets the descriptive question & short_answer question
-  const descStdByUnit: Record<number, string> = {
-    1: UNIT_STANDARDS[1][Math.floor(rng() * UNIT_STANDARDS[1].length)],
-    2: UNIT_STANDARDS[2][Math.floor(rng() * UNIT_STANDARDS[2].length)],
-    3: UNIT_STANDARDS[3][Math.floor(rng() * UNIT_STANDARDS[3].length)],
+  if (prevPercentage >= 50) {
+    return {
+      next: '중',
+      direction: current === '하' ? 'up' : current === '상' ? 'down' : 'same',
+      reason: `이전 세트 ${prevPercentage}점 달성! 다음 세트는 기본(중) 난이도로 실력을 다집니다.`,
+    };
+  }
+
+  if (current === '상') {
+    return {
+      next: '중',
+      direction: 'down',
+      reason: `이전 세트 ${prevPercentage}점 · 다음 세트는 기본(중) 난이도로 조절해 핵심 개념을 보완합니다.`,
+    };
+  }
+  return {
+    next: '하',
+    direction: current === '하' ? 'same' : 'down',
+    reason: `이전 세트 ${prevPercentage}점 · 다음 세트는 기초(하) 난이도로 핵심 원리를 탄탄히 익힙니다.`,
   };
+}
 
-  const shortStdByUnit: Record<number, string> = {};
-  for (const u of [1, 2, 3]) {
-    const others = UNIT_STANDARDS[u].filter((s) => s !== descStdByUnit[u]);
-    shortStdByUnit[u] = others[Math.floor(rng() * others.length)];
+function getDifficultyTargets(
+  count: number,
+  mode: DifficultyMode
+): Record<'하' | '중' | '상', number> {
+  if (mode === '하') {
+    const low = Math.round(count * 0.7);
+    const mid = Math.round(count * 0.25);
+    return { 하: low, 중: mid, 상: Math.max(0, count - low - mid) };
   }
-
-  const picked: Question[] = [];
-  const usedIds = new Set<string>();
-
-  for (const std of ALL_STANDARDS) {
-    const pool = allQuestions.filter((q) => q.standardCode === std);
-    const unitNum = pool[0]?.unitNumber ?? 1;
-    const stdPicked: Question[] = [];
-
-    // 1) If this standard hosts the unit's descriptive question
-    if (descStdByUnit[unitNum] === std) {
-      const descPool = seededShuffle(
-        pool.filter((q) => q.type === 'descriptive'),
-        rng
-      );
-      if (descPool[0]) {
-        stdPicked.push({ ...descPool[0], points: 8 });
-        usedIds.add(descPool[0].id);
-      }
-    }
-
-    // 2) If this standard hosts the unit's short_answer question
-    if (shortStdByUnit[unitNum] === std && stdPicked.length < 2) {
-      const saPool = seededShuffle(
-        pool.filter((q) => q.type === 'short_answer' && !usedIds.has(q.id)),
-        rng
-      );
-      if (saPool[0]) {
-        stdPicked.push({ ...saPool[0], points: 6 });
-        usedIds.add(saPool[0].id);
-      }
-    }
-
-    // 3) Fill remaining slots (to 2 per standard) from non-descriptive questions with difficulty balance
-    const nonDesc = seededShuffle(
-      pool.filter((q) => q.type !== 'descriptive' && q.type !== 'short_answer' && !usedIds.has(q.id)),
-      rng
-    );
-
-    // Prefer mixing (하/중) + (중/상)
-    const easyMid = nonDesc.filter((q) => q.difficulty === '하' || q.difficulty === '중');
-    const midHigh = nonDesc.filter((q) => q.difficulty === '상' || q.difficulty === '중');
-
-    if (stdPicked.length < 2 && easyMid.length > 0) {
-      const first = easyMid[0];
-      stdPicked.push({ ...first, points: 4 });
-      usedIds.add(first.id);
-    }
-    if (stdPicked.length < 2) {
-      const next =
-        midHigh.find((q) => !usedIds.has(q.id)) ??
-        nonDesc.find((q) => !usedIds.has(q.id)) ??
-        pool.find((q) => !usedIds.has(q.id));
-      if (next) {
-        stdPicked.push({ ...next, points: 4 });
-        usedIds.add(next.id);
-      }
-    }
-
-    picked.push(...stdPicked);
+  if (mode === '중') {
+    const mid = Math.round(count * 0.6);
+    const low = Math.round(count * 0.2);
+    return { 하: low, 중: mid, 상: Math.max(0, count - low - mid) };
   }
+  if (mode === '상') {
+    const high = Math.round(count * 0.7);
+    const mid = Math.round(count * 0.25);
+    return { 하: Math.max(0, count - high - mid), 중: mid, 상: high };
+  }
+  // mixed
+  const low = Math.round(count * 0.3);
+  const mid = Math.round(count * 0.4);
+  return { 하: low, 중: mid, 상: Math.max(0, count - low - mid) };
+}
 
-  // Normalize points to EXACTLY 100 points by adjusting 2 high-difficulty non-descriptive questions (+1 each)
-  let total = picked.reduce((s, q) => s + q.points, 0);
-  if (total !== 100) {
-    const diff = 100 - total;
-    const candidates = picked.filter((q) => q.type !== 'descriptive' && q.type !== 'short_answer');
-    // Prioritize 상 difficulty questions for 5-point weighting
-    candidates.sort((a, b) => (a.difficulty === '상' ? -1 : b.difficulty === '상' ? 1 : 0));
+function normalizePointsTo100(questions: Question[]): Question[] {
+  if (questions.length === 0) return questions;
+  const copy = questions.map((q) => ({ ...q }));
+
+  // Assign base relative weights: descriptive = 2x, short_answer = 1.35x, mc/tf = 1x
+  const rawWeights = copy.map((q) =>
+    q.type === 'descriptive' ? 2.0 : q.type === 'short_answer' ? 1.35 : 1.0
+  );
+  const weightSum = rawWeights.reduce((a, b) => a + b, 0);
+
+  copy.forEach((q, idx) => {
+    q.points = Math.max(1, Math.round((rawWeights[idx] / weightSum) * 100));
+  });
+
+  // Adjust remainder cleanly to hit EXACTLY 100 points
+  let diff = 100 - copy.reduce((s, q) => s + q.points, 0);
+  if (diff !== 0) {
+    const order = [...copy].sort((a, b) => {
+      const aScore = (a.type === 'descriptive' ? 3 : a.type === 'short_answer' ? 2 : 1) + (a.difficulty === '상' ? 0.5 : 0);
+      const bScore = (b.type === 'descriptive' ? 3 : b.type === 'short_answer' ? 2 : 1) + (b.difficulty === '상' ? 0.5 : 0);
+      return diff > 0 ? bScore - aScore : aScore - bScore;
+    });
     const step = diff > 0 ? 1 : -1;
     let remaining = Math.abs(diff);
-    for (let i = 0; remaining > 0 && candidates.length > 0; i++) {
-      const target = candidates[i % candidates.length];
+    for (let i = 0; remaining > 0 && order.length > 0; i++) {
+      const target = order[i % order.length];
+      if (step < 0 && target.points <= 1) continue;
       target.points += step;
       remaining--;
+    }
+  }
+
+  return copy;
+}
+
+export interface AdaptiveSetExamOptions {
+  allQuestions: Question[];
+  presetMode: 'personalized' | 'personalized_unit' | 'fixed';
+  unitNumber?: number;
+  fixedQuestionIds?: string[];
+  studentCode: string;
+  setIndex: number; // 0-based
+  questionsPerSet: number;
+  difficultyMode: DifficultyMode;
+  retryQuestionIds?: string[];
+  excludeMasteredIds?: string[];
+}
+
+export interface AdaptiveSetExamResult {
+  questions: Question[];
+  retryIds: string[];
+}
+
+/**
+ * 세트 수·세트당 문항 수·난이도(하/중/상/혼합)·스마트 오답 재출제를 통합 지원하는 스마트 출제 엔진
+ */
+export function buildAdaptiveSetExam(options: AdaptiveSetExamOptions): AdaptiveSetExamResult {
+  const {
+    allQuestions,
+    presetMode,
+    unitNumber,
+    fixedQuestionIds = [],
+    studentCode,
+    setIndex,
+    questionsPerSet,
+    difficultyMode,
+    retryQuestionIds = [],
+    excludeMasteredIds = [],
+  } = options;
+
+  const targetCount = Math.max(3, Math.min(30, questionsPerSet));
+  const questionMap = new Map<string, Question>(allQuestions.map((q) => [q.id, q]));
+
+  // Exact fixed preset shortcut for Set 1 with default 20 & mixed & no retries
+  if (
+    presetMode === 'fixed' &&
+    setIndex === 0 &&
+    difficultyMode === 'mixed' &&
+    retryQuestionIds.length === 0 &&
+    fixedQuestionIds.length === targetCount
+  ) {
+    const fixedList = fixedQuestionIds
+      .map((id) => questionMap.get(id))
+      .filter((q): q is Question => Boolean(q));
+    if (fixedList.length === targetCount) {
+      return { questions: normalizePointsTo100(fixedList), retryIds: [] };
+    }
+  }
+
+  const seed = hashString(
+    `sci-5-2-smart-v3:${studentCode.trim() || 'preview'}:set${setIndex}:u${unitNumber ?? 0}:${difficultyMode}`
+  );
+  const rng = createRng(seed);
+
+  const scopePool =
+    presetMode === 'personalized_unit' && unitNumber
+      ? allQuestions.filter((q) => q.unitNumber === unitNumber)
+      : allQuestions;
+
+  const standards =
+    presetMode === 'personalized_unit' && unitNumber
+      ? (UNIT_STANDARDS[unitNumber] ?? ALL_STANDARDS)
+      : ALL_STANDARDS;
+
+  const masteredSet = new Set<string>(excludeMasteredIds);
+  const usedIds = new Set<string>();
+  const picked: Question[] = [];
+  const appliedRetryIds: string[] = [];
+
+  // 1) Smart Wrong-Question Retry injection (up to 45% of the set slots)
+  const maxRetries = Math.min(
+    retryQuestionIds.length,
+    Math.max(1, Math.floor(targetCount * 0.45))
+  );
+  const validRetries = seededShuffle(
+    retryQuestionIds
+      .map((id) => questionMap.get(id))
+      .filter((q): q is Question => {
+        if (!q) return false;
+        if (presetMode === 'personalized_unit' && unitNumber && q.unitNumber !== unitNumber) {
+          return false;
+        }
+        return true;
+      }),
+    rng
+  );
+
+  for (const rq of validRetries) {
+    if (appliedRetryIds.length >= maxRetries) break;
+    if (usedIds.has(rq.id)) continue;
+    picked.push({ ...rq });
+    usedIds.add(rq.id);
+    appliedRetryIds.push(rq.id);
+  }
+
+  // Remaining slots to fill from fresh questions
+  const remainingSlots = Math.max(0, targetCount - picked.length);
+  if (remainingSlots > 0) {
+    // Prefer unseen (not mastered) questions first, fall back to full scopePool if exhausted
+    const freshPool = scopePool.filter((q) => !usedIds.has(q.id) && !masteredSet.has(q.id));
+    const fallbackPool = scopePool.filter((q) => !usedIds.has(q.id));
+    const activePool = freshPool.length >= remainingSlots ? freshPool : fallbackPool;
+
+    // Desired descriptive count proportional to set size (~15%, at least 1 if >=5)
+    const desiredDescTotal = targetCount >= 25 ? 4 : targetCount >= 18 ? 3 : targetCount >= 12 ? 2 : 1;
+    const existingDesc = picked.filter((q) => q.type === 'descriptive').length;
+    const needDesc = Math.max(0, desiredDescTotal - existingDesc);
+
+    // Desired short_answer count (~15%)
+    const desiredShortTotal = targetCount >= 25 ? 4 : targetCount >= 18 ? 3 : targetCount >= 10 ? 2 : 1;
+    const existingShort = picked.filter((q) => q.type === 'short_answer').length;
+    const needShort = Math.max(0, desiredShortTotal - existingShort);
+
+    const diffTargets = getDifficultyTargets(remainingSlots, difficultyMode);
+    const diffCounts: Record<'하' | '중' | '상', number> = { 하: 0, 중: 0, 상: 0 };
+
+    const pickBestCandidate = (candidates: Question[]): Question | undefined => {
+      if (candidates.length === 0) return undefined;
+      // Score each candidate by how much we still need its difficulty bucket
+      const shuffled = seededShuffle(candidates, rng);
+      shuffled.sort((a, b) => {
+        const aKey = (a.difficulty === '하' || a.difficulty === '중' || a.difficulty === '상'
+          ? a.difficulty
+          : '중') as '하' | '중' | '상';
+        const bKey = (b.difficulty === '하' || b.difficulty === '중' || b.difficulty === '상'
+          ? b.difficulty
+          : '중') as '하' | '중' | '상';
+        const aNeed = diffTargets[aKey] - diffCounts[aKey];
+        const bNeed = diffTargets[bKey] - diffCounts[bKey];
+        return bNeed - aNeed;
+      });
+      return shuffled[0];
+    };
+
+    const acceptQuestion = (q: Question) => {
+      picked.push({ ...q });
+      usedIds.add(q.id);
+      const dKey = (q.difficulty === '하' || q.difficulty === '중' || q.difficulty === '상'
+        ? q.difficulty
+        : '중') as '하' | '중' | '상';
+      diffCounts[dKey]++;
+    };
+
+    // 2) Pick descriptive questions spread across units/standards
+    const shuffledStdsForDesc = seededShuffle(standards, rng);
+    let descAdded = 0;
+    for (const std of shuffledStdsForDesc) {
+      if (descAdded >= needDesc || picked.length >= targetCount) break;
+      const cands = activePool.filter(
+        (q) => q.type === 'descriptive' && q.standardCode === std && !usedIds.has(q.id)
+      );
+      const chosen = pickBestCandidate(cands);
+      if (chosen) {
+        acceptQuestion(chosen);
+        descAdded++;
+      }
+    }
+
+    // 3) Pick short_answer questions spread across standards
+    const shuffledStdsForShort = seededShuffle(standards, rng);
+    let shortAdded = 0;
+    for (const std of shuffledStdsForShort) {
+      if (shortAdded >= needShort || picked.length >= targetCount) break;
+      const cands = activePool.filter(
+        (q) => q.type === 'short_answer' && q.standardCode === std && !usedIds.has(q.id)
+      );
+      const chosen = pickBestCandidate(cands);
+      if (chosen) {
+        acceptQuestion(chosen);
+        shortAdded++;
+      }
+    }
+
+    // 4) Round-robin across all standards to ensure balanced curriculum coverage
+    let roundSafety = 0;
+    while (picked.length < targetCount && roundSafety < 40) {
+      roundSafety++;
+      let progressed = false;
+      for (const std of seededShuffle(standards, rng)) {
+        if (picked.length >= targetCount) break;
+        const cands = activePool.filter(
+          (q) =>
+            q.standardCode === std &&
+            q.type !== 'descriptive' &&
+            !usedIds.has(q.id)
+        );
+        const chosen = pickBestCandidate(cands);
+        if (chosen) {
+          acceptQuestion(chosen);
+          progressed = true;
+        }
+      }
+      if (!progressed) break;
+    }
+
+    // 5) Final fallback fill from any remaining unused questions in scopePool
+    if (picked.length < targetCount) {
+      const leftovers = seededShuffle(
+        scopePool.filter((q) => !usedIds.has(q.id)),
+        rng
+      );
+      for (const q of leftovers) {
+        if (picked.length >= targetCount) break;
+        acceptQuestion(q);
+      }
     }
   }
 
@@ -172,72 +389,41 @@ export function buildPersonalizedExam20(
     return a.standardCode.localeCompare(b.standardCode);
   });
 
-  return picked;
+  return {
+    questions: normalizePointsTo100(picked),
+    retryIds: appliedRetryIds,
+  };
 }
 
 /**
- * 단원별 200문항 은행에서 학생코드별 20문항(정확히 100점 만점) 개별 추출
+ * Legacy helper kept for backward compatibility
  */
+export function buildPersonalizedExam20(
+  allQuestions: Question[],
+  studentCode: string
+): Question[] {
+  return buildAdaptiveSetExam({
+    allQuestions,
+    presetMode: 'personalized',
+    studentCode,
+    setIndex: 0,
+    questionsPerSet: 20,
+    difficultyMode: 'mixed',
+  }).questions;
+}
+
 export function buildPersonalizedUnitExam20(
   allQuestions: Question[],
   unitNumber: number,
   studentCode: string
 ): Question[] {
-  const seed = hashString(`sci-5-2-unit-${unitNumber}:${studentCode.trim() || 'preview'}`);
-  const rng = createRng(seed);
-  const unitPool = allQuestions.filter((q) => q.unitNumber === unitNumber);
-  const standards = UNIT_STANDARDS[unitNumber] ?? [];
-
-  const picked: Question[] = [];
-  const usedIds = new Set<string>();
-
-  // Pick 2 descriptive questions total across the unit (10 pts each = 20 pts)
-  const descPool = seededShuffle(
-    unitPool.filter((q) => q.type === 'descriptive'),
-    rng
-  );
-  for (const dq of descPool.slice(0, 2)) {
-    picked.push({ ...dq, points: 10 });
-    usedIds.add(dq.id);
-  }
-
-  // Pick 18 non-descriptive questions evenly across standards (4~5 pts -> exact 80 pts)
-  const perStdTarget = Math.ceil(18 / Math.max(1, standards.length));
-  for (const std of standards) {
-    const stdPool = seededShuffle(
-      unitPool.filter((q) => q.standardCode === std && q.type !== 'descriptive' && !usedIds.has(q.id)),
-      rng
-    );
-    for (const q of stdPool.slice(0, perStdTarget)) {
-      if (picked.length >= 20) break;
-      picked.push({ ...q, points: 4 });
-      usedIds.add(q.id);
-    }
-  }
-
-  // Fill to 20 if needed
-  for (const q of seededShuffle(unitPool.filter((x) => !usedIds.has(x.id)), rng)) {
-    if (picked.length >= 20) break;
-    picked.push({ ...q, points: 4 });
-    usedIds.add(q.id);
-  }
-
-  // Normalize exact 100 points
-  let remaining = 100 - picked.reduce((s, q) => s + q.points, 0);
-  const nonDesc = picked.filter((q) => q.type !== 'descriptive');
-  const step = remaining > 0 ? 1 : -1;
-  remaining = Math.abs(remaining);
-  for (let i = 0; remaining > 0 && nonDesc.length > 0; i++) {
-    nonDesc[i % nonDesc.length].points += step;
-    remaining--;
-  }
-
-  picked.sort((a, b) => {
-    const aDesc = a.type === 'descriptive' ? 1 : 0;
-    const bDesc = b.type === 'descriptive' ? 1 : 0;
-    if (aDesc !== bDesc) return aDesc - bDesc;
-    return a.standardCode.localeCompare(b.standardCode);
-  });
-
-  return picked;
+  return buildAdaptiveSetExam({
+    allQuestions,
+    presetMode: 'personalized_unit',
+    unitNumber,
+    studentCode,
+    setIndex: 0,
+    questionsPerSet: 20,
+    difficultyMode: 'mixed',
+  }).questions;
 }
