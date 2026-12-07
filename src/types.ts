@@ -158,6 +158,29 @@ export interface IntegrityTelemetry {
   flags: IntegrityFlag[];
 }
 
+export interface GameSummary {
+  rp: number;
+  maxCombo: number;
+  bossesDefeated: number;
+  themeId: 'rhythm' | 'jump' | 'tower' | 'rocket';
+  rankGrade: 'S' | 'A' | 'B' | 'C';
+  focusRate: number;
+}
+
+export interface LeaderboardEntry {
+  submissionId: string;
+  updatedAt: string;
+  className: string;
+  studentNumber: string;
+  displayName: string;
+  rp: number;
+  maxCombo: number;
+  bossesDefeated: number;
+  themeId: 'rhythm' | 'jump' | 'tower' | 'rocket';
+  rankGrade: 'S' | 'A' | 'B' | 'C';
+  focusRate: number;
+}
+
 export interface Submission {
   submissionId: string;
   submittedAt: string;
@@ -175,6 +198,7 @@ export interface Submission {
   gradingStatus: string;
   record: SavedRecord | null;
   integrity?: IntegrityTelemetry;
+  gameSummary?: GameSummary;
   source?: 'sheets' | 'local';
 }
 

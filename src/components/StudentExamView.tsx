@@ -13,6 +13,7 @@ import {
   Gamepad2,
   ClipboardList,
   Sparkles,
+  Trophy,
 } from 'lucide-react';
 import {
   getActiveBankSource,
@@ -30,6 +31,7 @@ import {
 import {
   GAME_THEME_LIST,
   GAME_THEMES,
+  getScientistRank,
   type ExamPlayMode,
   type GameSessionState,
   type GameThemeId,
@@ -39,6 +41,7 @@ import { evaluateSubmissionIntegrity } from '../lib/integrityMonitor';
 import { formatStudentCode } from '../lib/recordGenerator';
 import { fetchExamBankFromSheets, submitExamToSheets } from '../lib/sheetsApi';
 import type { Submission } from '../types';
+import { GameLeaderboardModal } from './GameLeaderboardModal';
 import { GamifiedCompletionView, GamifiedExamStage } from './GamifiedExamStage';
 
 const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
@@ -75,6 +78,7 @@ export function StudentExamView({
     lockedGameTheme ?? 'rhythm'
   );
   const [completedGameState, setCompletedGameState] = useState<GameSessionState | null>(null);
+  const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
   );
@@ -297,6 +301,20 @@ export function StudentExamView({
       promptByQuestionId,
     });
 
+    const gameSummary = finalGame
+      ? {
+          rp: finalGame.rp,
+          maxCombo: finalGame.maxCombo,
+          bossesDefeated: finalGame.bossesDefeated,
+          themeId: selectedGameTheme,
+          rankGrade: getScientistRank(finalGame, questions.length).grade,
+          focusRate:
+            questions.length > 0
+              ? Math.round((finalGame.focusedCount / questions.length) * 100)
+              : 0,
+        }
+      : undefined;
+
     const submission: Submission = {
       submissionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       submittedAt: new Date().toLocaleString('ko-KR'),
@@ -306,6 +324,7 @@ export function StudentExamView({
       studentCode: formatStudentCode(className, studentNumber),
       ...graded,
       integrity,
+      gameSummary,
       record: null,
       source: googleScriptUrl ? 'sheets' : 'local',
     };
@@ -381,6 +400,16 @@ export function StudentExamView({
             </div>
 
             <div className="flex items-center gap-2">
+              {accessVerified && playMode === 'game' && (
+                <button
+                  type="button"
+                  onClick={() => setShowLobbyLeaderboard(true)}
+                  className="arcade-btn-3d inline-flex items-center gap-1.5 rounded-xl border border-amber-300 border-b-2 border-b-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-900 shadow-2xs transition hover:bg-amber-100"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                  명예의 전당
+                </button>
+              )}
               {accessVerified && (
                 <div className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900 sm:flex">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -836,6 +865,15 @@ export function StudentExamView({
             </div>
           )}
         </div>
+        {showLobbyLeaderboard && (
+          <GameLeaderboardModal
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCodeInput}
+            currentClassName={className}
+            currentStudentNumber={studentNumber}
+            onClose={() => setShowLobbyLeaderboard(false)}
+          />
+        )}
       </div>
     );
   }
@@ -858,6 +896,7 @@ export function StudentExamView({
           gameState={completedGameState}
           totalQuestions={questions.length}
           googleScriptUrl={googleScriptUrl}
+          accessCode={accessCodeInput}
           errorMessage={errorMessage}
           onRestart={handleResetToStart}
         />
@@ -934,6 +973,8 @@ export function StudentExamView({
       <>
         <GamifiedExamStage
           gameTheme={selectedGameTheme}
+          googleScriptUrl={googleScriptUrl}
+          accessCode={accessCodeInput}
           className={className}
           studentNumber={studentNumber}
           studentName={studentName}

@@ -1,5 +1,6 @@
 import type {
   IntegrityTelemetry,
+  LeaderboardEntry,
   QuestionBankData,
   SavedRecord,
   StandardSummaryItem,
@@ -7,6 +8,54 @@ import type {
 } from '../types';
 
 const LOCAL_SUBMISSIONS_KEY = 'science_5_2_local_submissions_v1';
+const LOCAL_LEADERBOARD_KEY = 'science_5_2_local_leaderboard_v1';
+
+export function maskDisplayName(rawName: string): string {
+  const s = rawName.trim();
+  if (!s) return '탐구대원';
+  if (s.length === 1) return s;
+  if (s.length === 2) return `${s[0]}○`;
+  return `${s[0]}${'○'.repeat(s.length - 2)}${s[s.length - 1]}`;
+}
+
+export function loadLocalLeaderboard(): LeaderboardEntry[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_LEADERBOARD_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LeaderboardEntry[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.sort((a, b) => {
+      if (b.rp !== a.rp) return b.rp - a.rp;
+      if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+      return b.bossesDefeated - a.bossesDefeated;
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalLeaderboardEntry(entry: LeaderboardEntry): LeaderboardEntry[] {
+  const list = loadLocalLeaderboard();
+  const idx = list.findIndex(
+    (item) =>
+      item.className.trim() === entry.className.trim() &&
+      item.studentNumber.trim() === entry.studentNumber.trim()
+  );
+  if (idx >= 0) {
+    if (entry.rp >= list[idx].rp) {
+      list[idx] = entry;
+    }
+  } else {
+    list.push(entry);
+  }
+  list.sort((a, b) => {
+    if (b.rp !== a.rp) return b.rp - a.rp;
+    if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+    return b.bossesDefeated - a.bossesDefeated;
+  });
+  localStorage.setItem(LOCAL_LEADERBOARD_KEY, JSON.stringify(list));
+  return list;
+}
 
 function packStandardSummaryWithIntegrity(
   standardSummary: Record<string, StandardSummaryItem>,
@@ -74,6 +123,21 @@ export async function submitExamToSheets(
 ): Promise<{ ok: boolean; submissionId?: string; submittedAt?: string; error?: string }> {
   // Always back up locally first
   saveLocalSubmission({ ...submission, source: 'local' });
+  if (submission.gameSummary) {
+    saveLocalLeaderboardEntry({
+      submissionId: submission.submissionId,
+      updatedAt: submission.submittedAt,
+      className: submission.className,
+      studentNumber: submission.studentNumber,
+      displayName: maskDisplayName(submission.studentName),
+      rp: submission.gameSummary.rp,
+      maxCombo: submission.gameSummary.maxCombo,
+      bossesDefeated: submission.gameSummary.bossesDefeated,
+      themeId: submission.gameSummary.themeId,
+      rankGrade: submission.gameSummary.rankGrade,
+      focusRate: submission.gameSummary.focusRate,
+    });
+  }
 
   if (!scriptUrl.trim()) {
     return {
@@ -353,5 +417,80 @@ export async function uploadQuestionBankToSheets(
     return data;
   } catch (err) {
     return { ok: false, error: `문항 은행 시트 업로드 실패: ${String(err)}` };
+  }
+}
+
+export async function fetchLeaderboardFromSheets(
+  scriptUrl: string,
+  accessCode: string
+): Promise<{
+  ok: boolean;
+  entries: LeaderboardEntry[];
+  source: 'sheets' | 'local';
+  unsupported?: boolean;
+  error?: string;
+}> {
+  const localFallback = loadLocalLeaderboard();
+
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: true, entries: localFallback, source: 'local' };
+  }
+
+  try {
+    const url = new URL(scriptUrl.trim());
+    url.searchParams.set('action', 'leaderboard');
+    url.searchParams.set('accessCode', accessCode.trim());
+
+    const res = await fetch(url.toString(), { method: 'GET' });
+    const data = (await res.json()) as {
+      ok: boolean;
+      entries?: LeaderboardEntry[];
+      error?: string;
+    };
+
+    if (!data.ok && data.error && data.error.includes('알 수 없는 요청')) {
+      return {
+        ok: true,
+        entries: localFallback,
+        source: 'local',
+        unsupported: true,
+      };
+    }
+
+    if (!data.ok) {
+      return {
+        ok: false,
+        entries: localFallback,
+        source: 'local',
+        error: data.error || '리더보드를 불러오지 못했습니다.',
+      };
+    }
+
+    // Merge server entries with any brand-new local entry not yet reflected
+    const serverEntries = Array.isArray(data.entries) ? data.entries : [];
+    const mergedMap = new Map<string, LeaderboardEntry>();
+    for (const item of serverEntries) {
+      mergedMap.set(`${item.className}-${item.studentNumber}`, item);
+    }
+    for (const item of localFallback) {
+      const k = `${item.className}-${item.studentNumber}`;
+      const existing = mergedMap.get(k);
+      if (!existing || item.rp > existing.rp) {
+        mergedMap.set(k, item);
+      }
+    }
+    const merged = Array.from(mergedMap.values()).sort((a, b) => {
+      if (b.rp !== a.rp) return b.rp - a.rp;
+      if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+      return b.bossesDefeated - a.bossesDefeated;
+    });
+
+    return { ok: true, entries: merged, source: 'sheets' };
+  } catch {
+    return {
+      ok: true,
+      entries: localFallback,
+      source: 'local',
+    };
   }
 }

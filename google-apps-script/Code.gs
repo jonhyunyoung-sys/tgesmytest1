@@ -1,14 +1,15 @@
 /**
- * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v2.0)
+ * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v2.1)
  *
  * 역할:
- * 1. 학생 시험 제출 저장 (POST action: "submit")
+ * 1. 학생 시험 제출 저장 (POST action: "submit") + 게임 모드 시 리더보드 자동 기록
  * 2. 교사용 전체 응시 결과 조회 (GET action: "list", teacherPin 필요)
  * 3. 교사용 교과학습발달사항 저장/업데이트 (POST action: "save_record", teacherPin 필요)
  * 4. 교사용 서술형 수동 채점 점수 반영 (POST action: "update_score", teacherPin 필요)
- * 5. [v2.0 신규] 수업 입장 코드 검증 & 비공개 문항은행 로딩 (GET action: "get_exam", accessCode 필요)
- * 6. [v2.0 신규] 수업 입장 코드 실시간 변경 (POST action: "set_access_code", teacherPin 필요)
- * 7. [v2.0 신규] 비공개 문항은행 시트 업로드/청크 분할 저장 (POST action: "upload_bank", teacherPin 필요)
+ * 5. [v2.0] 수업 입장 코드 검증 & 비공개 문항은행 로딩 (GET action: "get_exam", accessCode 필요)
+ * 6. [v2.0] 수업 입장 코드 실시간 변경 (POST action: "set_access_code", teacherPin 필요)
+ * 7. [v2.0] 비공개 문항은행 시트 업로드/청크 분할 저장 (POST action: "upload_bank", teacherPin 필요)
+ * 8. [v2.1 신규] 게임 명예의 전당 리더보드 조회 (GET action: "leaderboard", accessCode 필요 · 실명 마스킹 & 게임 RP 전용)
  *
  * 보안 설정:
  * 아래 TEACHER_PIN 값을 교사 대시보드 연동 설정의 '교사 PIN'과 동일하게 맞춘 뒤 배포하세요.
@@ -22,6 +23,7 @@ const SHEET_SUBMISSIONS = '응시결과';
 const SHEET_RECORDS = '교과학습발달사항';
 const SHEET_SETTINGS = '설정';
 const SHEET_BANK = '문항은행';
+const SHEET_LEADERBOARD = '리더보드';
 
 function normalizeCode(raw) {
   return String(raw || '')
@@ -98,6 +100,103 @@ function getSettingsSheet() {
 
 function getBankSheet() {
   return getOrCreateSheet(SHEET_BANK, ['청크번호', '데이터JSON', '업데이트시각']);
+}
+
+function getLeaderboardSheet() {
+  return getOrCreateSheet(SHEET_LEADERBOARD, [
+    '제출ID',
+    '기록시각',
+    '학반',
+    '번호',
+    '표시이름',
+    '탐구에너지RP',
+    '최고콤보',
+    '보스격파',
+    '게임테마',
+    '과학자랭크',
+    '정독률(%)',
+  ]);
+}
+
+function maskDisplayName(rawName) {
+  const s = String(rawName || '').trim();
+  if (!s) return '탐구대원';
+  if (s.length === 1) return s;
+  if (s.length === 2) return s.charAt(0) + '○';
+  return s.charAt(0) + '○'.repeat(s.length - 2) + s.charAt(s.length - 1);
+}
+
+function upsertLeaderboardEntry(submissionId, now, className, studentNumber, studentName, gameSummary) {
+  if (!gameSummary || typeof gameSummary.rp !== 'number') return;
+  const sheet = getLeaderboardSheet();
+  const rows = sheet.getDataRange().getValues();
+  const cls = String(className || '').trim();
+  const num = String(studentNumber || '').trim();
+  const masked = maskDisplayName(studentName);
+  const rp = Math.max(0, Math.round(Number(gameSummary.rp || 0)));
+  const maxCombo = Math.max(0, Math.round(Number(gameSummary.maxCombo || 0)));
+  const bossesDefeated = Math.max(0, Math.round(Number(gameSummary.bossesDefeated || 0)));
+  const themeId = String(gameSummary.themeId || 'rhythm');
+  const rankGrade = String(gameSummary.rankGrade || 'C');
+  const focusRate = Math.max(0, Math.min(100, Math.round(Number(gameSummary.focusRate || 0))));
+
+  // 같은 학반+번호 학생이 재응시한 경우 최고 RP 기록을 유지·갱신
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][2]).trim() === cls && String(rows[i][3]).trim() === num) {
+      const prevRp = Number(rows[i][5] || 0);
+      if (rp >= prevRp) {
+        sheet.getRange(i + 1, 1, 1, 11).setValues([
+          [submissionId, now, cls, num, masked, rp, maxCombo, bossesDefeated, themeId, rankGrade, focusRate],
+        ]);
+      }
+      return;
+    }
+  }
+
+  sheet.appendRow([
+    submissionId,
+    now,
+    cls,
+    num,
+    masked,
+    rp,
+    maxCombo,
+    bossesDefeated,
+    themeId,
+    rankGrade,
+    focusRate,
+  ]);
+}
+
+function readLeaderboardEntries() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_LEADERBOARD);
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  const list = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r[0]) continue;
+    list.push({
+      submissionId: String(r[0]),
+      updatedAt: String(r[1] || ''),
+      className: String(r[2] || ''),
+      studentNumber: String(r[3] || ''),
+      displayName: String(r[4] || '탐구대원'),
+      rp: Number(r[5] || 0),
+      maxCombo: Number(r[6] || 0),
+      bossesDefeated: Number(r[7] || 0),
+      themeId: String(r[8] || 'rhythm'),
+      rankGrade: String(r[9] || 'C'),
+      focusRate: Number(r[10] || 0),
+    });
+  }
+  list.sort(function (a, b) {
+    if (b.rp !== a.rp) return b.rp - a.rp;
+    if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+    return b.bossesDefeated - a.bossesDefeated;
+  });
+  return list;
 }
 
 function getActiveAccessCode() {
@@ -195,10 +294,27 @@ function doGet(e) {
       const bank = readPrivateBankFromSheet();
       return jsonResponse({
         ok: true,
-        version: '2.0',
+        version: '2.1',
         accessCodeEnabled: true,
         hasPrivateBank: Boolean(bank),
-        message: 'Science 5-2 Exam API v2.0 is running.',
+        leaderboardEnabled: true,
+        message: 'Science 5-2 Exam API v2.1 is running.',
+      });
+    }
+
+    if (action === 'leaderboard') {
+      const entered = normalizeCode(params.accessCode);
+      const expected = getActiveAccessCode();
+      if (!entered || entered !== expected) {
+        return jsonResponse({
+          ok: false,
+          invalidCode: true,
+          error: '수업 입장 코드 확인 후 리더보드를 볼 수 있습니다.',
+        });
+      }
+      return jsonResponse({
+        ok: true,
+        entries: readLeaderboardEntries(),
       });
     }
 
@@ -321,6 +437,19 @@ function doPost(e) {
         JSON.stringify(body.answers || []),
         body.gradingStatus || '자동채점완료',
       ]);
+
+      if (body.gameSummary) {
+        try {
+          upsertLeaderboardEntry(
+            submissionId,
+            now,
+            body.className,
+            body.studentNumber,
+            body.studentName,
+            body.gameSummary
+          );
+        } catch (err) {}
+      }
 
       return jsonResponse({ ok: true, submissionId: submissionId, submittedAt: now });
     }

@@ -38,6 +38,7 @@ import {
 } from '../lib/gamificationEngine';
 import { gameSound } from '../lib/soundEffects';
 import type { Question, Submission } from '../types';
+import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
 import { getImmersiveBackdropImage, OneButtonGameArena } from './OneButtonGameArena';
 
 function useAnimatedNumber(target: number, durationMs = 460): number {
@@ -124,6 +125,8 @@ function ConfettiBurst({ burstKey }: { burstKey: number }) {
 
 interface GamifiedExamStageProps {
   gameTheme: GameThemeId;
+  googleScriptUrl: string;
+  accessCode: string;
   className: string;
   studentNumber: string;
   studentName: string;
@@ -140,6 +143,8 @@ interface GamifiedExamStageProps {
 
 export function GamifiedExamStage({
   gameTheme,
+  googleScriptUrl,
+  accessCode,
   className,
   studentNumber,
   studentName,
@@ -156,6 +161,7 @@ export function GamifiedExamStage({
   const [gameState, setGameState] = useState<GameSessionState>(() => createInitialGameState());
   const [currentIndex, setCurrentIndex] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [currentOutcome, setCurrentOutcome] = useState<QuestionOutcome | null>(null);
   const [actionSeq, setActionSeq] = useState(0);
@@ -544,6 +550,17 @@ export function GamifiedExamStage({
                 );
               })}
             </div>
+
+            {/* Leaderboard Button */}
+            <button
+              type="button"
+              onClick={() => setShowLeaderboard(true)}
+              title="명예의 전당 순위표"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/15 px-2.5 py-1.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400/25"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-300" />
+              <span className="hidden sm:inline">순위표</span>
+            </button>
 
             {/* Sound Mute Toggle */}
             <button
@@ -1196,6 +1213,17 @@ export function GamifiedExamStage({
           </article>
         </section>
       </main>
+
+      {showLeaderboard && (
+        <GameLeaderboardModal
+          googleScriptUrl={googleScriptUrl}
+          accessCode={accessCode}
+          currentClassName={className}
+          currentStudentNumber={studentNumber}
+          currentLiveRp={gameState.rp}
+          onClose={() => setShowLeaderboard(false)}
+        />
+      )}
     </div>
   );
 }
@@ -1206,6 +1234,7 @@ interface GamifiedCompletionViewProps {
   gameState: GameSessionState;
   totalQuestions: number;
   googleScriptUrl: string;
+  accessCode: string;
   errorMessage: string;
   onRestart: () => void;
 }
@@ -1216,9 +1245,17 @@ export function GamifiedCompletionView({
   gameState,
   totalQuestions,
   googleScriptUrl,
+  accessCode,
   errorMessage,
   onRestart,
 }: GamifiedCompletionViewProps) {
+  const [activeTab, setActiveTab] = useState<'summary' | 'leaderboard'>('summary');
+  const [rankSnapshot, setRankSnapshot] = useState<{
+    classRank: number | null;
+    classTotal: number;
+    overallRank: number | null;
+    overallTotal: number;
+  } | null>(null);
   const arcadeTheme = GAME_THEMES[gameTheme];
   const rank = useMemo(
     () => getScientistRank(gameState, totalQuestions),
@@ -1297,89 +1334,155 @@ export function GamifiedCompletionView({
               </span>
               <span className="text-sm font-bold opacity-90">RP</span>
             </div>
+
+            {rankSnapshot && rankSnapshot.classRank && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('leaderboard')}
+                className="relative z-10 mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/20 px-4 py-1 text-xs font-black text-white backdrop-blur-xs transition hover:bg-white/30"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-200" />
+                우리 반 현재 {rankSnapshot.classRank}위 / {rankSnapshot.classTotal}명
+              </button>
+            )}
           </div>
 
-          {/* Right Stats, Badges & Confirmation Column */}
-          <div className="flex flex-col justify-between space-y-4 p-6 md:col-span-7">
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] font-bold text-slate-500">최고 콤보</p>
-                  <p className="mt-1 inline-flex items-center justify-center gap-1 font-mono text-2xl font-black text-amber-600">
-                    <Flame className="h-5 w-5 text-amber-500" />
-                    {gameState.maxCombo}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] font-bold text-slate-500">정독 집중률</p>
-                  <p className="mt-1 font-mono text-2xl font-black text-blue-600">{focusRate}%</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] font-bold text-slate-500">보스 격파</p>
-                  <p className="mt-1 inline-flex items-center justify-center gap-1 font-mono text-2xl font-black text-rose-600">
-                    <Crown className="h-5 w-5 text-rose-500" />
-                    {gameState.bossesDefeated}/3
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] font-bold text-slate-500">성공한 탐구</p>
-                  <p className="mt-1 font-mono text-2xl font-black text-emerald-600">
-                    {gameState.correctCount}/{totalQuestions}
-                  </p>
-                </div>
-              </div>
+          {/* Right Stats, Badges, Leaderboard Tabs & Confirmation Column */}
+          <div className="flex flex-col justify-between space-y-4 p-5 md:col-span-7 lg:p-6">
+            {/* 2-Tab Switcher: 내 탐험 결과 | 명예의 전당 */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('summary')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                  activeTab === 'summary'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Award className="h-4 w-4 text-blue-600" />
+                내 탐험 결과
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('leaderboard')}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ${
+                  activeTab === 'leaderboard'
+                    ? 'bg-white text-amber-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Trophy className="h-4 w-4 text-amber-500" />
+                명예의 전당 (리더보드)
+              </button>
+            </div>
 
-              <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-yellow-50/40 p-4">
-                <p className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
-                  <Award className="h-4 w-4 text-amber-600" />
-                  획득한 과학 탐험 배지 ({unlockedBadges.length}개)
-                </p>
-                {unlockedBadges.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {unlockedBadges.map((b) => (
-                      <div
-                        key={b.id}
-                        className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 shadow-2xs"
-                      >
-                        <img
-                          src={b.iconImage}
-                          alt={b.title}
-                          className="h-6 w-6 rounded-full border border-amber-300 object-cover"
-                        />
-                        <span>{b.title}</span>
-                      </div>
-                    ))}
+            {activeTab === 'summary' ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] font-bold text-slate-500">최고 콤보</p>
+                    <p className="mt-1 inline-flex items-center justify-center gap-1 font-mono text-2xl font-black text-amber-600">
+                      <Flame className="h-5 w-5 text-amber-500" />
+                      {gameState.maxCombo}
+                    </p>
                   </div>
-                ) : (
-                  <p className="text-xs text-slate-500">
-                    끝까지 모든 문항을 완주했습니다! 다음엔 보스 격파와 연속 콤보 배지에도 도전해
-                    보세요.
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] font-bold text-slate-500">정독 집중률</p>
+                    <p className="mt-1 font-mono text-2xl font-black text-blue-600">{focusRate}%</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] font-bold text-slate-500">보스 격파</p>
+                    <p className="mt-1 inline-flex items-center justify-center gap-1 font-mono text-2xl font-black text-rose-600">
+                      <Crown className="h-5 w-5 text-rose-500" />
+                      {gameState.bossesDefeated}/3
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] font-bold text-slate-500">성공한 탐구</p>
+                    <p className="mt-1 font-mono text-2xl font-black text-emerald-600">
+                      {gameState.correctCount}/{totalQuestions}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-yellow-50/40 p-4">
+                  <p className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
+                    <Award className="h-4 w-4 text-amber-600" />
+                    획득한 과학 탐험 배지 ({unlockedBadges.length}개)
                   </p>
+                  {unlockedBadges.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {unlockedBadges.map((b) => (
+                        <div
+                          key={b.id}
+                          className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 shadow-2xs"
+                        >
+                          <img
+                            src={b.iconImage}
+                            alt={b.title}
+                            className="h-6 w-6 rounded-full border border-amber-300 object-cover"
+                          />
+                          <span>{b.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">
+                      끝까지 모든 문항을 완주했습니다! 다음엔 보스 격파와 연속 콤보 배지에도 도전해
+                      보세요.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+                  <p className="flex items-center gap-1.5 font-bold">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    {submission.className} {submission.studentNumber}번 {submission.studentName}{' '}
+                    학생의 공식 평가 답안이 안전하게 제출되었습니다!
+                  </p>
+                  <p className="mt-1 text-[11px] text-emerald-800">
+                    제출 시각: {submission.submittedAt} ·{' '}
+                    {googleScriptUrl ? 'Google Sheets 자동 제출 완료' : '로컬 저장소에 저장됨'}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-600">
+                    ※ 위 탐구 점수(RP)는 집중 탐험 게임 점수이며, 실제 성취도 평가는 선생님이 서술형까지
+                    공정하게 확인합니다.
+                  </p>
+                </div>
+
+                {errorMessage && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    {errorMessage}
+                  </div>
                 )}
               </div>
-
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
-                <p className="flex items-center gap-1.5 font-bold">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  {submission.className} {submission.studentNumber}번 {submission.studentName}{' '}
-                  학생의 공식 평가 답안이 안전하게 제출되었습니다!
-                </p>
-                <p className="mt-1 text-[11px] text-emerald-800">
-                  제출 시각: {submission.submittedAt} ·{' '}
-                  {googleScriptUrl ? 'Google Sheets 자동 제출 완료' : '로컬 저장소에 저장됨'}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  ※ 위 탐구 점수(RP)는 집중 탐험 게임 점수이며, 실제 성취도 평가는 선생님이 서술형까지
-                  공정하게 확인합니다.
-                </p>
+            ) : (
+              <div className="min-h-0 flex-1">
+                <GameLeaderboardPanel
+                  googleScriptUrl={googleScriptUrl}
+                  accessCode={accessCode}
+                  currentClassName={submission.className}
+                  currentStudentNumber={submission.studentNumber}
+                  compact
+                  onRankResolved={setRankSnapshot}
+                />
               </div>
+            )}
 
-              {errorMessage && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                  {errorMessage}
-                </div>
-              )}
-            </div>
+            {/* Background pre-fetch so rank pill shows immediately on Summary tab too */}
+            {activeTab === 'summary' && !rankSnapshot && (
+              <div className="hidden">
+                <GameLeaderboardPanel
+                  googleScriptUrl={googleScriptUrl}
+                  accessCode={accessCode}
+                  currentClassName={submission.className}
+                  currentStudentNumber={submission.studentNumber}
+                  compact
+                  onRankResolved={setRankSnapshot}
+                />
+              </div>
+            )}
 
             <button
               type="button"
