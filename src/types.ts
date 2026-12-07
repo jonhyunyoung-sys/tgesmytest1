@@ -189,6 +189,7 @@ export type GameSummaryThemeId =
   | 'dice_board'
   | 'dungeon_crawl'
   | 'tower_defense'
+  | 'deck_builder'
   | 'rhythm'
   | 'jump'
   | 'tower'

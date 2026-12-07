@@ -39,6 +39,12 @@ const TD_THEME_META = {
   heroImage: 'images/game/char_girl.webp',
 };
 
+const DECK_THEME_META = {
+  shortName: '사이언스 덱빌더',
+  iconImage: 'images/kenney/rpg_book.png',
+  heroImage: 'images/game/char_sieve_girl.webp',
+};
+
 function getSafeTheme(themeId: string) {
   if (themeId === 'dice_board') {
     return DICE_BOARD_THEME_META;
@@ -48,6 +54,9 @@ function getSafeTheme(themeId: string) {
   }
   if (themeId === 'tower_defense') {
     return TD_THEME_META;
+  }
+  if (themeId === 'deck_builder') {
+    return DECK_THEME_META;
   }
   if (themeId === 'rhythm' || themeId === 'jump' || themeId === 'tower' || themeId === 'rocket') {
     return GAME_THEMES[themeId as GameThemeId];

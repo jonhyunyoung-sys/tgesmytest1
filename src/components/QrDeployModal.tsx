@@ -482,7 +482,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 <p className="mb-2 text-[11px] font-extrabold text-amber-950">
                   전략 게임 선택 (새 창 실행 · 느린 템포 집중 학습)
                 </p>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                   <button
                     type="button"
                     onClick={() => setStrategyGameChoice('student_choice')}
@@ -492,7 +492,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
                     }`}
                   >
-                    학생 자유 (3종)
+                    학생 자유 (4종)
                   </button>
                   <button
                     type="button"
@@ -526,6 +526,17 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                     }`}
                   >
                     사이언스 디펜스
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('deck_builder')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'deck_builder'
+                        ? 'border-violet-600 bg-violet-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-violet-50'
+                    }`}
+                  >
+                    사이언스 덱빌더
                   </button>
                 </div>
               </div>

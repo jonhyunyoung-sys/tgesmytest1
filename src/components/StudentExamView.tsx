@@ -17,6 +17,7 @@ import {
   Dices,
   ExternalLink,
   Swords,
+  Layers,
 } from 'lucide-react';
 import {
   getActiveBankSource,
@@ -58,6 +59,11 @@ import {
   TowerDefenseGame,
   type TdCompletionPayload,
 } from './TowerDefenseGame';
+import {
+  DeckbuilderCompletionView,
+  DeckbuilderGame,
+  type DeckbuilderCompletionPayload,
+} from './DeckbuilderGame';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
 import {
   saveDiceWindowSession,
@@ -120,6 +126,8 @@ export function StudentExamView({
     useState<DungeonCompletionPayload | null>(null);
   const [completedTdSummary, setCompletedTdSummary] =
     useState<TdCompletionPayload | null>(null);
+  const [completedDeckSummary, setCompletedDeckSummary] =
+    useState<DeckbuilderCompletionPayload | null>(null);
   const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
@@ -392,6 +400,7 @@ export function StudentExamView({
     setCompletedBoardSummary(null);
     setCompletedDungeonSummary(null);
     setCompletedTdSummary(null);
+    setCompletedDeckSummary(null);
     setSubmittedRecord(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
@@ -412,7 +421,8 @@ export function StudentExamView({
     skipUnansweredConfirm = false,
     boardSummary?: DiceBoardCompletionPayload,
     dungeonSummary?: DungeonCompletionPayload,
-    tdSummary?: TdCompletionPayload
+    tdSummary?: TdCompletionPayload,
+    deckSummary?: DeckbuilderCompletionPayload
   ) => {
     if (!skipUnansweredConfirm) {
       const unanswered = questions.filter((q) => {
@@ -435,14 +445,22 @@ export function StudentExamView({
       setCompletedBoardSummary(boardSummary);
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
+      setCompletedDeckSummary(null);
     } else if (dungeonSummary) {
       setCompletedDungeonSummary(dungeonSummary);
       setCompletedBoardSummary(null);
       setCompletedTdSummary(null);
+      setCompletedDeckSummary(null);
     } else if (tdSummary) {
       setCompletedTdSummary(tdSummary);
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
+      setCompletedDeckSummary(null);
+    } else if (deckSummary) {
+      setCompletedDeckSummary(deckSummary);
+      setCompletedBoardSummary(null);
+      setCompletedDungeonSummary(null);
+      setCompletedTdSummary(null);
     }
 
     const graded = gradeSubmission(questions, responses, {
@@ -490,7 +508,16 @@ export function StudentExamView({
               rankGrade: tdSummary.rankGrade,
               focusRate: tdSummary.focusRate,
             }
-          : undefined;
+          : deckSummary
+            ? {
+                rp: deckSummary.score,
+                maxCombo: deckSummary.maxStreak,
+                bossesDefeated: deckSummary.bossesDefeated,
+                themeId: 'deck_builder' as const,
+                rankGrade: deckSummary.rankGrade,
+                focusRate: deckSummary.focusRate,
+              }
+            : undefined;
 
     const submission: Submission = {
       submissionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -542,11 +569,13 @@ export function StudentExamView({
         </div>
         <h2 className="font-arcade text-2xl text-slate-900">
           새 창에서{' '}
-          {selectedGame === 'tower_defense'
-            ? '사이언스 디펜스'
-            : selectedGame === 'dungeon_crawl'
-              ? '사이언스 던전'
-              : '사이언스 마블'}
+          {selectedGame === 'deck_builder'
+            ? '사이언스 덱빌더'
+            : selectedGame === 'tower_defense'
+              ? '사이언스 디펜스'
+              : selectedGame === 'dungeon_crawl'
+                ? '사이언스 던전'
+                : '사이언스 마블'}
           이(가) 열렸습니다!
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -555,11 +584,13 @@ export function StudentExamView({
           </strong>{' '}
           학생의{' '}
           <strong>
-            {selectedGame === 'tower_defense'
-              ? '타워 디펜스 전략 게임 창'
-              : selectedGame === 'dungeon_crawl'
-                ? '던전크롤 RPG 창'
-                : '주사위 보드게임 창'}
+            {selectedGame === 'deck_builder'
+              ? '로그라이크 카드 배틀 창'
+              : selectedGame === 'tower_defense'
+                ? '타워 디펜스 전략 게임 창'
+                : selectedGame === 'dungeon_crawl'
+                  ? '던전크롤 RPG 창'
+                  : '주사위 보드게임 창'}
           </strong>
           이 별도로 실행되었습니다.
           <br />
@@ -801,7 +832,12 @@ export function StudentExamView({
                           : '원하는 전략 게임을 골라 보세요! (새 창 실행)'}
                       </p>
                       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-black text-indigo-900">
-                        {selectedGame === 'tower_defense' ? (
+                        {selectedGame === 'deck_builder' ? (
+                          <>
+                            <Layers className="h-3.5 w-3.5 text-violet-600" />
+                            사이언스 덱빌더
+                          </>
+                        ) : selectedGame === 'tower_defense' ? (
                           <>
                             <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
                             사이언스 디펜스
@@ -820,7 +856,7 @@ export function StudentExamView({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {/* GAME #1: 사이언스 마블 */}
                       {(!lockedStrategyGame || lockedStrategyGame === 'dice_board') && (
                         <button
@@ -831,9 +867,9 @@ export function StudentExamView({
                             selectedGame === 'dice_board'
                               ? 'border-indigo-500 ring-2 ring-amber-300 shadow-lg'
                               : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
-                          } ${lockedStrategyGame ? 'sm:col-span-3' : ''}`}
+                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
                         >
-                          <div className="relative h-32 w-full overflow-hidden bg-slate-900">
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
                             <img
                               src="images/game/bg_unit1_salt.webp"
                               alt="사이언스 마블"
@@ -868,9 +904,9 @@ export function StudentExamView({
                             selectedGame === 'dungeon_crawl'
                               ? 'border-rose-500 ring-2 ring-amber-300 shadow-lg'
                               : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
-                          } ${lockedStrategyGame ? 'sm:col-span-3' : ''}`}
+                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
                         >
-                          <div className="relative h-32 w-full overflow-hidden bg-slate-900">
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
                             <img
                               src="images/game/bg_unit3_fire.webp"
                               alt="사이언스 던전"
@@ -905,9 +941,9 @@ export function StudentExamView({
                             selectedGame === 'tower_defense'
                               ? 'border-teal-500 ring-2 ring-amber-300 shadow-lg'
                               : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
-                          } ${lockedStrategyGame ? 'sm:col-span-3' : ''}`}
+                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
                         >
-                          <div className="relative h-32 w-full overflow-hidden bg-slate-900">
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
                             <img
                               src="images/textbook/u3_thermal_camera.webp"
                               alt="사이언스 디펜스"
@@ -931,11 +967,90 @@ export function StudentExamView({
                           </div>
                         </button>
                       )}
+
+                      {/* GAME #4: 사이언스 덱빌더 */}
+                      {(!lockedStrategyGame || lockedStrategyGame === 'deck_builder') && (
+                        <button
+                          type="button"
+                          disabled={Boolean(lockedStrategyGame)}
+                          onClick={() => setSelectedGame('deck_builder')}
+                          className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
+                            selectedGame === 'deck_builder'
+                              ? 'border-violet-500 ring-2 ring-amber-300 shadow-lg'
+                              : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
+                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
+                        >
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
+                            <img
+                              src="images/textbook/u2_kma_map.webp"
+                              alt="사이언스 덱빌더"
+                              className="h-full w-full object-cover opacity-50 transition group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-violet-950/90 via-indigo-950/80 to-fuchsia-900/50" />
+                            <img
+                              src="images/game/char_sieve_girl.webp"
+                              alt="카드 마도사"
+                              className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
+                            />
+                            <div className="relative z-10 p-2.5 text-white">
+                              <span className="inline-flex rounded-full bg-violet-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                #4 카드 덱빌더
+                              </span>
+                              <p className="font-arcade mt-1 text-base">사이언스 덱빌더</p>
+                              <p className="mt-0.5 max-w-[70%] text-[10px] leading-snug text-slate-200">
+                                3종 시작덱 · 카드 3택1 · 과학 유물
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Dynamic Rules Card for Selected Game */}
-                  {selectedGame === 'tower_defense' ? (
+                  {selectedGame === 'deck_builder' ? (
+                    <div className="rounded-2xl border-2 border-violet-300 bg-gradient-to-br from-violet-50 via-indigo-50/70 to-fuchsia-50 p-3.5 text-xs text-slate-900">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-violet-900">
+                        <Layers className="h-4 w-4 text-violet-600" />
+                        사이언스 덱빌더 (로그라이크 카드 배틀) 핵심 규칙
+                      </p>
+                      <ul className="space-y-1.5 leading-relaxed font-medium text-slate-800">
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/rpg_book.png"
+                            alt="과학 카드"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>문제 풀이로 마나 & 카드 드로우 충전</strong> · 적의 다음 행동을
+                            미리 보고 공격·방어·스킬 카드를 전략적으로 조합하세요!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/diamond_gold.png"
+                            alt="카드 드래프트"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>3연속 정답 & 보스 격파 → 희귀·전설 카드 3택1!</strong> · 전투에서
+                            이길수록 나만의 강력한 과학 덱과 유물이 완성됩니다!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/rpg_skull.png"
+                            alt="오답 저주"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>오답 시 저주 카드 유입 / 적 분노 발동!</strong> · 층이 깊어질수록
+                            적이 강해지니 차분하게 읽고 정독하세요!
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  ) : selectedGame === 'tower_defense' ? (
                     <div className="rounded-2xl border-2 border-teal-300 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-cyan-50 p-3.5 text-xs text-slate-900">
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-teal-900">
                         <ShieldCheck className="h-4 w-4 text-teal-600" />
@@ -1374,16 +1489,20 @@ export function StudentExamView({
                     type="submit"
                     className={`arcade-btn-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
                       playMode === 'game'
-                        ? selectedGame === 'tower_defense'
-                          ? 'font-arcade border-teal-900 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-500 text-xl hover:brightness-110'
-                          : selectedGame === 'dungeon_crawl'
-                            ? 'font-arcade border-rose-900 bg-gradient-to-r from-rose-600 via-purple-600 to-amber-500 text-xl hover:brightness-110'
-                            : 'font-arcade border-indigo-900 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-xl hover:brightness-110'
+                        ? selectedGame === 'deck_builder'
+                          ? 'font-arcade border-violet-900 bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-500 text-xl hover:brightness-110'
+                          : selectedGame === 'tower_defense'
+                            ? 'font-arcade border-teal-900 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-500 text-xl hover:brightness-110'
+                            : selectedGame === 'dungeon_crawl'
+                              ? 'font-arcade border-rose-900 bg-gradient-to-r from-rose-600 via-purple-600 to-amber-500 text-xl hover:brightness-110'
+                              : 'font-arcade border-indigo-900 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-xl hover:brightness-110'
                         : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
                     }`}
                   >
                     {playMode === 'game' &&
-                      (selectedGame === 'tower_defense' ? (
+                      (selectedGame === 'deck_builder' ? (
+                        <Layers className="h-6 w-6 text-amber-300" />
+                      ) : selectedGame === 'tower_defense' ? (
                         <ShieldCheck className="h-6 w-6 text-amber-300" />
                       ) : selectedGame === 'dungeon_crawl' ? (
                         <Swords className="h-6 w-6 text-amber-300" />
@@ -1392,11 +1511,13 @@ export function StudentExamView({
                       ))}
                     <span>
                       {playMode === 'game'
-                        ? selectedGame === 'tower_defense'
-                          ? '사이언스 디펜스 새 창으로 시작!'
-                          : selectedGame === 'dungeon_crawl'
-                            ? '사이언스 던전 새 창으로 시작!'
-                            : '사이언스 마블 새 창으로 시작!'
+                        ? selectedGame === 'deck_builder'
+                          ? '사이언스 덱빌더 새 창으로 시작!'
+                          : selectedGame === 'tower_defense'
+                            ? '사이언스 디펜스 새 창으로 시작!'
+                            : selectedGame === 'dungeon_crawl'
+                              ? '사이언스 던전 새 창으로 시작!'
+                              : '사이언스 마블 새 창으로 시작!'
                         : '시험 시작하기'}
                     </span>
                   </button>
@@ -1427,8 +1548,30 @@ export function StudentExamView({
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
+      setCompletedDeckSummary(null);
       setStep('info');
     };
+
+    if (playMode === 'game' && completedDeckSummary) {
+      return (
+        <DeckbuilderCompletionView
+          submission={submittedRecord}
+          summary={completedDeckSummary}
+          questions={questions}
+          examConfig={examConfig}
+          currentSetIndex={currentSetIndex}
+          currentDifficulty={currentDifficulty}
+          retryIds={activeRetryIds}
+          googleScriptUrl={googleScriptUrl}
+          accessCode={accessCodeInput}
+          errorMessage={errorMessage}
+          onStartNextSet={
+            currentSetIndex + 1 < examConfig.totalSets ? handleStartNextSet : undefined
+          }
+          onRestart={handleResetToStart}
+        />
+      );
+    }
 
     if (playMode === 'game' && completedTdSummary) {
       return (
@@ -1579,7 +1722,30 @@ export function StudentExamView({
   if (playMode === 'game') {
     return (
       <>
-        {selectedGame === 'tower_defense' ? (
+        {selectedGame === 'deck_builder' ? (
+          <DeckbuilderGame
+            key={`deck-set-${currentSetIndex}-${currentDifficulty}`}
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCodeInput}
+            className={className}
+            studentNumber={studentNumber}
+            studentName={studentName}
+            presetTitle={selectedPreset.title}
+            questions={questions}
+            examConfig={examConfig}
+            currentSetIndex={currentSetIndex}
+            currentDifficulty={currentDifficulty}
+            retryQuestionIds={activeRetryIds}
+            responses={responses}
+            setResponses={setResponses}
+            submitting={submitting}
+            onBlockedPaste={handleBlockedPaste}
+            onZoomImage={setZoomedImage}
+            onComplete={(summary) => {
+              void submitCurrentExam(true, undefined, undefined, undefined, summary);
+            }}
+          />
+        ) : selectedGame === 'tower_defense' ? (
           <TowerDefenseGame
             key={`td-set-${currentSetIndex}-${currentDifficulty}`}
             googleScriptUrl={googleScriptUrl}

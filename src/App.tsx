@@ -120,7 +120,10 @@ export function App() {
 
     const rawGame = params.get('game');
     const lockedStrategyGame: SelectedStrategyGame | undefined =
-      rawGame === 'dice_board' || rawGame === 'dungeon_crawl' || rawGame === 'tower_defense'
+      rawGame === 'dice_board' ||
+      rawGame === 'dungeon_crawl' ||
+      rawGame === 'tower_defense' ||
+      rawGame === 'deck_builder'
         ? rawGame
         : undefined;
 
