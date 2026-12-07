@@ -15,7 +15,6 @@ import {
   Volume2,
   VolumeX,
   XCircle,
-  Zap,
   ZoomIn,
 } from 'lucide-react';
 import { getUnitTitle } from '../data/curriculum';
@@ -318,7 +317,7 @@ export function GamifiedExamStage({
       gameSound.playShieldBlock();
       setFloatingPopup({
         key: Date.now(),
-        text: '🛡️ 방패 방어!',
+        text: '방패 방어 성공!',
         subtext: '점수 손실 0 · 콤보 보호 완료',
         tone: 'shield',
       });
@@ -365,11 +364,11 @@ export function GamifiedExamStage({
         key: Date.now(),
         text: `+${outcome.rpDelta} RP`,
         subtext: outcome.bossDefeated
-          ? '👑 단원 보스 격파 보너스!'
+          ? '단원 보스 격파 보너스!'
           : outcome.usedDoubleSurge
-            ? '⚡ 2배 피버 폭발!'
+            ? '2배 피버 폭발!'
             : outcome.usedConfidenceBoost
-              ? '🔥 확신 부스트 ×1.6 대성공!'
+              ? '확신 부스트 ×1.6 대성공!'
               : outcome.newCombo >= 3
                 ? `${outcome.newCombo}연속 콤보 (×${outcome.multiplier})`
                 : outcome.wasFocused
@@ -442,10 +441,14 @@ export function GamifiedExamStage({
       {/* Badge unlocked floating toast */}
       {badgeToast && (
         <div className="animate-game-pop fixed top-20 right-4 z-50 flex max-w-xs items-center gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 px-4 py-3 text-slate-900 shadow-2xl">
-          <span className="text-3xl">{badgeToast.icon}</span>
+          <img
+            src={badgeToast.iconImage}
+            alt={badgeToast.title}
+            className="h-12 w-12 shrink-0 rounded-full border-2 border-amber-400 bg-white object-cover shadow-md"
+          />
           <div className="min-w-0">
             <p className="text-[11px] font-extrabold tracking-wide text-amber-700">
-              🏅 새 업적 배지 획득!
+              새 업적 배지 획득!
             </p>
             <p className="font-arcade text-base text-slate-900">{badgeToast.title}</p>
             <p className="text-[11px] leading-snug text-slate-600">{badgeToast.description}</p>
@@ -468,11 +471,15 @@ export function GamifiedExamStage({
           <div className="flex min-w-0 items-center gap-2.5">
             <div
               onClick={onSecretLogoTap}
-              className={`flex items-center gap-1.5 rounded-xl bg-gradient-to-r px-3 py-1.5 text-xs font-black text-white shadow-md lg:text-sm ${
+              className={`flex items-center gap-2 rounded-xl bg-gradient-to-r px-3 py-1.5 text-xs font-black text-white shadow-md lg:text-sm ${
                 isBossStage && bossInfo ? bossInfo.gradient : theme.gradient
               }`}
             >
-              <span>{isBossStage ? '👑' : theme.emoji}</span>
+              <img
+                src={isBossStage && bossInfo ? bossInfo.iconImage : theme.iconImage}
+                alt={isBossStage && bossInfo ? bossInfo.name : theme.labName}
+                className="h-6 w-6 shrink-0 rounded-full border border-white/60 bg-white/90 object-cover shadow-xs"
+              />
               <span className="font-arcade truncate tracking-wide">
                 {isBossStage && bossInfo ? `BOSS · ${bossInfo.name}` : theme.labName}
               </span>
@@ -618,19 +625,23 @@ export function GamifiedExamStage({
                     setConfidenceBoost(next);
                     gameSound.playBoostToggle(next);
                   }}
-                  className={`arcade-btn-3d flex flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-b-4 px-2 py-2 text-center text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  className={`arcade-btn-3d flex items-center gap-2 rounded-xl border-2 border-b-4 px-2.5 py-2 text-left text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     confidenceBoost && isFocusedReady
                       ? 'border-amber-400 border-b-orange-600 bg-gradient-to-b from-amber-400/25 to-orange-500/25 text-amber-200'
                       : 'border-white/15 border-b-black/50 bg-white/10 text-slate-100 hover:bg-white/15'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1">
-                    <Flame className="h-3.5 w-3.5 text-orange-400" />
-                    확신 부스트
-                  </span>
-                  <span className="text-[10px] font-black text-amber-300">
-                    {!isFocusedReady ? '정독후 해금' : confidenceBoost ? 'ON ×1.6' : '×1.6 / -55%'}
-                  </span>
+                  <img
+                    src="images/textbook/u3_fusion_insulator.webp"
+                    alt="확신 부스트"
+                    className="h-8 w-8 shrink-0 rounded-full border border-amber-300/70 object-cover shadow-xs"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate leading-tight">확신 부스트</p>
+                    <p className="text-[10px] font-black text-amber-300">
+                      {!isFocusedReady ? '정독후 해금' : confidenceBoost ? 'ON ×1.6' : '×1.6 / -55%'}
+                    </p>
+                  </div>
                 </button>
 
                 <button
@@ -642,19 +653,23 @@ export function GamifiedExamStage({
                     if (next) gameSound.playShieldActivate();
                     else gameSound.playBoostToggle(false);
                   }}
-                  className={`arcade-btn-3d flex flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-b-4 px-2 py-2 text-center text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  className={`arcade-btn-3d flex items-center gap-2 rounded-xl border-2 border-b-4 px-2.5 py-2 text-left text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     useShieldGuard
                       ? 'border-cyan-400 border-b-blue-600 bg-cyan-500/25 text-cyan-100'
                       : 'border-white/15 border-b-black/50 bg-white/10 text-slate-100 hover:bg-white/15'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1">
-                    <Shield className="h-3.5 w-3.5 text-cyan-300" />
-                    에너지 방패
-                  </span>
-                  <span className="text-[10px] font-black text-cyan-200">
-                    {useShieldGuard ? '가동 중' : `보유 ${gameState.shieldGuardCharges}개`}
-                  </span>
+                  <img
+                    src="images/textbook/u3_diy_insulator.webp"
+                    alt="에너지 방패"
+                    className="h-8 w-8 shrink-0 rounded-full border border-cyan-300/70 object-cover shadow-xs"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate leading-tight">에너지 방패</p>
+                    <p className="text-[10px] font-black text-cyan-200">
+                      {useShieldGuard ? '가동 중' : `보유 ${gameState.shieldGuardCharges}개`}
+                    </p>
+                  </div>
                 </button>
 
                 <button
@@ -665,19 +680,23 @@ export function GamifiedExamStage({
                     setUseDoubleSurge(next);
                     gameSound.playBoostToggle(next);
                   }}
-                  className={`arcade-btn-3d flex flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-b-4 px-2 py-2 text-center text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  className={`arcade-btn-3d flex items-center gap-2 rounded-xl border-2 border-b-4 px-2.5 py-2 text-left text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     useDoubleSurge
                       ? 'border-violet-400 border-b-purple-700 bg-violet-500/30 text-violet-100'
                       : 'border-white/15 border-b-black/50 bg-white/10 text-slate-100 hover:bg-white/15'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1">
-                    <Zap className="h-3.5 w-3.5 text-violet-300" />
-                    2배 피버권
-                  </span>
-                  <span className="text-[10px] font-black text-violet-200">
-                    {useDoubleSurge ? 'ON ×2' : `보유 ${gameState.doubleSurgeCharges}개`}
-                  </span>
+                  <img
+                    src="images/textbook/u3_thermal_camera.webp"
+                    alt="2배 피버권"
+                    className="h-8 w-8 shrink-0 rounded-full border border-violet-300/70 object-cover shadow-xs"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate leading-tight">2배 피버권</p>
+                    <p className="text-[10px] font-black text-violet-200">
+                      {useDoubleSurge ? 'ON ×2' : `보유 ${gameState.doubleSurgeCharges}개`}
+                    </p>
+                  </div>
                 </button>
               </div>
 
@@ -733,7 +752,7 @@ export function GamifiedExamStage({
                   }`}
                 >
                   {currentOutcome.shieldBlocked
-                    ? '🛡️ 0 RP'
+                    ? '방어 · 0 RP'
                     : currentOutcome.rpDelta >= 0
                       ? `+${currentOutcome.rpDelta.toLocaleString()} RP`
                       : `${currentOutcome.rpDelta.toLocaleString()} RP`}
@@ -748,27 +767,27 @@ export function GamifiedExamStage({
                   </span>
                   {currentOutcome.focusBonus > 0 && (
                     <span className="rounded-lg bg-sky-500/20 px-2 py-0.5 text-sky-200">
-                      ✨ 정독 +{currentOutcome.focusBonus}
+                      정독 +{currentOutcome.focusBonus}
                     </span>
                   )}
                   {currentOutcome.usedConfidenceBoost && (
                     <span className="rounded-lg bg-amber-500/25 px-2 py-0.5 text-amber-200">
-                      🔥 확신 ×1.6
+                      확신 ×1.6
                     </span>
                   )}
                   {currentOutcome.usedDoubleSurge && (
                     <span className="rounded-lg bg-violet-500/25 px-2 py-0.5 text-violet-200">
-                      ⚡ 2배 피버
+                      2배 피버
                     </span>
                   )}
                   {currentOutcome.bossBonus ? (
                     <span className="rounded-lg bg-rose-500/25 px-2 py-0.5 text-rose-200">
-                      👑 보스 +{currentOutcome.bossBonus}
+                      보스 +{currentOutcome.bossBonus}
                     </span>
                   ) : null}
                   {currentOutcome.shieldDelta > 0 && (
                     <span className="rounded-lg bg-teal-500/25 px-2 py-0.5 text-teal-200">
-                      🛡️ 코어 +1
+                      코어 +1
                     </span>
                   )}
                 </div>
@@ -778,9 +797,9 @@ export function GamifiedExamStage({
                 <div className="flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 px-3 py-2 text-xs font-bold text-amber-100">
                   <Trophy className="h-4 w-4 shrink-0 text-amber-300" />
                   <span>
-                    🎉 {currentOutcome.unitCleared.unitNumber}단원 클리어! (+
+                    {currentOutcome.unitCleared.unitNumber}단원 연구 미션 클리어! (+
                     {currentOutcome.unitCleared.bonusRp} RP
-                    {currentOutcome.unitCleared.perfect ? ' · 💎 무결점' : ''})
+                    {currentOutcome.unitCleared.perfect ? ' · 무결점' : ''})
                   </span>
                 </div>
               )}
@@ -838,7 +857,7 @@ export function GamifiedExamStage({
                         : 'bg-slate-900'
                     }`}
                   >
-                    {isBossStage ? `👑 BOSS Q${currentIndex + 1}` : `Q${currentIndex + 1}`}
+                    {isBossStage ? `BOSS Q${currentIndex + 1}` : `Q${currentIndex + 1}`}
                   </span>
                   <span
                     className={`rounded-xl px-2.5 py-1 text-xs font-bold ${theme.badgeBg} ${theme.badgeText}`}
@@ -868,10 +887,10 @@ export function GamifiedExamStage({
                       }`}
                     >
                       {isFocusedReady
-                        ? '✨ 정독 완료 (+50 RP)'
+                        ? '정독 완료 (+50 RP)'
                         : isStillRushing
-                          ? '📖 문제를 끝까지 정독하세요'
-                          : `🔍 정독 ${Math.max(1, timingRules.focusSeconds - elapsedSeconds)}초 전`}
+                          ? '문제를 끝까지 정독하세요'
+                          : `정독 ${Math.max(1, timingRules.focusSeconds - elapsedSeconds)}초 전`}
                     </span>
                     <span className="font-mono text-[11px] font-black text-slate-500">
                       {focusPercent}%
@@ -1107,9 +1126,16 @@ export function GamifiedExamStage({
 
               {/* Post-Answer Science Learning Note */}
               {currentOutcome && currentQuestion.explanation && (
-                <div className="animate-game-pop rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-xs leading-relaxed text-slate-800 lg:text-sm">
-                  <span className="font-extrabold text-blue-700">🔬 과학 핵심 노트: </span>
-                  {currentQuestion.explanation}
+                <div className="animate-game-pop flex items-start gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/75 px-4 py-3 text-xs leading-relaxed text-slate-800 lg:text-sm">
+                  <img
+                    src={theme.iconImage}
+                    alt="과학 핵심 노트"
+                    className="mt-0.5 h-6 w-6 shrink-0 rounded-full border border-blue-200 bg-white object-cover"
+                  />
+                  <p>
+                    <span className="font-extrabold text-blue-700">과학 핵심 노트: </span>
+                    {currentQuestion.explanation}
+                  </p>
                 </div>
               )}
             </div>
@@ -1137,7 +1163,7 @@ export function GamifiedExamStage({
                     : isStillRushing
                       ? `조금만 더 읽어볼까요? 그래도 ${arcadeTheme.actionVerb}`
                       : isBossStage
-                        ? `👑 보스 격파 · ${arcadeTheme.actionVerb}`
+                        ? `보스 격파 · ${arcadeTheme.actionVerb}`
                         : `정답 확정 · ${arcadeTheme.actionVerb}`}
                 </button>
               ) : (
@@ -1154,7 +1180,7 @@ export function GamifiedExamStage({
                   {isLastQuestion ? (
                     <>
                       <Send className="h-5 w-5" />
-                      {submitting ? '제출하는 중...' : '최종 제출하고 탐험 카드 받기 🏆'}
+                      {submitting ? '제출하는 중...' : '최종 제출하고 탐험 카드 받기'}
                     </>
                   ) : (
                     <>
@@ -1237,8 +1263,12 @@ export function GamifiedCompletionView({
                 alt="교과서 캐릭터"
                 className="animate-arcade-bob h-20 w-auto object-contain drop-shadow-xl lg:h-24"
               />
-              <div className="flex h-22 w-22 items-center justify-center rounded-3xl border-2 border-white/50 bg-white/25 text-5xl shadow-inner backdrop-blur-xs">
-                {rank.emoji}
+              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-3xl border-2 border-white/70 bg-white/90 p-1.5 shadow-xl">
+                <img
+                  src={rank.iconImage}
+                  alt={rank.title}
+                  className="h-full w-full object-contain drop-shadow-sm"
+                />
               </div>
               <img
                 src={arcadeTheme.partnerImage}
@@ -1247,8 +1277,13 @@ export function GamifiedCompletionView({
                 style={{ animationDelay: '0.3s' }}
               />
             </div>
-            <span className="relative z-10 mt-4 inline-block rounded-full bg-black/30 px-4 py-1 text-xs font-black tracking-wider">
-              {arcadeTheme.badgeEmoji} {arcadeTheme.name} · RANK {rank.grade}
+            <span className="relative z-10 mt-4 inline-flex items-center gap-1.5 rounded-full bg-black/30 px-4 py-1 text-xs font-black tracking-wider">
+              <img
+                src={arcadeTheme.iconImage}
+                alt={arcadeTheme.name}
+                className="h-4 w-4 rounded-full bg-white/80 object-contain"
+              />
+              {arcadeTheme.name} · RANK {rank.grade}
             </span>
             <h2 className="font-arcade relative z-10 mt-2 text-3xl lg:text-4xl">{rank.title}</h2>
             <p className="relative z-10 mt-1.5 max-w-sm text-xs leading-relaxed text-white/95 lg:text-sm">
@@ -1270,8 +1305,9 @@ export function GamifiedCompletionView({
               <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                   <p className="text-[11px] font-bold text-slate-500">최고 콤보</p>
-                  <p className="mt-1 font-mono text-2xl font-black text-amber-600">
-                    🔥 {gameState.maxCombo}
+                  <p className="mt-1 inline-flex items-center justify-center gap-1 font-mono text-2xl font-black text-amber-600">
+                    <Flame className="h-5 w-5 text-amber-500" />
+                    {gameState.maxCombo}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
@@ -1280,8 +1316,9 @@ export function GamifiedCompletionView({
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                   <p className="text-[11px] font-bold text-slate-500">보스 격파</p>
-                  <p className="mt-1 font-mono text-2xl font-black text-rose-600">
-                    👑 {gameState.bossesDefeated}/3
+                  <p className="mt-1 inline-flex items-center justify-center gap-1 font-mono text-2xl font-black text-rose-600">
+                    <Crown className="h-5 w-5 text-rose-500" />
+                    {gameState.bossesDefeated}/3
                   </p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
@@ -1302,9 +1339,13 @@ export function GamifiedCompletionView({
                     {unlockedBadges.map((b) => (
                       <div
                         key={b.id}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs"
+                        className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 shadow-2xs"
                       >
-                        <span>{b.icon}</span>
+                        <img
+                          src={b.iconImage}
+                          alt={b.title}
+                          className="h-6 w-6 rounded-full border border-amber-300 object-cover"
+                        />
                         <span>{b.title}</span>
                       </div>
                     ))}

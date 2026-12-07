@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Crown, Flame, Music, Rocket, Shield, Sparkles, Zap } from 'lucide-react';
+import { CheckCircle2, Crown, Flame, Music, Rocket, Shield, Sparkles, Zap } from 'lucide-react';
 import {
   GAME_THEMES,
   getCharacterDialogue,
@@ -364,11 +364,18 @@ export function getImmersiveBackdropImage(
   return 'images/game/bg_unit3_fire.webp';
 }
 
-const UNIT_OBSTACLES: Record<number, { icon: string; label: string }> = {
-  1: { icon: '🪨', label: '자갈·모래 언덕' },
-  2: { icon: '⛈️', label: '먹구름 장벽' },
-  3: { icon: '🌋', label: '열에너지 함정' },
+const UNIT_OBSTACLES: Record<number, { image: string; label: string }> = {
+  1: { image: 'images/textbook/u1_gravel_sand_real.webp', label: '자갈·모래 언덕' },
+  2: { image: 'images/textbook/u2_weather_rain_street.webp', label: '먹구름 장벽' },
+  3: { image: 'images/textbook/u3_fusion_insulator.webp', label: '열에너지 함정' },
 };
+
+const RHYTHM_NOTE_SPRITES = [
+  { src: 'images/game/char_sieve.webp', alt: '체 노트' },
+  { src: 'images/game/char_juice.webp', alt: '주스 노트' },
+  { src: 'images/game/prop_thermometer.webp', alt: '온도계 노트' },
+  { src: 'images/game/char_bird.webp', alt: '새 노트' },
+];
 
 const UNIT_BLOCK_COLORS: Record<number, string> = {
   1: 'from-indigo-500 to-cyan-500 border-cyan-200',
@@ -431,60 +438,60 @@ export function OneButtonGameArena({
     if (!currentOutcome) {
       if (isBossStage) {
         return {
-          text: `👑 BOSS · +${boss?.rewardRp ?? 250} RP`,
+          text: `BOSS · +${boss?.rewardRp ?? 250} RP`,
           cls: 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow-md',
         };
       }
       if (confidenceBoost) {
         return {
-          text: '🔥 확신 ×1.6 장전!',
+          text: '확신 ×1.6 장전!',
           cls: 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-md',
         };
       }
       if (isFocusedReady) {
         return {
-          text: `✨ ${theme.actionVerb} 준비 완료`,
+          text: `${theme.actionVerb} 준비 완료`,
           cls: 'bg-emerald-500/95 text-white',
         };
       }
       if (isStillRushing) {
         return {
-          text: '📖 문제 정독 중...',
+          text: '문제 정독 중...',
           cls: 'bg-amber-500/95 text-white',
         };
       }
       return {
-        text: '🔍 핵심 단서 파악 중...',
+        text: '핵심 단서 파악 중...',
         cls: 'bg-slate-900/75 text-white',
       };
     }
 
     if (isShieldBlocked) {
       return {
-        text: '🛡️ 방패로 콤보 보호!',
+        text: '방패로 콤보 보호!',
         cls: 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg',
       };
     }
     if (isFail) {
       return {
-        text: `❌ ${theme.failActionText}`,
+        text: theme.failActionText,
         cls: 'bg-rose-600 text-white shadow-lg',
       };
     }
     if (isRushedOk) {
       return {
-        text: '⚡ 성급한 동작! 다음엔 정독해 보세요',
+        text: '성급한 동작! 다음엔 정독해 보세요',
         cls: 'bg-amber-500 text-white',
       };
     }
     if (currentOutcome.bossDefeated) {
       return {
-        text: `👑 BOSS K.O.!! 격파!`,
+        text: 'BOSS K.O.! 단원 보스 격파!',
         cls: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-lg',
       };
     }
     return {
-      text: `🎉 ${theme.successActionText}`,
+      text: theme.successActionText,
       cls: 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg',
     };
   }, [
@@ -514,11 +521,14 @@ export function OneButtonGameArena({
 
   const bossHeaderStrip = boss && (
     <div className="relative z-10 mx-3.5 mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-rose-300/50 bg-black/60 px-3 py-1.5 backdrop-blur-xs">
-      <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
-        <Crown className="h-4 w-4 text-amber-400" />
-        <span className="truncate">
-          {boss.emoji} {boss.name}
-        </span>
+      <div className="flex items-center gap-2 text-xs font-black text-amber-200">
+        <img
+          src={boss.iconImage}
+          alt={boss.name}
+          className="h-7 w-7 shrink-0 rounded-full border border-amber-300/80 object-cover shadow-sm"
+        />
+        <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+        <span className="truncate">{boss.name}</span>
       </div>
       <div className="flex flex-1 items-center gap-2">
         <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-800 ring-1 ring-white/25">
@@ -540,13 +550,15 @@ export function OneButtonGameArena({
   const activePowerPills = !currentOutcome && (useShieldGuard || useDoubleSurge || confidenceBoost) && (
     <div className="pointer-events-none absolute bottom-16 left-3.5 z-20 flex flex-wrap gap-1.5">
       {confidenceBoost && (
-        <span className="rounded-full bg-gradient-to-r from-amber-500 to-rose-500 px-3 py-1 text-xs font-black text-white shadow-md">
-          🔥 확신 ×1.6
+        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 px-3 py-1 text-xs font-black text-white shadow-md">
+          <Flame className="h-3.5 w-3.5" />
+          확신 ×1.6
         </span>
       )}
       {useDoubleSurge && (
-        <span className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-3 py-1 text-xs font-black text-white shadow-md">
-          ⚡ 2배 피버
+        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-3 py-1 text-xs font-black text-white shadow-md">
+          <Zap className="h-3.5 w-3.5" />
+          2배 피버
         </span>
       )}
       {useShieldGuard && (
@@ -570,8 +582,13 @@ export function OneButtonGameArena({
           “{speechText}”
         </p>
       </div>
-      <span className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-200">
-        {theme.badgeEmoji} {theme.shortName}
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-200">
+        <img
+          src={theme.iconImage}
+          alt={theme.shortName}
+          className="h-4 w-4 rounded-full bg-white/20 object-contain"
+        />
+        {theme.shortName}
       </span>
     </div>
   );
@@ -698,10 +715,10 @@ export function OneButtonGameArena({
                   className="font-arcade animate-game-pop mb-1.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 px-4 py-1 text-base font-black text-slate-950 shadow-lg"
                 >
                   {currentOutcome?.bossDefeated
-                    ? '👑 BOSS K.O.!!'
+                    ? 'BOSS K.O.!'
                     : currentOutcome?.wasFocused
-                      ? '✨ PERFECT BEAT!!'
-                      : '🎵 GREAT HIT!'}
+                      ? 'PERFECT BEAT!'
+                      : 'GREAT HIT!'}
                 </div>
               )}
               {isFail && (
@@ -709,7 +726,7 @@ export function OneButtonGameArena({
                   key={`judge-fail-${actionSeq}`}
                   className="font-arcade animate-game-pop mb-1.5 rounded-full bg-rose-600 px-4 py-1 text-base font-black text-white shadow-lg"
                 >
-                  💫 MISS!
+                  MISS!
                 </div>
               )}
               <img
@@ -755,7 +772,7 @@ export function OneButtonGameArena({
                         : 'border-fuchsia-400 bg-fuchsia-500/20 text-fuchsia-200'
                 }`}
               >
-                <span className="text-sm">♪</span>
+                <Music className="h-4 w-4" />
                 {isSuccess && (
                   <span
                     key={`ring-${actionSeq}`}
@@ -765,22 +782,26 @@ export function OneButtonGameArena({
               </div>
 
               {!isFail &&
-                ['🧪', '🎵', '⚡', '🌟'].map((sym, idx) => (
+                RHYTHM_NOTE_SPRITES.map((sprite, idx) => (
                   <span
-                    key={idx}
-                    className="animate-arcade-note absolute top-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-400 to-cyan-400 text-sm shadow-md"
+                    key={sprite.src}
+                    className="animate-arcade-note absolute top-1/2 flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-white/60 bg-gradient-to-br from-fuchsia-500/80 to-cyan-400/80 p-0.5 shadow-md"
                     style={{
                       animationDelay: `${idx * 0.6}s`,
                       animationDuration: isFever ? '1.65s' : '2.3s',
                     }}
                   >
-                    {sym}
+                    <img
+                      src={sprite.src}
+                      alt={sprite.alt}
+                      className="h-full w-full object-contain drop-shadow-xs"
+                    />
                   </span>
                 ))}
 
               {isFail && (
                 <div className="flex h-full items-center justify-center text-xs font-extrabold text-rose-300">
-                  ⚡ 음 이탈! 다음 문항을 정확히 풀어 리듬을 되살리세요!
+                  음 이탈! 다음 문항을 정확히 풀어 리듬을 되살리세요!
                 </div>
               )}
             </div>
@@ -795,7 +816,7 @@ export function OneButtonGameArena({
   if (themeId === 'jump') {
     const obstacle =
       isBossStage && boss
-        ? { icon: boss.emoji, label: boss.name }
+        ? { image: boss.iconImage, label: boss.name }
         : (UNIT_OBSTACLES[unitNumber] ?? UNIT_OBSTACLES[1]);
     const progressPct = Math.min(
       100,
@@ -865,7 +886,7 @@ export function OneButtonGameArena({
                   key={`jump-pop-${actionSeq}`}
                   className="font-arcade animate-game-pop mb-1.5 rounded-full bg-emerald-400 px-4 py-1 text-sm font-black text-slate-950 shadow-md"
                 >
-                  {currentOutcome?.bossDefeated ? '👑 보스 돌파!!' : '⚡ SUPER JUMP!'}
+                  {currentOutcome?.bossDefeated ? '보스 돌파!' : 'SUPER JUMP!'}
                 </span>
               )}
               {isFail && (
@@ -873,7 +894,7 @@ export function OneButtonGameArena({
                   key={`bonk-pop-${actionSeq}`}
                   className="font-arcade animate-game-pop mb-1.5 rounded-full bg-rose-600 px-4 py-1 text-sm font-black text-white shadow-md"
                 >
-                  💫 쿵! 점프 불발
+                  점프 불발!
                 </span>
               )}
               <img
@@ -892,17 +913,28 @@ export function OneButtonGameArena({
 
             <div className="flex flex-col items-center">
               <div
-                className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 text-4xl shadow-xl backdrop-blur-xs transition-all lg:h-24 lg:w-24 lg:text-5xl ${
+                className={`relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 shadow-xl backdrop-blur-xs transition-all lg:h-24 lg:w-24 ${
                   isSuccess
-                    ? 'scale-90 border-emerald-300/60 bg-emerald-500/30 opacity-60'
+                    ? 'scale-90 border-emerald-300 bg-emerald-900/50'
                     : isBossStage
-                      ? 'border-amber-300 bg-rose-600/80 shadow-rose-500/45'
+                      ? 'border-amber-300 ring-2 ring-rose-500/80'
                       : isFail
-                        ? 'scale-110 border-rose-400 bg-rose-600/70'
-                        : 'border-white/50 bg-slate-900/60'
+                        ? 'scale-110 border-rose-400 ring-2 ring-rose-500/70'
+                        : 'border-white/70 bg-slate-900/60'
                 }`}
               >
-                {isSuccess ? '✅' : obstacle.icon}
+                <img
+                  src={obstacle.image}
+                  alt={obstacle.label}
+                  className={`h-full w-full object-cover transition-all ${
+                    isSuccess ? 'opacity-45 grayscale' : 'opacity-95'
+                  }`}
+                />
+                {isSuccess && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-emerald-500/35">
+                    <CheckCircle2 className="h-10 w-10 text-white drop-shadow-md" />
+                  </div>
+                )}
               </div>
               <span className="mt-1.5 rounded-lg bg-black/65 px-2.5 py-0.5 text-[11px] font-bold text-white">
                 {isSuccess ? '돌파 완료!' : obstacle.label}
@@ -919,7 +951,7 @@ export function OneButtonGameArena({
                   style={{ width: `${Math.max(5, progressPct)}%` }}
                 />
               </div>
-              <span>🏁 {totalStages}단계</span>
+              <span>GOAL {totalStages}단계</span>
             </div>
           </div>
         </div>
@@ -1007,7 +1039,7 @@ export function OneButtonGameArena({
                       : (UNIT_BLOCK_COLORS[unitNumber] ?? UNIT_BLOCK_COLORS[1])
                   }`}
                 >
-                  {isBossStage ? `👑 보스 코어 블록` : `${towerFloors + 1}층 블록`}
+                  {isBossStage ? '보스 코어 블록' : `${towerFloors + 1}층 블록`}
                 </div>
               </div>
             )}
@@ -1017,7 +1049,7 @@ export function OneButtonGameArena({
                 key={`tumble-${actionSeq}`}
                 className="animate-arcade-tumble mb-1 flex h-8 w-32 items-center justify-center rounded-xl border-2 border-rose-200 bg-rose-600 text-xs font-black text-white shadow-lg"
               >
-                💥 미끄덩!
+                미끄덩!
               </div>
             )}
 
@@ -1035,7 +1067,7 @@ export function OneButtonGameArena({
                   >
                     <span>{floorNum}F</span>
                     <span>
-                      {floorNum === towerFloors && isSuccess ? '✨ STACK!' : 'SCIENCE LAB'}
+                      {floorNum === towerFloors && isSuccess ? 'STACK UP!' : 'SCIENCE LAB'}
                     </span>
                   </div>
                 );
@@ -1102,7 +1134,7 @@ export function OneButtonGameArena({
             }`}
           />
           <span className="mt-1 rounded-lg bg-black/65 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
-            열에너지 {isFail ? '급락!' : isFever ? 'MAX 🔥' : '충전 중'}
+            열에너지 {isFail ? '급락!' : isFever ? 'MAX 피버' : '충전 중'}
           </span>
         </div>
 
@@ -1158,7 +1190,7 @@ export function OneButtonGameArena({
 
             {isFail ? (
               <div className="mt-2 flex items-center gap-1 rounded-full bg-slate-700/90 px-3.5 py-1 text-xs font-black text-slate-200">
-                <span>💨 푸식... 엔진 불발!</span>
+                <span>엔진 불발!</span>
               </div>
             ) : (
               <div className="mt-0.5 flex items-start gap-2.5">
@@ -1191,7 +1223,7 @@ export function OneButtonGameArena({
                 style={{ width: `${Math.max(4, altitudePct)}%` }}
               />
             </div>
-            <span>🛰️ 200km</span>
+            <span>우주정거장 200km</span>
           </div>
         </div>
       </div>

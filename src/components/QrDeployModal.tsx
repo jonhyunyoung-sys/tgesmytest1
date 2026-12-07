@@ -418,7 +418,14 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
                       }`}
                     >
-                      {t.badgeEmoji} {t.shortName}
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <img
+                          src={t.iconImage}
+                          alt={t.shortName}
+                          className="h-4 w-4 rounded-full bg-white/90 object-contain"
+                        />
+                        {t.shortName}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -522,9 +529,9 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
               >
                 {playMode === 'game'
                   ? gameThemeChoice === 'student_choice'
-                    ? '🎮 게임 모드 (4종 자유선택)'
-                    : `${GAME_THEMES[gameThemeChoice].badgeEmoji} ${GAME_THEMES[gameThemeChoice].name}`
-                  : '📝 일반 평가 모드'}
+                    ? '게임 모드 (4종 자유선택)'
+                    : `${GAME_THEMES[gameThemeChoice].name}`
+                  : '일반 평가 모드'}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
                 <KeyRound className="h-3 w-3" />

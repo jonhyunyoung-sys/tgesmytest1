@@ -522,11 +522,16 @@ export function StudentExamView({
                     <div className="mb-2.5 flex items-center justify-between">
                       <p className="text-xs font-extrabold text-slate-800 lg:text-sm">
                         {lockedGameTheme
-                          ? '🎮 선생님이 지정한 게임 테마'
-                          : '🎮 원버튼 게임 테마를 골라 보세요!'}
+                          ? '선생님이 지정한 게임 테마'
+                          : '원버튼 게임 테마를 골라 보세요!'}
                       </p>
-                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-                        {activeThemeMeta.badgeEmoji} {activeThemeMeta.shortName}
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
+                        <img
+                          src={activeThemeMeta.iconImage}
+                          alt={activeThemeMeta.shortName}
+                          className="h-4 w-4 rounded-full bg-white object-contain"
+                        />
+                        {activeThemeMeta.shortName}
                       </span>
                     </div>
 
@@ -562,8 +567,13 @@ export function StudentExamView({
                                 className="absolute right-2 bottom-1 h-20 w-auto object-contain drop-shadow-md transition-transform group-hover:-translate-y-1"
                               />
                               <div className="relative z-10 p-2.5 text-white">
-                                <span className="inline-block rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
-                                  {t.badgeEmoji} {t.shortName}
+                                <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
+                                  <img
+                                    src={t.iconImage}
+                                    alt={t.shortName}
+                                    className="h-3.5 w-3.5 rounded-full bg-white/90 object-contain"
+                                  />
+                                  {t.shortName}
                                 </span>
                                 <p className="font-arcade mt-1 text-base drop-shadow-xs">
                                   {t.name}
@@ -586,18 +596,39 @@ export function StudentExamView({
                       <Sparkles className="h-4 w-4 text-amber-600" />
                       집중 미션 핵심 규칙
                     </p>
-                    <ul className="space-y-1 leading-relaxed font-medium text-amber-950/90">
-                      <li>
-                        💎 <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
-                        <strong>×2.5배 피버</strong> + <strong>👑 단원 보스전</strong> 돌파!
+                    <ul className="space-y-1.5 leading-relaxed font-medium text-amber-950/90">
+                      <li className="flex items-start gap-2">
+                        <img
+                          src="images/game/char_sieve.webp"
+                          alt="탐구 에너지"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full bg-white object-contain"
+                        />
+                        <span>
+                          <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
+                          <strong>×2.5배 피버</strong> + <strong>단원 보스전</strong> 돌파!
+                        </span>
                       </li>
-                      <li>
-                        🔥 <strong>확신 부스트(×1.6) · 🛡️ 에너지 방패 · ⚡ 2배 피버권</strong>으로
-                        S랭크 홀로그램 카드를 노려 보세요!
+                      <li className="flex items-start gap-2">
+                        <img
+                          src="images/textbook/u3_diy_insulator.webp"
+                          alt="전략 파워업"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full object-cover"
+                        />
+                        <span>
+                          <strong>확신 부스트(×1.6) · 에너지 방패 · 2배 피버권</strong>으로 S랭크
+                          홀로그램 카드를 노려 보세요!
+                        </span>
                       </li>
-                      <li>
-                        💥 <strong>찍기·오답 시 동작 불발 + 치명적 점수 손실(-35% ~ -55%)</strong>{' '}
-                        (빨리 푸는 보너스는 없으니 천천히 정독하세요!)
+                      <li className="flex items-start gap-2">
+                        <img
+                          src="images/textbook/u3_fusion_insulator.webp"
+                          alt="오답 주의"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full object-cover"
+                        />
+                        <span>
+                          <strong>찍기·오답 시 동작 불발 + 치명적 점수 손실(-35% ~ -55%)</strong>{' '}
+                          (빨리 푸는 보너스는 없으니 천천히 정독하세요!)
+                        </span>
                       </li>
                     </ul>
                   </div>
@@ -781,15 +812,24 @@ export function StudentExamView({
 
                   <button
                     type="submit"
-                    className={`arcade-btn-3d w-full rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
+                    className={`arcade-btn-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
                       playMode === 'game'
                         ? `font-arcade border-black/30 bg-gradient-to-r text-xl ${activeThemeMeta.accentGradient} hover:brightness-110`
                         : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
                     }`}
                   >
-                    {playMode === 'game'
-                      ? `${activeThemeMeta.badgeEmoji} ${activeThemeMeta.name} 시작하기!`
-                      : '시험 시작하기'}
+                    {playMode === 'game' && (
+                      <img
+                        src={activeThemeMeta.iconImage}
+                        alt={activeThemeMeta.shortName}
+                        className="h-7 w-7 rounded-full border border-white/60 bg-white/90 object-contain p-0.5"
+                      />
+                    )}
+                    <span>
+                      {playMode === 'game'
+                        ? `${activeThemeMeta.name} 시작하기!`
+                        : '시험 시작하기'}
+                    </span>
                   </button>
                 </form>
               </div>
