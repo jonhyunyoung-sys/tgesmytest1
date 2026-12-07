@@ -53,6 +53,11 @@ import {
   DungeonCrawlerGame,
   type DungeonCompletionPayload,
 } from './DungeonCrawlerGame';
+import {
+  TowerDefenseCompletionView,
+  TowerDefenseGame,
+  type TdCompletionPayload,
+} from './TowerDefenseGame';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
 import {
   saveDiceWindowSession,
@@ -113,6 +118,8 @@ export function StudentExamView({
     useState<DiceBoardCompletionPayload | null>(null);
   const [completedDungeonSummary, setCompletedDungeonSummary] =
     useState<DungeonCompletionPayload | null>(null);
+  const [completedTdSummary, setCompletedTdSummary] =
+    useState<TdCompletionPayload | null>(null);
   const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
@@ -384,6 +391,7 @@ export function StudentExamView({
     setResponses({});
     setCompletedBoardSummary(null);
     setCompletedDungeonSummary(null);
+    setCompletedTdSummary(null);
     setSubmittedRecord(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
@@ -403,7 +411,8 @@ export function StudentExamView({
   const submitCurrentExam = async (
     skipUnansweredConfirm = false,
     boardSummary?: DiceBoardCompletionPayload,
-    dungeonSummary?: DungeonCompletionPayload
+    dungeonSummary?: DungeonCompletionPayload,
+    tdSummary?: TdCompletionPayload
   ) => {
     if (!skipUnansweredConfirm) {
       const unanswered = questions.filter((q) => {
@@ -425,9 +434,15 @@ export function StudentExamView({
     if (boardSummary) {
       setCompletedBoardSummary(boardSummary);
       setCompletedDungeonSummary(null);
+      setCompletedTdSummary(null);
     } else if (dungeonSummary) {
       setCompletedDungeonSummary(dungeonSummary);
       setCompletedBoardSummary(null);
+      setCompletedTdSummary(null);
+    } else if (tdSummary) {
+      setCompletedTdSummary(tdSummary);
+      setCompletedBoardSummary(null);
+      setCompletedDungeonSummary(null);
     }
 
     const graded = gradeSubmission(questions, responses, {
@@ -466,7 +481,16 @@ export function StudentExamView({
             rankGrade: dungeonSummary.rankGrade,
             focusRate: dungeonSummary.focusRate,
           }
-        : undefined;
+        : tdSummary
+          ? {
+              rp: tdSummary.score,
+              maxCombo: tdSummary.maxStreak,
+              bossesDefeated: tdSummary.bossesDefeated,
+              themeId: 'tower_defense' as const,
+              rankGrade: tdSummary.rankGrade,
+              focusRate: tdSummary.focusRate,
+            }
+          : undefined;
 
     const submission: Submission = {
       submissionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -517,7 +541,13 @@ export function StudentExamView({
           <Dices className="h-9 w-9" />
         </div>
         <h2 className="font-arcade text-2xl text-slate-900">
-          새 창에서 {selectedGame === 'dungeon_crawl' ? '사이언스 던전' : '사이언스 마블'}이 열렸습니다!
+          새 창에서{' '}
+          {selectedGame === 'tower_defense'
+            ? '사이언스 디펜스'
+            : selectedGame === 'dungeon_crawl'
+              ? '사이언스 던전'
+              : '사이언스 마블'}
+          이(가) 열렸습니다!
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
           <strong>
@@ -525,7 +555,11 @@ export function StudentExamView({
           </strong>{' '}
           학생의{' '}
           <strong>
-            {selectedGame === 'dungeon_crawl' ? '던전크롤 RPG 창' : '주사위 보드게임 창'}
+            {selectedGame === 'tower_defense'
+              ? '타워 디펜스 전략 게임 창'
+              : selectedGame === 'dungeon_crawl'
+                ? '던전크롤 RPG 창'
+                : '주사위 보드게임 창'}
           </strong>
           이 별도로 실행되었습니다.
           <br />
@@ -767,7 +801,12 @@ export function StudentExamView({
                           : '원하는 전략 게임을 골라 보세요! (새 창 실행)'}
                       </p>
                       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-black text-indigo-900">
-                        {selectedGame === 'dungeon_crawl' ? (
+                        {selectedGame === 'tower_defense' ? (
+                          <>
+                            <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                            사이언스 디펜스
+                          </>
+                        ) : selectedGame === 'dungeon_crawl' ? (
                           <>
                             <Swords className="h-3.5 w-3.5 text-rose-600" />
                             사이언스 던전
@@ -781,7 +820,7 @@ export function StudentExamView({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {/* GAME #1: 사이언스 마블 */}
                       {(!lockedStrategyGame || lockedStrategyGame === 'dice_board') && (
                         <button
@@ -792,7 +831,7 @@ export function StudentExamView({
                             selectedGame === 'dice_board'
                               ? 'border-indigo-500 ring-2 ring-amber-300 shadow-lg'
                               : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
-                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
+                          } ${lockedStrategyGame ? 'sm:col-span-3' : ''}`}
                         >
                           <div className="relative h-32 w-full overflow-hidden bg-slate-900">
                             <img
@@ -804,15 +843,15 @@ export function StudentExamView({
                             <img
                               src="images/game/char_jump_duo.webp"
                               alt="주사위 말"
-                              className="absolute right-2 bottom-1 h-24 w-auto object-contain drop-shadow-lg"
+                              className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
-                            <div className="relative z-10 p-3 text-white">
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
-                                GAME #1 · 주사위 보드
+                            <div className="relative z-10 p-2.5 text-white">
+                              <span className="inline-flex rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                #1 주사위 보드
                               </span>
-                              <p className="font-arcade mt-1.5 text-lg">사이언스 마블</p>
-                              <p className="mt-0.5 max-w-[65%] text-[11px] leading-snug text-slate-200">
-                                24칸 말판 · 연구소 건설 · 연속 정답 레어 아이템
+                              <p className="font-arcade mt-1 text-base">사이언스 마블</p>
+                              <p className="mt-0.5 max-w-[70%] text-[10px] leading-snug text-slate-200">
+                                24칸 말판 · 연구소 건설 · 연속 레어템
                               </p>
                             </div>
                           </div>
@@ -829,7 +868,7 @@ export function StudentExamView({
                             selectedGame === 'dungeon_crawl'
                               ? 'border-rose-500 ring-2 ring-amber-300 shadow-lg'
                               : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
-                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
+                          } ${lockedStrategyGame ? 'sm:col-span-3' : ''}`}
                         >
                           <div className="relative h-32 w-full overflow-hidden bg-slate-900">
                             <img
@@ -841,15 +880,52 @@ export function StudentExamView({
                             <img
                               src="images/game/char_boy.webp"
                               alt="던전 용사"
-                              className="absolute right-2 bottom-1 h-24 w-auto object-contain drop-shadow-lg"
+                              className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
-                            <div className="relative z-10 p-3 text-white">
-                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
-                                GAME #2 · 던전크롤 RPG
+                            <div className="relative z-10 p-2.5 text-white">
+                              <span className="inline-flex rounded-full bg-rose-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                #2 던전크롤 RPG
                               </span>
-                              <p className="font-arcade mt-1.5 text-lg">사이언스 던전</p>
-                              <p className="mt-0.5 max-w-[65%] text-[11px] leading-snug text-slate-200">
-                                4직업 선택 · 에너지 전략 전투 · 보물·레벨업 하강!
+                              <p className="font-arcade mt-1 text-base">사이언스 던전</p>
+                              <p className="mt-0.5 max-w-[70%] text-[10px] leading-snug text-slate-200">
+                                4직업 · 에너지 전투 · 보물·레벨업
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* GAME #3: 사이언스 디펜스 */}
+                      {(!lockedStrategyGame || lockedStrategyGame === 'tower_defense') && (
+                        <button
+                          type="button"
+                          disabled={Boolean(lockedStrategyGame)}
+                          onClick={() => setSelectedGame('tower_defense')}
+                          className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
+                            selectedGame === 'tower_defense'
+                              ? 'border-teal-500 ring-2 ring-amber-300 shadow-lg'
+                              : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
+                          } ${lockedStrategyGame ? 'sm:col-span-3' : ''}`}
+                        >
+                          <div className="relative h-32 w-full overflow-hidden bg-slate-900">
+                            <img
+                              src="images/textbook/u3_thermal_camera.webp"
+                              alt="사이언스 디펜스"
+                              className="h-full w-full object-cover opacity-50 transition group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-teal-950/80 to-cyan-900/50" />
+                            <img
+                              src="images/game/char_girl.webp"
+                              alt="방어 지휘관"
+                              className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
+                            />
+                            <div className="relative z-10 p-2.5 text-white">
+                              <span className="inline-flex rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                #3 타워 디펜스
+                              </span>
+                              <p className="font-arcade mt-1 text-base">사이언스 디펜스</p>
+                              <p className="mt-0.5 max-w-[70%] text-[10px] leading-snug text-slate-200">
+                                5종 과학 타워 · 웨이브 방어 · 정화파
                               </p>
                             </div>
                           </div>
@@ -859,7 +935,50 @@ export function StudentExamView({
                   </div>
 
                   {/* Dynamic Rules Card for Selected Game */}
-                  {selectedGame === 'dungeon_crawl' ? (
+                  {selectedGame === 'tower_defense' ? (
+                    <div className="rounded-2xl border-2 border-teal-300 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-cyan-50 p-3.5 text-xs text-slate-900">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-teal-900">
+                        <ShieldCheck className="h-4 w-4 text-teal-600" />
+                        사이언스 디펜스 (타워 디펜스) 핵심 규칙
+                      </p>
+                      <ul className="space-y-1.5 leading-relaxed font-medium text-slate-800">
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/diamond_cyan.png"
+                            alt="과학 코어"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>문제 풀이로 과학 코어 획득</strong> · 준비 단계에서 차분히
+                            문제를 풀어 자석·거름망·태풍·열화상 타워를 건설하고 Lv.3까지 강화하세요!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/icon_crown.png"
+                            alt="전설 타워"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>3연속 정답 → 전설 타워 & 필살기 해금!</strong> ·{' '}
+                            <strong>융합 단열 프리즘</strong>과 전체 화면{' '}
+                            <strong>초강력 정화파</strong>로 보스 웨이브를 쓸어버리세요!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/rpg_fire.png"
+                            alt="오답 주의"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>오답 시 기지 방어막 손상 / 적 폭주 경보!</strong> · 후반
+                            웨이브일수록 적 체력과 속도가 강해지니 끝까지 정독하세요!
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  ) : selectedGame === 'dungeon_crawl' ? (
                     <div className="rounded-2xl border-2 border-rose-300 bg-gradient-to-br from-rose-50 via-amber-50/70 to-orange-50 p-3.5 text-xs text-slate-900">
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-rose-900">
                         <Swords className="h-4 w-4 text-rose-600" />
@@ -1255,23 +1374,29 @@ export function StudentExamView({
                     type="submit"
                     className={`arcade-btn-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
                       playMode === 'game'
-                        ? selectedGame === 'dungeon_crawl'
-                          ? 'font-arcade border-rose-900 bg-gradient-to-r from-rose-600 via-purple-600 to-amber-500 text-xl hover:brightness-110'
-                          : 'font-arcade border-indigo-900 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-xl hover:brightness-110'
+                        ? selectedGame === 'tower_defense'
+                          ? 'font-arcade border-teal-900 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-500 text-xl hover:brightness-110'
+                          : selectedGame === 'dungeon_crawl'
+                            ? 'font-arcade border-rose-900 bg-gradient-to-r from-rose-600 via-purple-600 to-amber-500 text-xl hover:brightness-110'
+                            : 'font-arcade border-indigo-900 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-xl hover:brightness-110'
                         : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
                     }`}
                   >
                     {playMode === 'game' &&
-                      (selectedGame === 'dungeon_crawl' ? (
+                      (selectedGame === 'tower_defense' ? (
+                        <ShieldCheck className="h-6 w-6 text-amber-300" />
+                      ) : selectedGame === 'dungeon_crawl' ? (
                         <Swords className="h-6 w-6 text-amber-300" />
                       ) : (
                         <Dices className="h-6 w-6 text-amber-300" />
                       ))}
                     <span>
                       {playMode === 'game'
-                        ? selectedGame === 'dungeon_crawl'
-                          ? '사이언스 던전 새 창으로 시작!'
-                          : '사이언스 마블 새 창으로 시작!'
+                        ? selectedGame === 'tower_defense'
+                          ? '사이언스 디펜스 새 창으로 시작!'
+                          : selectedGame === 'dungeon_crawl'
+                            ? '사이언스 던전 새 창으로 시작!'
+                            : '사이언스 마블 새 창으로 시작!'
                         : '시험 시작하기'}
                     </span>
                   </button>
@@ -1301,8 +1426,30 @@ export function StudentExamView({
       setErrorMessage('');
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
+      setCompletedTdSummary(null);
       setStep('info');
     };
+
+    if (playMode === 'game' && completedTdSummary) {
+      return (
+        <TowerDefenseCompletionView
+          submission={submittedRecord}
+          summary={completedTdSummary}
+          questions={questions}
+          examConfig={examConfig}
+          currentSetIndex={currentSetIndex}
+          currentDifficulty={currentDifficulty}
+          retryIds={activeRetryIds}
+          googleScriptUrl={googleScriptUrl}
+          accessCode={accessCodeInput}
+          errorMessage={errorMessage}
+          onStartNextSet={
+            currentSetIndex + 1 < examConfig.totalSets ? handleStartNextSet : undefined
+          }
+          onRestart={handleResetToStart}
+        />
+      );
+    }
 
     if (playMode === 'game' && completedBoardSummary) {
       return (
@@ -1432,7 +1579,31 @@ export function StudentExamView({
   if (playMode === 'game') {
     return (
       <>
-        {selectedGame === 'dungeon_crawl' ? (
+        {selectedGame === 'tower_defense' ? (
+          <TowerDefenseGame
+            key={`td-set-${currentSetIndex}-${currentDifficulty}`}
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCodeInput}
+            className={className}
+            studentNumber={studentNumber}
+            studentName={studentName}
+            presetTitle={selectedPreset.title}
+            questions={questions}
+            examConfig={examConfig}
+            currentSetIndex={currentSetIndex}
+            currentDifficulty={currentDifficulty}
+            retryQuestionIds={activeRetryIds}
+            responses={responses}
+            setResponses={setResponses}
+            submitting={submitting}
+            onBlockedPaste={handleBlockedPaste}
+            onZoomImage={setZoomedImage}
+            onSecretLogoTap={onSecretLogoTap}
+            onComplete={(summary) => {
+              void submitCurrentExam(true, undefined, undefined, summary);
+            }}
+          />
+        ) : selectedGame === 'dungeon_crawl' ? (
           <DungeonCrawlerGame
             key={`dun-set-${currentSetIndex}-${currentDifficulty}`}
             googleScriptUrl={googleScriptUrl}

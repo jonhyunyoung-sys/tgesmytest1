@@ -482,7 +482,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 <p className="mb-2 text-[11px] font-extrabold text-amber-950">
                   전략 게임 선택 (새 창 실행 · 느린 템포 집중 학습)
                 </p>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   <button
                     type="button"
                     onClick={() => setStrategyGameChoice('student_choice')}
@@ -492,7 +492,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
                     }`}
                   >
-                    학생 자유 선택 (2종)
+                    학생 자유 (3종)
                   </button>
                   <button
                     type="button"
@@ -503,7 +503,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-indigo-50'
                     }`}
                   >
-                    사이언스 마블 (주사위)
+                    사이언스 마블
                   </button>
                   <button
                     type="button"
@@ -514,7 +514,18 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-rose-50'
                     }`}
                   >
-                    사이언스 던전 (RPG)
+                    사이언스 던전
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('tower_defense')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'tower_defense'
+                        ? 'border-teal-600 bg-teal-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-teal-50'
+                    }`}
+                  >
+                    사이언스 디펜스
                   </button>
                 </div>
               </div>
@@ -763,10 +774,12 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
               >
                 {playMode === 'game'
                   ? strategyGameChoice === 'student_choice'
-                    ? '전략 게임 (마블·던전 2종 자유선택)'
+                    ? '전략 게임 (마블·던전·디펜스 3종)'
                     : strategyGameChoice === 'dungeon_crawl'
                       ? '사이언스 던전 (던전크롤 RPG)'
-                      : '사이언스 마블 (주사위 게임)'
+                      : strategyGameChoice === 'tower_defense'
+                        ? '사이언스 디펜스 (타워 디펜스)'
+                        : '사이언스 마블 (주사위 게임)'
                   : '일반 평가 모드'}
               </span>
               <span className="rounded-full bg-indigo-100 px-3 py-0.5 text-xs font-bold text-indigo-800">

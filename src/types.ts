@@ -188,6 +188,7 @@ export interface IntegrityTelemetry {
 export type GameSummaryThemeId =
   | 'dice_board'
   | 'dungeon_crawl'
+  | 'tower_defense'
   | 'rhythm'
   | 'jump'
   | 'tower'

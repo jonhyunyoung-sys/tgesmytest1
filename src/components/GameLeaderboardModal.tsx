@@ -33,12 +33,21 @@ const DUNGEON_THEME_META = {
   heroImage: 'images/game/char_boy.webp',
 };
 
+const TD_THEME_META = {
+  shortName: '사이언스 디펜스',
+  iconImage: 'images/kenney/rpg_tower.png',
+  heroImage: 'images/game/char_girl.webp',
+};
+
 function getSafeTheme(themeId: string) {
   if (themeId === 'dice_board') {
     return DICE_BOARD_THEME_META;
   }
   if (themeId === 'dungeon_crawl') {
     return DUNGEON_THEME_META;
+  }
+  if (themeId === 'tower_defense') {
+    return TD_THEME_META;
   }
   if (themeId === 'rhythm' || themeId === 'jump' || themeId === 'tower' || themeId === 'rocket') {
     return GAME_THEMES[themeId as GameThemeId];

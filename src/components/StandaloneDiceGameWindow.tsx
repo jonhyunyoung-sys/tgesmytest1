@@ -17,8 +17,13 @@ import {
   DungeonCrawlerGame,
   type DungeonCompletionPayload,
 } from './DungeonCrawlerGame';
+import {
+  TowerDefenseCompletionView,
+  TowerDefenseGame,
+  type TdCompletionPayload,
+} from './TowerDefenseGame';
 
-export type SelectedStrategyGame = 'dice_board' | 'dungeon_crawl';
+export type SelectedStrategyGame = 'dice_board' | 'dungeon_crawl' | 'tower_defense';
 
 export const DICE_WINDOW_SESSION_KEY = 'science_5_2_dice_window_session';
 export const DICE_WINDOW_RESULT_KEY = 'science_5_2_dice_window_last_submission';
@@ -51,7 +56,10 @@ export function loadDiceWindowSession(): DiceWindowSessionPayload | null {
     if (!parsed.className || !parsed.studentName) return null;
     return {
       sessionId: parsed.sessionId || `SID-${Date.now()}`,
-      gameType: parsed.gameType === 'dungeon_crawl' ? 'dungeon_crawl' : 'dice_board',
+      gameType:
+        parsed.gameType === 'dungeon_crawl' || parsed.gameType === 'tower_defense'
+          ? parsed.gameType
+          : 'dice_board',
       googleScriptUrl: parsed.googleScriptUrl || '',
       accessCode: parsed.accessCode || '',
       presetId: parsed.presetId || 'personalized_20',
@@ -83,6 +91,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
   const [submittedRecord, setSubmittedRecord] = useState<Submission | null>(null);
   const [diceSummary, setDiceSummary] = useState<DiceBoardCompletionPayload | null>(null);
   const [dungeonSummary, setDungeonSummary] = useState<DungeonCompletionPayload | null>(null);
+  const [tdSummary, setTdSummary] = useState<TdCompletionPayload | null>(null);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; caption: string } | null>(null);
 
   const startedAtMsRef = useRef<number>(Date.now());
@@ -237,6 +246,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     setSubmittedRecord(null);
     setDiceSummary(null);
     setDungeonSummary(null);
+    setTdSummary(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
@@ -290,6 +300,27 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     );
   }
 
+  if (submittedRecord && tdSummary) {
+    return (
+      <TowerDefenseCompletionView
+        submission={submittedRecord}
+        summary={tdSummary}
+        questions={questions}
+        examConfig={session.examConfig}
+        currentSetIndex={currentSetIndex}
+        currentDifficulty={currentDifficulty}
+        retryIds={retryIds}
+        googleScriptUrl={session.googleScriptUrl}
+        accessCode={session.accessCode}
+        errorMessage={errorMessage}
+        onStartNextSet={
+          currentSetIndex + 1 < session.examConfig.totalSets ? handleStartNextSet : undefined
+        }
+        onRestart={handleCloseWindow}
+      />
+    );
+  }
+
   const sharedProps = {
     googleScriptUrl: session.googleScriptUrl,
     accessCode: session.accessCode,
@@ -314,7 +345,23 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
 
   return (
     <>
-      {session.gameType === 'dungeon_crawl' ? (
+      {session.gameType === 'tower_defense' ? (
+        <TowerDefenseGame
+          key={`win-td-${currentSetIndex}-${currentDifficulty}`}
+          {...sharedProps}
+          onComplete={(summary) => {
+            setTdSummary(summary);
+            void finalizeSubmission({
+              rp: summary.score,
+              maxCombo: summary.maxStreak,
+              bossesDefeated: summary.bossesDefeated,
+              themeId: 'tower_defense',
+              rankGrade: summary.rankGrade,
+              focusRate: summary.focusRate,
+            });
+          }}
+        />
+      ) : session.gameType === 'dungeon_crawl' ? (
         <DungeonCrawlerGame
           key={`win-dun-${currentSetIndex}-${currentDifficulty}`}
           {...sharedProps}
