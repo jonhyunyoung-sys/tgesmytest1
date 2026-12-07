@@ -185,7 +185,13 @@ export interface IntegrityTelemetry {
   flags: IntegrityFlag[];
 }
 
-export type GameSummaryThemeId = 'dice_board' | 'rhythm' | 'jump' | 'tower' | 'rocket';
+export type GameSummaryThemeId =
+  | 'dice_board'
+  | 'dungeon_crawl'
+  | 'rhythm'
+  | 'jump'
+  | 'tower'
+  | 'rocket';
 
 export interface GameSummary {
   rp: number;

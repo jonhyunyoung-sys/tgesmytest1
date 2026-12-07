@@ -5,6 +5,7 @@ import { SettingsModal } from './components/SettingsModal';
 import {
   DICE_WINDOW_RESULT_KEY,
   StandaloneDiceGameWindow,
+  type SelectedStrategyGame,
 } from './components/StandaloneDiceGameWindow';
 import { StudentExamView } from './components/StudentExamView';
 import { TeacherDashboard } from './components/TeacherDashboard';
@@ -117,6 +118,10 @@ export function App() {
       autoGradeDescriptive: parseBool('auto', DEFAULT_EXAM_CONFIG.autoGradeDescriptive),
     };
 
+    const rawGame = params.get('game');
+    const lockedStrategyGame: SelectedStrategyGame | undefined =
+      rawGame === 'dice_board' || rawGame === 'dungeon_crawl' ? rawGame : undefined;
+
     return {
       isGameWindow: params.get('gamewin') === '1',
       exam: params.get('exam') || 'personalized_20',
@@ -125,6 +130,7 @@ export function App() {
       accessToken: params.get('t') || undefined,
       lockedExamMode,
       lockedGameTheme,
+      lockedStrategyGame,
       examConfig,
       hasLockedExamConfig,
     };
@@ -240,6 +246,7 @@ export function App() {
             lockedClassName={qrParams.className}
             lockedExamMode={qrParams.lockedExamMode}
             lockedGameTheme={qrParams.lockedGameTheme}
+            lockedStrategyGame={qrParams.lockedStrategyGame}
             initialExamConfig={qrParams.examConfig}
             lockedExamConfig={qrParams.hasLockedExamConfig}
             initialAccessCode={qrParams.accessCode}

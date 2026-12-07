@@ -27,9 +27,18 @@ const DICE_BOARD_THEME_META = {
   heroImage: 'images/game/char_jump_duo.webp',
 };
 
+const DUNGEON_THEME_META = {
+  shortName: '사이언스 던전',
+  iconImage: 'images/kenney/icon_shield.png',
+  heroImage: 'images/game/char_boy.webp',
+};
+
 function getSafeTheme(themeId: string) {
   if (themeId === 'dice_board') {
     return DICE_BOARD_THEME_META;
+  }
+  if (themeId === 'dungeon_crawl') {
+    return DUNGEON_THEME_META;
   }
   if (themeId === 'rhythm' || themeId === 'jump' || themeId === 'tower' || themeId === 'rocket') {
     return GAME_THEMES[themeId as GameThemeId];

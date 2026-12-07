@@ -12,12 +12,20 @@ import {
   DiceBoardGame,
   type DiceBoardCompletionPayload,
 } from './DiceBoardGame';
+import {
+  DungeonCompletionView,
+  DungeonCrawlerGame,
+  type DungeonCompletionPayload,
+} from './DungeonCrawlerGame';
+
+export type SelectedStrategyGame = 'dice_board' | 'dungeon_crawl';
 
 export const DICE_WINDOW_SESSION_KEY = 'science_5_2_dice_window_session';
 export const DICE_WINDOW_RESULT_KEY = 'science_5_2_dice_window_last_submission';
 
 export interface DiceWindowSessionPayload {
   sessionId: string;
+  gameType: SelectedStrategyGame;
   googleScriptUrl: string;
   accessCode: string;
   presetId: string;
@@ -39,7 +47,19 @@ export function loadDiceWindowSession(): DiceWindowSessionPayload | null {
   try {
     const raw = localStorage.getItem(DICE_WINDOW_SESSION_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as DiceWindowSessionPayload;
+    const parsed = JSON.parse(raw) as Partial<DiceWindowSessionPayload>;
+    if (!parsed.className || !parsed.studentName) return null;
+    return {
+      sessionId: parsed.sessionId || `SID-${Date.now()}`,
+      gameType: parsed.gameType === 'dungeon_crawl' ? 'dungeon_crawl' : 'dice_board',
+      googleScriptUrl: parsed.googleScriptUrl || '',
+      accessCode: parsed.accessCode || '',
+      presetId: parsed.presetId || 'personalized_20',
+      className: parsed.className,
+      studentNumber: parsed.studentNumber || '1',
+      studentName: parsed.studentName,
+      examConfig: parsed.examConfig!,
+    };
   } catch {
     return null;
   }
@@ -61,9 +81,8 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<Submission | null>(null);
-  const [completionSummary, setCompletionSummary] = useState<DiceBoardCompletionPayload | null>(
-    null
-  );
+  const [diceSummary, setDiceSummary] = useState<DiceBoardCompletionPayload | null>(null);
+  const [dungeonSummary, setDungeonSummary] = useState<DungeonCompletionPayload | null>(null);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; caption: string } | null>(null);
 
   const startedAtMsRef = useRef<number>(Date.now());
@@ -75,8 +94,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
         <h2 className="font-arcade text-2xl text-amber-300">게임 세션을 찾을 수 없습니다</h2>
         <p className="mt-2 text-sm text-slate-300">
-          원래 시험 입장 화면에서 학반·번호·이름을 입력한 뒤 [사이언스 마블 시작하기]를 눌러
-          주세요.
+          원래 시험 입장 화면에서 학반·번호·이름을 입력한 뒤 게임을 시작해 주세요.
         </p>
         <button
           type="button"
@@ -121,10 +139,9 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
   const questions = activeSetResult.questions;
   const retryIds = activeSetResult.retryIds;
 
-  const handleComplete = async (summary: DiceBoardCompletionPayload) => {
+  const finalizeSubmission = async (gameSummary: NonNullable<Submission['gameSummary']>) => {
     setSubmitting(true);
     setErrorMessage('');
-    setCompletionSummary(summary);
 
     const graded = gradeSubmission(questions, responses, {
       autoGradeDescriptive: session.examConfig.autoGradeDescriptive,
@@ -152,14 +169,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
       studentCode,
       ...graded,
       integrity,
-      gameSummary: {
-        rp: summary.totalAssets,
-        maxCombo: summary.maxStreak,
-        bossesDefeated: summary.bossVisits,
-        themeId: 'dice_board',
-        rankGrade: summary.rankGrade,
-        focusRate: summary.focusRate,
-      },
+      gameSummary,
       setInfo: {
         setNumber: currentSetIndex + 1,
         totalSets: session.examConfig.totalSets,
@@ -225,18 +235,24 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     setCurrentSetIndex((prev) => prev + 1);
     setResponses({});
     setSubmittedRecord(null);
-    setCompletionSummary(null);
+    setDiceSummary(null);
+    setDungeonSummary(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
     pasteCountRef.current = 0;
   };
 
-  if (submittedRecord && completionSummary) {
+  const handleCloseWindow = () => {
+    if (window.opener) window.close();
+    else window.location.href = `${window.location.origin}${window.location.pathname}`;
+  };
+
+  if (submittedRecord && diceSummary) {
     return (
       <DiceBoardCompletionView
         submission={submittedRecord}
-        summary={completionSummary}
+        summary={diceSummary}
         questions={questions}
         examConfig={session.examConfig}
         currentSetIndex={currentSetIndex}
@@ -248,41 +264,90 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
         onStartNextSet={
           currentSetIndex + 1 < session.examConfig.totalSets ? handleStartNextSet : undefined
         }
-        onRestart={() => {
-          if (window.opener) window.close();
-          else window.location.href = `${window.location.origin}${window.location.pathname}`;
-        }}
+        onRestart={handleCloseWindow}
       />
     );
   }
 
-  return (
-    <>
-      <DiceBoardGame
-        key={`win-set-${currentSetIndex}-${currentDifficulty}`}
-        googleScriptUrl={session.googleScriptUrl}
-        accessCode={session.accessCode}
-        className={session.className}
-        studentNumber={session.studentNumber}
-        studentName={session.studentName}
-        presetTitle={selectedPreset.title}
+  if (submittedRecord && dungeonSummary) {
+    return (
+      <DungeonCompletionView
+        submission={submittedRecord}
+        summary={dungeonSummary}
         questions={questions}
         examConfig={session.examConfig}
         currentSetIndex={currentSetIndex}
         currentDifficulty={currentDifficulty}
-        retryQuestionIds={retryIds}
-        responses={responses}
-        setResponses={setResponses}
-        submitting={submitting}
-        onBlockedPaste={(e) => {
-          e.preventDefault();
-          pasteCountRef.current += 1;
-        }}
-        onZoomImage={setZoomedImage}
-        onComplete={(summary) => {
-          void handleComplete(summary);
-        }}
+        retryIds={retryIds}
+        googleScriptUrl={session.googleScriptUrl}
+        accessCode={session.accessCode}
+        errorMessage={errorMessage}
+        onStartNextSet={
+          currentSetIndex + 1 < session.examConfig.totalSets ? handleStartNextSet : undefined
+        }
+        onRestart={handleCloseWindow}
       />
+    );
+  }
+
+  const sharedProps = {
+    googleScriptUrl: session.googleScriptUrl,
+    accessCode: session.accessCode,
+    className: session.className,
+    studentNumber: session.studentNumber,
+    studentName: session.studentName,
+    presetTitle: selectedPreset.title,
+    questions,
+    examConfig: session.examConfig,
+    currentSetIndex,
+    currentDifficulty,
+    retryQuestionIds: retryIds,
+    responses,
+    setResponses,
+    submitting,
+    onBlockedPaste: (e: React.ClipboardEvent) => {
+      e.preventDefault();
+      pasteCountRef.current += 1;
+    },
+    onZoomImage: setZoomedImage,
+  };
+
+  return (
+    <>
+      {session.gameType === 'dungeon_crawl' ? (
+        <DungeonCrawlerGame
+          key={`win-dun-${currentSetIndex}-${currentDifficulty}`}
+          {...sharedProps}
+          onComplete={(summary) => {
+            setDungeonSummary(summary);
+            void finalizeSubmission({
+              rp: summary.score,
+              maxCombo: summary.maxStreak,
+              bossesDefeated: summary.bossesDefeated,
+              themeId: 'dungeon_crawl',
+              rankGrade: summary.rankGrade,
+              focusRate: summary.focusRate,
+            });
+          }}
+        />
+      ) : (
+        <DiceBoardGame
+          key={`win-dice-${currentSetIndex}-${currentDifficulty}`}
+          {...sharedProps}
+          onComplete={(summary) => {
+            setDiceSummary(summary);
+            void finalizeSubmission({
+              rp: summary.totalAssets,
+              maxCombo: summary.maxStreak,
+              bossesDefeated: summary.bossVisits,
+              themeId: 'dice_board',
+              rankGrade: summary.rankGrade,
+              focusRate: summary.focusRate,
+            });
+          }}
+        />
+      )}
+
       {zoomedImage && (
         <div
           onClick={() => setZoomedImage(null)}

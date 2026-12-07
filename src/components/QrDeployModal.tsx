@@ -23,6 +23,7 @@ import {
   normalizeAccessCode,
 } from '../lib/accessCode';
 import type { ExamPlayMode } from '../lib/gamificationEngine';
+import type { SelectedStrategyGame } from './StandaloneDiceGameWindow';
 import { setAccessCodeInSheets } from '../lib/sheetsApi';
 import { getDifficultyLabel } from '../lib/personalizedExam';
 import {
@@ -110,6 +111,9 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     }
   });
   const [examConfig, setExamConfig] = useState<ExamConfig>(() => loadSavedDeployConfig());
+  const [strategyGameChoice, setStrategyGameChoice] = useState<
+    'student_choice' | SelectedStrategyGame
+  >('student_choice');
   const [accessCode, setAccessCode] = useState<string>(
     settings.examAccessCode || DEFAULT_EXAM_ACCESS_CODE
   );
@@ -138,6 +142,9 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     const url = new URL(baseUrl);
     url.searchParams.set('exam', selectedPreset.id);
     url.searchParams.set('mode', playMode);
+    if (playMode === 'game' && strategyGameChoice !== 'student_choice') {
+      url.searchParams.set('game', strategyGameChoice);
+    }
     if (fixedClass) {
       url.searchParams.set('class', fixedClass);
     }
@@ -157,6 +164,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
   }, [
     selectedPreset.id,
     playMode,
+    strategyGameChoice,
     fixedClass,
     examConfig,
     embedCodeInQr,
@@ -470,19 +478,44 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
             </div>
 
             {playMode === 'game' && (
-              <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
-                <img
-                  src="images/kenney/medal_1.png"
-                  alt="사이언스 마블"
-                  className="h-9 w-9 shrink-0 object-contain"
-                />
-                <div>
-                  <p className="font-extrabold text-amber-950">
-                    게임 #1 · 사이언스 마블 (주사위 보드게임)
-                  </p>
-                  <p className="text-[11px] text-amber-900/80">
-                    새 창에서 24칸 말판이 기본 화면으로 열립니다. 차분히 문제를 풀어 주사위·연속 정답 레어 아이템을 모으며 말판을 탐험합니다.
-                  </p>
+              <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
+                <p className="mb-2 text-[11px] font-extrabold text-amber-950">
+                  전략 게임 선택 (새 창 실행 · 느린 템포 집중 학습)
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('student_choice')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'student_choice'
+                        ? 'border-amber-500 bg-amber-500 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
+                    }`}
+                  >
+                    학생 자유 선택 (2종)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('dice_board')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'dice_board'
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-indigo-50'
+                    }`}
+                  >
+                    사이언스 마블 (주사위)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('dungeon_crawl')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'dungeon_crawl'
+                        ? 'border-rose-600 bg-rose-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-rose-50'
+                    }`}
+                  >
+                    사이언스 던전 (RPG)
+                  </button>
                 </div>
               </div>
             )}
@@ -729,7 +762,11 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 }`}
               >
                 {playMode === 'game'
-                  ? '사이언스 마블 (주사위 게임)'
+                  ? strategyGameChoice === 'student_choice'
+                    ? '전략 게임 (마블·던전 2종 자유선택)'
+                    : strategyGameChoice === 'dungeon_crawl'
+                      ? '사이언스 던전 (던전크롤 RPG)'
+                      : '사이언스 마블 (주사위 게임)'
                   : '일반 평가 모드'}
               </span>
               <span className="rounded-full bg-indigo-100 px-3 py-0.5 text-xs font-bold text-indigo-800">
