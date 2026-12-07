@@ -623,40 +623,42 @@ export function StudentExamView({
                   <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/70 to-orange-50 p-3.5 text-xs text-amber-950">
                     <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-900">
                       <Sparkles className="h-4 w-4 text-amber-600" />
-                      집중 미션 핵심 규칙
+                      탐구 연구실 · 아이들러 & 아케이드 핵심 규칙
                     </p>
                     <ul className="space-y-1.5 leading-relaxed font-medium text-amber-950/90">
                       <li className="flex items-start gap-2">
                         <img
-                          src="images/game/char_sieve.webp"
-                          alt="탐구 에너지"
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full bg-white object-contain"
+                          src="images/kenney/coin_gold.png"
+                          alt="탐구 코인"
+                          className="mt-0.5 h-4 w-4 shrink-0 object-contain"
                         />
                         <span>
-                          <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
-                          <strong>×2.5배 피버</strong> + <strong>단원 보스전</strong> 돌파!
+                          <strong>자동 연구실 강화</strong> · 모은 <strong>탐구 코인</strong>으로
+                          거름장치·기상관측소·열화상증폭기를 업그레이드하면 문제를 읽는 동안에도{' '}
+                          <strong>초당 RP 자동 생산 + 크리티컬 대박!</strong>
                         </span>
                       </li>
                       <li className="flex items-start gap-2">
                         <img
-                          src="images/textbook/u3_diy_insulator.webp"
-                          alt="전략 파워업"
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full object-cover"
+                          src="images/kenney/crate_gold.png"
+                          alt="보급 상자"
+                          className="mt-0.5 h-4 w-4 shrink-0 object-contain"
                         />
                         <span>
-                          <strong>확신 부스트(×1.6) · 에너지 방패 · 2배 피버권</strong>으로 S랭크
-                          홀로그램 카드를 노려 보세요!
+                          <strong>미스터리 보급 상자 & 실시간 미션</strong> · 5문항마다·보스 격파
+                          시 3택 1 보급 상자 개봉! 정독 완료 후 <strong>보급 캡슐</strong>도 꼭
+                          탭하세요.
                         </span>
                       </li>
                       <li className="flex items-start gap-2">
                         <img
-                          src="images/textbook/u3_fusion_insulator.webp"
-                          alt="오답 주의"
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full object-cover"
+                          src="images/kenney/medal_1.png"
+                          alt="피버 및 오답 주의"
+                          className="mt-0.5 h-4 w-4 shrink-0 object-contain"
                         />
                         <span>
-                          <strong>찍기·오답 시 동작 불발 + 치명적 점수 손실(-35% ~ -55%)</strong>{' '}
-                          (빨리 푸는 보너스는 없으니 천천히 정독하세요!)
+                          <strong>3/5/8연속 피버 점화(×2.5)</strong> · 반대로 찍기·오답 시 동작
+                          불발 및 큰 점수 손실이 생기니 끝까지 정독하세요!
                         </span>
                       </li>
                     </ul>

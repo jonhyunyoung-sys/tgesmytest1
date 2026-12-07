@@ -36,9 +36,27 @@ import {
   type GameThemeId,
   type QuestionOutcome,
 } from '../lib/gamificationEngine';
+import {
+  createInitialIdleState,
+  generateSupplyCrateChoices,
+  getActiveQuest,
+  getCoinMultiplier,
+  getCritChance,
+  getIdleRpPerSecond,
+  getLabEvolutionTier,
+  getLossReductionRatio,
+  getUpgradeCost,
+  hasAffordableUpgrade,
+  IDLE_UPGRADES,
+  type IdleLabState,
+  type IdleUpgradeId,
+  type SupplyCrateOption,
+} from '../lib/idleLabEngine';
 import { gameSound } from '../lib/soundEffects';
 import type { Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { IdleLabWorkshopModal } from './IdleLabPanel';
+import { MysteryCrateModal } from './MysteryCrateModal';
 import { getImmersiveBackdropImage, OneButtonGameArena } from './OneButtonGameArena';
 
 function useAnimatedNumber(target: number, durationMs = 460): number {
@@ -159,9 +177,26 @@ export function GamifiedExamStage({
   onComplete,
 }: GamifiedExamStageProps) {
   const [gameState, setGameState] = useState<GameSessionState>(() => createInitialGameState());
+  const [idleState, setIdleState] = useState<IdleLabState>(() => createInitialIdleState());
   const [currentIndex, setCurrentIndex] = useState(0);
   const [muted, setMuted] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showWorkshop, setShowWorkshop] = useState(false);
+  const [pendingCrate, setPendingCrate] = useState<{
+    stageLabel: string;
+    choices: SupplyCrateOption[];
+  } | null>(null);
+  const [capsuleClaimedForQ, setCapsuleClaimedForQ] = useState(false);
+  const [questToast, setQuestToast] = useState<{
+    title: string;
+    coins: number;
+    rp: number;
+  } | null>(null);
+  const [evolutionToast, setEvolutionToast] = useState<{
+    name: string;
+    medalImage: string;
+    multiplier: number;
+  } | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [currentOutcome, setCurrentOutcome] = useState<QuestionOutcome | null>(null);
   const [actionSeq, setActionSeq] = useState(0);
@@ -184,6 +219,13 @@ export function GamifiedExamStage({
   const questionStartRef = useRef<number>(Date.now());
   const focusChimePlayedRef = useRef<boolean>(false);
   const rightScrollRef = useRef<HTMLDivElement | null>(null);
+  const idleTickedSecRef = useRef<number>(0);
+  const idleStateRef = useRef<IdleLabState>(idleState);
+  const comboRef = useRef<number>(gameState.combo);
+  const crateTriggeredStagesRef = useRef<Set<number>>(new Set());
+
+  idleStateRef.current = idleState;
+  comboRef.current = gameState.combo;
 
   const currentQuestion = questions[currentIndex];
   const isBossStage = useMemo(
@@ -203,11 +245,13 @@ export function GamifiedExamStage({
   useEffect(() => {
     questionStartRef.current = Date.now();
     focusChimePlayedRef.current = false;
+    idleTickedSecRef.current = 0;
     setElapsedMs(0);
     setCurrentOutcome(null);
     setConfidenceBoost(false);
     setUseShieldGuard(false);
     setUseDoubleSurge(false);
+    setCapsuleClaimedForQ(false);
     if (rightScrollRef.current) {
       rightScrollRef.current.scrollTop = 0;
     }
@@ -215,6 +259,70 @@ export function GamifiedExamStage({
       gameSound.playBossIntro();
     }
   }, [currentIndex, questions]);
+
+  // Passive Idle Research Lab Engine: ticks live RP/s while reading & solving (capped 45s/question)
+  useEffect(() => {
+    if (currentOutcome || showWorkshop || pendingCrate) return;
+    const id = window.setInterval(() => {
+      if (idleTickedSecRef.current >= 45) return;
+      idleTickedSecRef.current += 1;
+      const gain = getIdleRpPerSecond(idleStateRef.current, comboRef.current);
+      if (gain <= 0) return;
+      setGameState((prev) => ({
+        ...prev,
+        rp: prev.rp + gain,
+        peakRp: Math.max(prev.peakRp, prev.rp + gain),
+      }));
+      setIdleState((prev) => ({
+        ...prev,
+        idleRpEarned: prev.idleRpEarned + gain,
+      }));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [currentOutcome, showWorkshop, pendingCrate]);
+
+  // Auto-chaining Duolingo-style Mini Quest checker
+  useEffect(() => {
+    const activeQuest = getActiveQuest(idleState);
+    if (!activeQuest) return;
+    const progress = activeQuest.getProgress(gameState, idleState);
+    if (progress < activeQuest.target) return;
+
+    gameSound.playQuestClear();
+    setIdleState((prev) => {
+      if (prev.completedQuestIds.includes(activeQuest.id)) return prev;
+      return {
+        ...prev,
+        coins: prev.coins + activeQuest.rewardCoins,
+        totalCoinsEarned: prev.totalCoinsEarned + activeQuest.rewardCoins,
+        completedQuestIds: [...prev.completedQuestIds, activeQuest.id],
+      };
+    });
+    if (activeQuest.rewardRp > 0) {
+      setGameState((prev) => ({
+        ...prev,
+        rp: prev.rp + activeQuest.rewardRp,
+        peakRp: Math.max(prev.peakRp, prev.rp + activeQuest.rewardRp),
+      }));
+    }
+    setQuestToast({
+      title: activeQuest.title,
+      coins: activeQuest.rewardCoins,
+      rp: activeQuest.rewardRp,
+    });
+  }, [gameState, idleState]);
+
+  useEffect(() => {
+    if (!questToast) return;
+    const t = window.setTimeout(() => setQuestToast(null), 3400);
+    return () => window.clearTimeout(t);
+  }, [questToast]);
+
+  useEffect(() => {
+    if (!evolutionToast) return;
+    const t = window.setTimeout(() => setEvolutionToast(null), 3800);
+    return () => window.clearTimeout(t);
+  }, [evolutionToast]);
 
   useEffect(() => {
     if (currentOutcome) return;
@@ -304,7 +412,7 @@ export function GamifiedExamStage({
     const answeredIdsAfterThis = new Set<string>(Object.keys(gameState.outcomes));
     answeredIdsAfterThis.add(currentQuestion.id);
 
-    const { nextState, outcome } = evaluateGameAnswer({
+    const { nextState: rawNextState, outcome: rawOutcome } = evaluateGameAnswer({
       state: gameState,
       question: currentQuestion,
       response: currentVal ?? null,
@@ -317,21 +425,32 @@ export function GamifiedExamStage({
       useDoubleSurge,
     });
 
-    setGameState(nextState);
-    setCurrentOutcome(outcome);
-    setActionSeq((s) => s + 1);
+    const nextState: GameSessionState = { ...rawNextState };
+    const outcome: QuestionOutcome = { ...rawOutcome };
+    const coinMult = getCoinMultiplier(idleState.upgrades);
+    let earnedCoins = 0;
+    let isCriticalHit = false;
 
     if (outcome.shieldBlocked) {
+      earnedCoins = Math.round(15 * coinMult);
       gameSound.playShieldBlock();
       setHitFlashTone('cyan');
       setHitFlashKey((k) => k + 1);
       setFloatingPopup({
         key: Date.now(),
         text: '방패 방어 성공!',
-        subtext: '점수 손실 0 · 콤보 보호 완료',
+        subtext: `손실 0 · 콤보 보호 · +${earnedCoins} 코인`,
         tone: 'shield',
       });
     } else if (outcome.isCriticalLoss) {
+      const reduction = getLossReductionRatio(idleState.upgrades);
+      if (reduction > 0 && outcome.rpDelta < 0) {
+        const savedRp = Math.round(Math.abs(outcome.rpDelta) * reduction);
+        outcome.rpDelta += savedRp;
+        nextState.rp += savedRp;
+        outcome.newRp = nextState.rp;
+      }
+      earnedCoins = 8;
       const severe =
         outcome.kind === 'wrong_rushed' ||
         outcome.kind === 'nonsense_penalty' ||
@@ -344,24 +463,49 @@ export function GamifiedExamStage({
         text: `${outcome.rpDelta} RP`,
         subtext: outcome.usedConfidenceBoost
           ? '확신 부스트 역풍 (-55%)'
-          : outcome.prevCombo >= 2
-            ? `${outcome.prevCombo}연속 콤보 붕괴!`
-            : '치명적 점수 손실!',
+          : reduction > 0
+            ? `단열 코어 ${Math.round(reduction * 100)}% 경감 적용!`
+            : outcome.prevCombo >= 2
+              ? `${outcome.prevCombo}연속 콤보 붕괴!`
+              : '치명적 점수 손실!',
         tone: 'negative',
       });
     } else if (outcome.kind === 'correct_rushed') {
+      earnedCoins = Math.round(12 * coinMult);
       gameSound.playRushWarning();
       setFloatingPopup({
         key: Date.now(),
         text: `+${outcome.rpDelta} RP`,
-        subtext: '정독하면 3배 이상 획득!',
+        subtext: `정독하면 3배 이상! (+${earnedCoins} 코인)`,
         tone: 'positive',
       });
     } else {
+      // Roll Idle Critical Hit (boosted by Thermal Amp!)
+      const critChance = getCritChance(idleState.upgrades);
+      isCriticalHit = Math.random() < critChance;
+      if (isCriticalHit) {
+        const critBonusRp = Math.round(outcome.rpDelta * 0.65);
+        outcome.rpDelta += critBonusRp;
+        nextState.rp += critBonusRp;
+        nextState.peakRp = Math.max(nextState.peakRp, nextState.rp);
+        outcome.newRp = nextState.rp;
+      }
+
+      const rawCoins =
+        28 +
+        Math.min(40, outcome.newCombo * 5) +
+        (outcome.wasFocused ? 12 : 0) +
+        (outcome.bossDefeated ? 50 : 0) +
+        (isCriticalHit ? 22 : 0);
+      earnedCoins = Math.round(rawCoins * coinMult);
+
       setHitFlashTone('gold');
       setHitFlashKey((k) => k + 1);
       if (outcome.bossDefeated) {
         gameSound.playBossDefeat();
+        setConfettiKey((k) => k + 1);
+      } else if (isCriticalHit) {
+        gameSound.playCriticalHit();
         setConfettiKey((k) => k + 1);
       } else {
         gameSound.playThemeActionSuccess(gameTheme, outcome.newCombo);
@@ -378,20 +522,36 @@ export function GamifiedExamStage({
       }
       setFloatingPopup({
         key: Date.now(),
-        text: `+${outcome.rpDelta} RP`,
-        subtext: outcome.bossDefeated
-          ? '단원 보스 격파 보너스!'
-          : outcome.usedDoubleSurge
-            ? '2배 피버 폭발!'
-            : outcome.usedConfidenceBoost
-              ? '확신 부스트 ×1.6 대성공!'
-              : outcome.newCombo >= 3
-                ? `${outcome.newCombo}연속 콤보 (×${outcome.multiplier})`
-                : outcome.wasFocused
-                  ? '정독 집중 보너스 적용!'
-                  : '정확한 탐구!',
+        text: isCriticalHit
+          ? `CRITICAL! +${outcome.rpDelta} RP`
+          : `+${outcome.rpDelta} RP`,
+        subtext: isCriticalHit
+          ? `황금 크리티컬 ×1.65 대박! · +${earnedCoins} 코인`
+          : outcome.bossDefeated
+            ? `단원 보스 격파! · +${earnedCoins} 코인`
+            : outcome.usedDoubleSurge
+              ? `2배 피버 폭발! · +${earnedCoins} 코인`
+              : outcome.usedConfidenceBoost
+                ? `확신 부스트 ×1.6 대성공! · +${earnedCoins} 코인`
+                : outcome.newCombo >= 3
+                  ? `${outcome.newCombo}연속 피버 (×${outcome.multiplier}) · +${earnedCoins} 코인`
+                  : outcome.wasFocused
+                    ? `정독 집중 보너스! · +${earnedCoins} 코인`
+                    : `정확한 탐구! · +${earnedCoins} 코인`,
         tone: 'positive',
       });
+    }
+
+    setGameState(nextState);
+    setCurrentOutcome(outcome);
+    setActionSeq((s) => s + 1);
+    if (earnedCoins > 0 || isCriticalHit) {
+      setIdleState((prev) => ({
+        ...prev,
+        coins: prev.coins + earnedCoins,
+        totalCoinsEarned: prev.totalCoinsEarned + earnedCoins,
+        criticalHits: prev.criticalHits + (isCriticalHit ? 1 : 0),
+      }));
     }
 
     if (outcome.newlyUnlockedBadges.length > 0) {
@@ -400,16 +560,121 @@ export function GamifiedExamStage({
     }
   };
 
+  const handleBuyUpgrade = (upgradeId: IdleUpgradeId) => {
+    const def = IDLE_UPGRADES.find((u) => u.id === upgradeId);
+    if (!def) return;
+    const currLevel = idleState.upgrades[upgradeId];
+    const cost = getUpgradeCost(def, currLevel);
+    if (cost === null || idleState.coins < cost) return;
+
+    const prevTier = getLabEvolutionTier(idleState.upgrades);
+    const nextUpgrades = {
+      ...idleState.upgrades,
+      [upgradeId]: currLevel + 1,
+    };
+    const nextTier = getLabEvolutionTier(nextUpgrades);
+
+    gameSound.playUpgradeBuy();
+    setIdleState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      upgrades: nextUpgrades,
+    }));
+
+    // Plasma Core Lv.2 / Lv.4 bonus Shield Guard charge
+    if (upgradeId === 'plasma_core' && (currLevel + 1 === 2 || currLevel + 1 === 4)) {
+      setGameState((prev) => ({
+        ...prev,
+        shieldGuardCharges: prev.shieldGuardCharges + 1,
+      }));
+    }
+
+    if (nextTier.level > prevTier.level) {
+      setConfettiKey((k) => k + 1);
+      setEvolutionToast({
+        name: nextTier.name,
+        medalImage: nextTier.medalImage,
+        multiplier: nextTier.idleMultiplier,
+      });
+    }
+  };
+
+  const handleClaimFocusCapsule = () => {
+    if (!isFocusedReady || currentOutcome || capsuleClaimedForQ) return;
+    const reward = Math.round(25 * getCoinMultiplier(idleState.upgrades));
+    setCapsuleClaimedForQ(true);
+    gameSound.playCoinPickup();
+    setIdleState((prev) => ({
+      ...prev,
+      coins: prev.coins + reward,
+      totalCoinsEarned: prev.totalCoinsEarned + reward,
+      capsulesCollected: prev.capsulesCollected + 1,
+    }));
+    setFloatingPopup({
+      key: Date.now(),
+      text: `+${reward} 코인`,
+      subtext: '정독 보급 캡슐 수집 완료!',
+      tone: 'positive',
+    });
+  };
+
+  const handleClaimCrate = (selected: SupplyCrateOption) => {
+    gameSound.playCoinPickup();
+    setIdleState((prev) => ({
+      ...prev,
+      coins: prev.coins + selected.coins,
+      totalCoinsEarned: prev.totalCoinsEarned + selected.coins,
+      cratesOpened: prev.cratesOpened + 1,
+      overdriveUntil:
+        selected.overdriveSeconds > 0
+          ? Math.max(Date.now(), prev.overdriveUntil) + selected.overdriveSeconds * 1000
+          : prev.overdriveUntil,
+      overdriveMultiplier:
+        selected.overdriveSeconds > 0 ? selected.overdriveMult : prev.overdriveMultiplier,
+    }));
+    setGameState((prev) => ({
+      ...prev,
+      rp: prev.rp + selected.bonusRp,
+      peakRp: Math.max(prev.peakRp, prev.rp + selected.bonusRp),
+      shieldGuardCharges: prev.shieldGuardCharges + selected.shieldGuards,
+      doubleSurgeCharges: prev.doubleSurgeCharges + selected.doubleSurges,
+    }));
+    setConfettiKey((k) => k + 1);
+    setPendingCrate(null);
+    setCurrentIndex((prev) => prev + 1);
+  };
+
   const isLastQuestion = currentIndex === questions.length - 1;
 
   const handleNextOrFinish = () => {
     if (isLastQuestion) {
       gameSound.playVictory();
       onComplete(gameState);
-    } else {
-      setCurrentIndex((prev) => prev + 1);
+      return;
     }
+    const stageNum = currentIndex + 1;
+    const shouldOfferCrate =
+      !crateTriggeredStagesRef.current.has(stageNum) &&
+      (stageNum % 5 === 0 || Boolean(currentOutcome?.bossDefeated));
+    if (shouldOfferCrate) {
+      crateTriggeredStagesRef.current.add(stageNum);
+      setPendingCrate({
+        stageLabel: currentOutcome?.bossDefeated
+          ? `보스 격파 보상`
+          : `STAGE ${stageNum} 돌파`,
+        choices: generateSupplyCrateChoices(stageNum + idleState.cratesOpened),
+      });
+      return;
+    }
+    setCurrentIndex((prev) => prev + 1);
   };
+
+  const labTier = getLabEvolutionTier(idleState.upgrades);
+  const idleRpPerSec = getIdleRpPerSecond(idleState, gameState.combo);
+  const canAffordUpgrade = hasAffordableUpgrade(idleState);
+  const activeQuest = getActiveQuest(idleState);
+  const activeQuestProgress = activeQuest ? activeQuest.getProgress(gameState, idleState) : 0;
+  const isOverdrive = Date.now() < idleState.overdriveUntil;
 
   const isFever = gameState.combo >= 3;
   const isSuperFever = gameState.combo >= 5;
@@ -588,6 +853,46 @@ export function GamifiedExamStage({
         </div>
       )}
 
+      {/* Duolingo-style Mini-Quest Clear Toast */}
+      {questToast && (
+        <div className="animate-game-pop fixed top-20 left-4 z-50 flex max-w-xs items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-950/95 to-teal-950/95 px-4 py-2.5 text-white shadow-2xl backdrop-blur-md">
+          <img
+            src="images/kenney/coin_gold.png"
+            alt="퀘스트 보상"
+            className="h-10 w-10 shrink-0 object-contain drop-shadow"
+          />
+          <div className="min-w-0">
+            <p className="text-[10px] font-black tracking-wider text-emerald-300">
+              미션 클리어!
+            </p>
+            <p className="truncate text-xs font-extrabold text-white">{questToast.title}</p>
+            <p className="text-[11px] font-black text-amber-300">
+              +{questToast.coins} 코인 {questToast.rp > 0 ? `· +${questToast.rp} RP` : ''}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Lab Evolution Tier-Up Toast */}
+      {evolutionToast && (
+        <div className="animate-game-pop fixed top-36 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-indigo-950/95 via-purple-950/95 to-amber-950/95 px-5 py-3 text-white shadow-[0_0_36px_rgba(251,191,36,0.5)] backdrop-blur-md">
+          <img
+            src={evolutionToast.medalImage}
+            alt={evolutionToast.name}
+            className="h-12 w-12 shrink-0 object-contain drop-shadow-lg"
+          />
+          <div>
+            <p className="text-[10px] font-black tracking-widest text-amber-300">
+              LAB EVOLUTION!
+            </p>
+            <p className="font-arcade text-lg text-white">{evolutionToast.name} 진화!</p>
+            <p className="text-xs font-bold text-cyan-200">
+              자동 연구 속도 ×{evolutionToast.multiplier.toFixed(2)} 영구 적용!
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ROW 1: Compact Full-Width Top Studio HUD Bar */}
       <header
         className={`relative z-20 shrink-0 border-b bg-slate-950/75 backdrop-blur-md transition-all duration-500 ${
@@ -603,24 +908,24 @@ export function GamifiedExamStage({
         }`}
       >
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 md:flex-nowrap md:px-5">
-          {/* Left: Lab/Boss Identity + Student */}
-          <div className="flex min-w-0 items-center gap-2.5">
+          {/* Left: Lab Evolution Medal + Unit/Boss Identity + Stage */}
+          <div className="flex min-w-0 items-center gap-2">
             <div
               onClick={onSecretLogoTap}
-              className={`flex items-center gap-2 rounded-xl bg-gradient-to-r px-3 py-1.5 text-xs font-black text-white shadow-md lg:text-sm ${
+              className={`flex items-center gap-2 rounded-xl bg-gradient-to-r px-2.5 py-1.5 text-xs font-black text-white shadow-md lg:text-sm ${
                 isBossStage && bossInfo ? bossInfo.gradient : theme.gradient
               }`}
             >
               <img
-                src={isBossStage && bossInfo ? bossInfo.iconImage : theme.iconImage}
-                alt={isBossStage && bossInfo ? bossInfo.name : theme.labName}
-                className="h-6 w-6 shrink-0 rounded-full border border-white/60 bg-white/90 object-cover shadow-xs"
+                src={isBossStage && bossInfo ? bossInfo.iconImage : labTier.medalImage}
+                alt={isBossStage && bossInfo ? bossInfo.name : labTier.name}
+                className="h-6 w-6 shrink-0 object-contain drop-shadow-xs"
               />
               <span className="font-arcade truncate tracking-wide">
-                {isBossStage && bossInfo ? `BOSS · ${bossInfo.name}` : theme.labName}
+                {isBossStage && bossInfo ? `BOSS · ${bossInfo.name}` : labTier.name}
               </span>
             </div>
-            <span className="hidden rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-bold text-slate-100 lg:inline-block">
+            <span className="hidden rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-xs font-bold text-slate-100 xl:inline-block">
               {className} {studentNumber}번 {studentName}
             </span>
             <span className="rounded-lg bg-black/45 px-2.5 py-1 font-mono text-xs font-black text-sky-200">
@@ -628,24 +933,63 @@ export function GamifiedExamStage({
             </span>
           </div>
 
-          {/* Right: RP Odometer + Combo + Shield Cores + Mute */}
-          <div className="flex items-center gap-3 lg:gap-5">
-            {/* RP Odometer */}
-            <div className="flex items-baseline gap-1 rounded-xl border border-white/15 bg-black/40 px-3 py-1">
-              <span className="hidden text-[10px] font-bold text-slate-400 sm:inline">에너지</span>
+          {/* Right: RP Odometer (+Idle/s) + Coins/Workshop + Combo + Shield + Rank + Mute */}
+          <div className="flex items-center gap-2 lg:gap-3">
+            {/* RP Odometer with Live Idle RP/s Rate */}
+            <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/45 px-2.5 py-1">
+              <div className="flex items-baseline gap-1">
+                <span
+                  className={`font-mono text-lg font-black tracking-tight lg:text-2xl ${
+                    currentOutcome?.isCriticalLoss
+                      ? 'text-rose-400'
+                      : isFever
+                        ? 'text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]'
+                        : 'text-white'
+                  }`}
+                >
+                  {animatedRp.toLocaleString()}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400">RP</span>
+              </div>
               <span
-                className={`font-mono text-xl font-black tracking-tight lg:text-2xl ${
-                  currentOutcome?.isCriticalLoss
-                    ? 'text-rose-400'
-                    : isFever
-                      ? 'text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]'
-                      : 'text-white'
+                title="문제를 읽는 동안 자동 생산되는 초당 연구 에너지"
+                className={`hidden rounded-md px-1.5 py-0.5 font-mono text-[10px] font-black sm:inline-block ${
+                  isOverdrive
+                    ? 'animate-pulse bg-amber-400/25 text-amber-200 ring-1 ring-amber-300/60'
+                    : 'bg-cyan-400/15 text-cyan-300'
                 }`}
               >
-                {animatedRp.toLocaleString()}
+                +{idleRpPerSec}/초
               </span>
-              <span className="text-[11px] font-bold text-slate-400">RP</span>
             </div>
+
+            {/* Coin Wallet & Idle Lab Upgrade Workshop Button */}
+            <button
+              type="button"
+              onClick={() => setShowWorkshop(true)}
+              title="탐구 코인으로 연구실 장비 업그레이드"
+              className={`relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-black transition ${
+                canAffordUpgrade
+                  ? 'border-amber-300 bg-gradient-to-r from-amber-400/25 to-orange-500/25 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.4)] hover:brightness-110'
+                  : 'border-white/20 bg-white/10 text-slate-100 hover:bg-white/20'
+              }`}
+            >
+              <img
+                src="images/kenney/coin_gold.png"
+                alt="탐구 코인"
+                className="h-4 w-4 object-contain"
+              />
+              <span className="font-mono text-amber-300">{idleState.coins}</span>
+              <span className="hidden rounded-md bg-black/35 px-1.5 py-0.5 text-[10px] text-white sm:inline">
+                연구실 강화
+              </span>
+              {canAffordUpgrade && (
+                <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-75" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-400 ring-2 ring-slate-950" />
+                </span>
+              )}
+            </button>
 
             {/* Combo & Fever Tier Pill */}
             <div
@@ -765,6 +1109,72 @@ export function GamifiedExamStage({
               currentOutcome={currentOutcome}
               actionSeq={actionSeq}
             />
+          </div>
+
+          {/* Live Mini-Quest & Focus Energy Capsule Strip (Duolingo + Idle Clicker Micro-Loop) */}
+          <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs backdrop-blur-md">
+            {activeQuest ? (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <img
+                  src="images/kenney/icon_trophy.png"
+                  alt="미션"
+                  className="h-4 w-4 shrink-0 object-contain opacity-90"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-extrabold text-slate-100">
+                      미션: {activeQuest.title}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] font-black text-amber-300">
+                      <img
+                        src="images/kenney/coin_gold.png"
+                        alt=""
+                        className="h-3.5 w-3.5 object-contain"
+                      />
+                      +{activeQuest.rewardCoins}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
+                        style={{
+                          width: `${Math.min(100, Math.round((activeQuestProgress / activeQuest.target) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] font-bold text-slate-300">
+                      {Math.min(activeQuestProgress, activeQuest.target)}/{activeQuest.target}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-amber-200">
+                <img
+                  src="images/kenney/medal_1.png"
+                  alt="올클리어"
+                  className="h-5 w-5 object-contain"
+                />
+                <span className="font-extrabold">모든 연구 미션 마스터 완료!</span>
+              </div>
+            )}
+
+            {/* Tactile Focus-Ready Energy Capsule Tap Button */}
+            {isFocusedReady && !currentOutcome && !capsuleClaimedForQ && (
+              <button
+                type="button"
+                onClick={handleClaimFocusCapsule}
+                className="arcade-btn-3d inline-flex shrink-0 animate-bounce items-center gap-1 rounded-xl border border-amber-300 border-b-2 border-b-amber-600 bg-gradient-to-r from-amber-400 to-orange-500 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.6)] hover:brightness-110"
+              >
+                <img
+                  src="images/kenney/star_cartoon.png"
+                  alt=""
+                  className="h-3.5 w-3.5 object-contain"
+                />
+                <span>캡슐 +{Math.round(25 * getCoinMultiplier(idleState.upgrades))}</span>
+              </button>
+            )}
           </div>
 
           {/* Left Bottom Console: Power-Ups + Stakes OR Outcome Breakdown */}
@@ -1363,6 +1773,23 @@ export function GamifiedExamStage({
           currentStudentNumber={studentNumber}
           currentLiveRp={gameState.rp}
           onClose={() => setShowLeaderboard(false)}
+        />
+      )}
+
+      {showWorkshop && (
+        <IdleLabWorkshopModal
+          idleState={idleState}
+          combo={gameState.combo}
+          onBuyUpgrade={handleBuyUpgrade}
+          onClose={() => setShowWorkshop(false)}
+        />
+      )}
+
+      {pendingCrate && (
+        <MysteryCrateModal
+          stageLabel={pendingCrate.stageLabel}
+          choices={pendingCrate.choices}
+          onClaim={handleClaimCrate}
         />
       )}
     </div>

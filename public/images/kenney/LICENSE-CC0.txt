@@ -1,0 +1,11 @@
+Kenney Game Assets (CC0 1.0 Universal - Public Domain)
+Source: https://kenney.nl/assets
+Packs used for non-commercial educational science gamification:
+- UI Pack: Sci-Fi (glassPanel_corners, glassPanel_projection)
+- Medals (shaded_medal1, 2, 3, 5, 7, 9)
+- New Platformer Pack (coins, gems, mystery/gold blocks)
+- Puzzle Pack 1 (glossy diamonds, cartoon star particle)
+- Board Game Icons & Game Icons (crown, flask, shield, gear, trophy, power)
+
+License: Creative Commons CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/

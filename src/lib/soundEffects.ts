@@ -260,6 +260,56 @@ class GameSoundEngine {
       });
     });
   }
+
+  playCoinPickup() {
+    this.playTone(987.77, 0.07, { type: 'sine', volume: 0.1 });
+    this.playTone(1318.51, 0.14, { type: 'triangle', volume: 0.11, delay: 0.055 });
+  }
+
+  playUpgradeBuy() {
+    // Crisp sci-fi level-up arpeggio (Cookie Clicker / Brawl Stars upgrade feel)
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, idx === notes.length - 1 ? 0.24 : 0.09, {
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        volume: 0.12,
+        delay: idx * 0.045,
+      });
+    });
+  }
+
+  playCriticalHit() {
+    // Explosive golden critical burst chime
+    this.playTone(698.46, 0.11, { type: 'sawtooth', volume: 0.1, endFreq: 1396.91 });
+    this.playTone(1046.5, 0.22, { type: 'triangle', volume: 0.14, delay: 0.06 });
+    this.playTone(1567.98, 0.28, { type: 'sine', volume: 0.13, delay: 0.12 });
+  }
+
+  playQuestClear() {
+    // Duolingo-inspired crisp ascending reward chime
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((n, idx) => {
+      this.playTone(n, 0.18, { type: 'sine', volume: 0.12, delay: idx * 0.065 });
+    });
+  }
+
+  playCrateReveal(rarity: 'common' | 'rare' | 'legendary') {
+    if (rarity === 'legendary') {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093];
+      notes.forEach((n, idx) => {
+        this.playTone(n, idx === notes.length - 1 ? 0.42 : 0.11, {
+          type: 'triangle',
+          volume: 0.14,
+          delay: idx * 0.055,
+        });
+      });
+      return;
+    }
+    const notes = rarity === 'rare' ? [523.25, 659.25, 987.77, 1318.51] : [440, 587.33, 880];
+    notes.forEach((n, idx) => {
+      this.playTone(n, 0.18, { type: 'triangle', volume: 0.12, delay: idx * 0.065 });
+    });
+  }
 }
 
 export const gameSound = new GameSoundEngine();
