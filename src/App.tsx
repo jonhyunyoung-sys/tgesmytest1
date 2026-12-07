@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GraduationCap, Shield, FlaskConical } from 'lucide-react';
 import { QrDeployModal } from './components/QrDeployModal';
 import { SettingsModal } from './components/SettingsModal';
+import {
+  DICE_WINDOW_RESULT_KEY,
+  StandaloneDiceGameWindow,
+} from './components/StandaloneDiceGameWindow';
 import { StudentExamView } from './components/StudentExamView';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { TeacherLoginGate } from './components/TeacherLoginGate';
@@ -114,6 +118,7 @@ export function App() {
     };
 
     return {
+      isGameWindow: params.get('gamewin') === '1',
       exam: params.get('exam') || 'personalized_20',
       className: params.get('class') || undefined,
       accessCode: params.get('code') || undefined,
@@ -123,6 +128,23 @@ export function App() {
       examConfig,
       hasLockedExamConfig,
     };
+  }, []);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DICE_WINDOW_RESULT_KEY && e.newValue) {
+        try {
+          const sub = JSON.parse(e.newValue) as Submission;
+          if (sub?.submissionId) {
+            setSubmissions((prev) => [sub, ...prev.filter((s) => s.submissionId !== sub.submissionId)]);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   useEffect(() => {
@@ -164,6 +186,10 @@ export function App() {
     setMode('student');
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
+
+  if (qrParams.isGameWindow) {
+    return <StandaloneDiceGameWindow onSubmitted={handleStudentSubmitted} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">

@@ -185,11 +185,13 @@ export interface IntegrityTelemetry {
   flags: IntegrityFlag[];
 }
 
+export type GameSummaryThemeId = 'dice_board' | 'rhythm' | 'jump' | 'tower' | 'rocket';
+
 export interface GameSummary {
   rp: number;
   maxCombo: number;
   bossesDefeated: number;
-  themeId: 'rhythm' | 'jump' | 'tower' | 'rocket';
+  themeId: GameSummaryThemeId;
   rankGrade: 'S' | 'A' | 'B' | 'C';
   focusRate: number;
 }
@@ -203,7 +205,7 @@ export interface LeaderboardEntry {
   rp: number;
   maxCombo: number;
   bossesDefeated: number;
-  themeId: 'rhythm' | 'jump' | 'tower' | 'rocket';
+  themeId: GameSummaryThemeId;
   rankGrade: 'S' | 'A' | 'B' | 'C';
   focusRate: number;
 }

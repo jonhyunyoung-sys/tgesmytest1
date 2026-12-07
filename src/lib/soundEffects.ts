@@ -310,6 +310,38 @@ class GameSoundEngine {
       this.playTone(n, 0.18, { type: 'triangle', volume: 0.12, delay: idx * 0.065 });
     });
   }
+
+  playDiceRoll() {
+    // Tactile wooden/acrylic dice clatter clicks
+    const clicks = [340, 480, 410, 560, 460, 620];
+    clicks.forEach((freq, idx) => {
+      this.playTone(freq, 0.045, {
+        type: 'triangle',
+        volume: 0.11,
+        delay: idx * 0.065,
+        endFreq: freq * 0.72,
+      });
+    });
+  }
+
+  playTokenHop(stepIdx = 0) {
+    const base = 440 + (stepIdx % 6) * 55;
+    this.playTone(base, 0.075, { type: 'sine', volume: 0.11, endFreq: base * 1.28 });
+  }
+
+  playLabBuild() {
+    const notes = [392, 523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.playTone(n, 0.16, { type: 'triangle', volume: 0.13, delay: idx * 0.055 });
+    });
+  }
+
+  playCurseHit() {
+    // Spooky descending curse chord
+    this.playTone(311.13, 0.22, { type: 'sawtooth', volume: 0.1, endFreq: 207.65 });
+    this.playTone(233.08, 0.28, { type: 'sawtooth', volume: 0.09, delay: 0.12, endFreq: 146.83 });
+    this.playTone(155.56, 0.34, { type: 'triangle', volume: 0.12, delay: 0.24, endFreq: 110 });
+  }
 }
 
 export const gameSound = new GameSoundEngine();

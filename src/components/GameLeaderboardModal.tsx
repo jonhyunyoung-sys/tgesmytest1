@@ -21,11 +21,20 @@ const RANK_BADGE_STYLE: Record<string, string> = {
   C: 'bg-slate-600 text-white',
 };
 
+const DICE_BOARD_THEME_META = {
+  shortName: '사이언스 마블',
+  iconImage: 'images/kenney/medal_1.png',
+  heroImage: 'images/game/char_jump_duo.webp',
+};
+
 function getSafeTheme(themeId: string) {
+  if (themeId === 'dice_board') {
+    return DICE_BOARD_THEME_META;
+  }
   if (themeId === 'rhythm' || themeId === 'jump' || themeId === 'tower' || themeId === 'rocket') {
     return GAME_THEMES[themeId as GameThemeId];
   }
-  return GAME_THEMES.rhythm;
+  return DICE_BOARD_THEME_META;
 }
 
 export function GameLeaderboardPanel({

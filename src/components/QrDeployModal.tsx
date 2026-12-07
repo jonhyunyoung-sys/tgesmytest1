@@ -22,12 +22,7 @@ import {
   generateRandomAccessCode,
   normalizeAccessCode,
 } from '../lib/accessCode';
-import {
-  GAME_THEME_LIST,
-  GAME_THEMES,
-  type ExamPlayMode,
-  type GameThemeId,
-} from '../lib/gamificationEngine';
+import type { ExamPlayMode } from '../lib/gamificationEngine';
 import { setAccessCodeInSheets } from '../lib/sheetsApi';
 import { getDifficultyLabel } from '../lib/personalizedExam';
 import {
@@ -114,7 +109,6 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
       return 'game';
     }
   });
-  const [gameThemeChoice, setGameThemeChoice] = useState<'student_choice' | GameThemeId>('student_choice');
   const [examConfig, setExamConfig] = useState<ExamConfig>(() => loadSavedDeployConfig());
   const [accessCode, setAccessCode] = useState<string>(
     settings.examAccessCode || DEFAULT_EXAM_ACCESS_CODE
@@ -144,9 +138,6 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
     const url = new URL(baseUrl);
     url.searchParams.set('exam', selectedPreset.id);
     url.searchParams.set('mode', playMode);
-    if (playMode === 'game' && gameThemeChoice !== 'student_choice') {
-      url.searchParams.set('theme', gameThemeChoice);
-    }
     if (fixedClass) {
       url.searchParams.set('class', fixedClass);
     }
@@ -166,7 +157,6 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
   }, [
     selectedPreset.id,
     playMode,
-    gameThemeChoice,
     fixedClass,
     examConfig,
     embedCodeInQr,
@@ -453,7 +443,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                     </span>
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
-                    1문항씩 집중 풀이 · 정독 보너스 & 콤보 피버 · 찍기/오답 시 치명적 RP 손실
+                    사이언스 마블 주사위 보드게임(새 창 실행) · 문제 풀이로 주사위·골드·레어 아이템 획득 · 오답 시 저주/페널티!
                   </p>
                 </div>
               </button>
@@ -473,50 +463,26 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 <div>
                   <p className="text-xs font-extrabold text-slate-900">일반 평가 모드</p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
-                    전체 20문항을 한 화면에서 자유롭게 검토한 뒤 일괄 제출하는 기본 시험지
+                    전체 문항을 한 화면에서 자유롭게 검토한 뒤 일괄 제출하는 기본 시험지
                   </p>
                 </div>
               </button>
             </div>
 
             {playMode === 'game' && (
-              <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
-                <p className="mb-2 text-[11px] font-extrabold text-amber-900">
-                  원버튼 게임 테마 지정 (정답 시 동작 · 오답 시 불발)
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setGameThemeChoice('student_choice')}
-                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
-                      gameThemeChoice === 'student_choice'
-                        ? 'border-amber-500 bg-amber-500 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
-                    }`}
-                  >
-                    ✨ 학생 자유 선택 (4종)
-                  </button>
-                  {GAME_THEME_LIST.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setGameThemeChoice(t.id)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
-                        gameThemeChoice === t.id
-                          ? 'border-amber-500 bg-amber-500 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
-                      }`}
-                    >
-                      <span className="inline-flex items-center justify-center gap-1">
-                        <img
-                          src={t.iconImage}
-                          alt={t.shortName}
-                          className="h-4 w-4 rounded-full bg-white/90 object-contain"
-                        />
-                        {t.shortName}
-                      </span>
-                    </button>
-                  ))}
+              <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
+                <img
+                  src="images/kenney/medal_1.png"
+                  alt="사이언스 마블"
+                  className="h-9 w-9 shrink-0 object-contain"
+                />
+                <div>
+                  <p className="font-extrabold text-amber-950">
+                    게임 #1 · 사이언스 마블 (주사위 보드게임)
+                  </p>
+                  <p className="text-[11px] text-amber-900/80">
+                    새 창에서 24칸 말판이 기본 화면으로 열립니다. 차분히 문제를 풀어 주사위·연속 정답 레어 아이템을 모으며 말판을 탐험합니다.
+                  </p>
                 </div>
               </div>
             )}
@@ -763,9 +729,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                 }`}
               >
                 {playMode === 'game'
-                  ? gameThemeChoice === 'student_choice'
-                    ? '게임 모드 (4종 자유선택)'
-                    : `${GAME_THEMES[gameThemeChoice].name}`
+                  ? '사이언스 마블 (주사위 게임)'
                   : '일반 평가 모드'}
               </span>
               <span className="rounded-full bg-indigo-100 px-3 py-0.5 text-xs font-bold text-indigo-800">

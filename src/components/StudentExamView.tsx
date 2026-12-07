@@ -14,6 +14,8 @@ import {
   ClipboardList,
   Sparkles,
   Trophy,
+  Dices,
+  ExternalLink,
 } from 'lucide-react';
 import {
   getActiveBankSource,
@@ -28,14 +30,7 @@ import {
   normalizeAccessCode,
   verifyQrAccessToken,
 } from '../lib/accessCode';
-import {
-  GAME_THEME_LIST,
-  GAME_THEMES,
-  getScientistRank,
-  type ExamPlayMode,
-  type GameSessionState,
-  type GameThemeId,
-} from '../lib/gamificationEngine';
+import type { ExamPlayMode, GameThemeId } from '../lib/gamificationEngine';
 import { gradeSubmission } from '../lib/grading';
 import { evaluateSubmissionIntegrity } from '../lib/integrityMonitor';
 import { computeNextSetDifficulty, getDifficultyLabel } from '../lib/personalizedExam';
@@ -47,8 +42,13 @@ import {
   type ExamConfig,
   type Submission,
 } from '../types';
+import {
+  DiceBoardCompletionView,
+  DiceBoardGame,
+  type DiceBoardCompletionPayload,
+} from './DiceBoardGame';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
-import { GamifiedCompletionView, GamifiedExamStage } from './GamifiedExamStage';
+import { saveDiceWindowSession } from './StandaloneDiceGameWindow';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 const CLASS_OPTIONS = Array.from({ length: 10 }, (_, i) => `5-${i + 1}`);
@@ -83,11 +83,9 @@ export function StudentExamView({
   onSecretLogoTap,
   onSubmitted,
 }: StudentExamViewProps) {
-  const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
+  const [step, setStep] = useState<'info' | 'exam' | 'done' | 'popup_launched'>('info');
   const [playMode, setPlayMode] = useState<ExamPlayMode>(lockedExamMode ?? 'game');
-  const [selectedGameTheme, setSelectedGameTheme] = useState<GameThemeId>(
-    lockedGameTheme ?? 'rhythm'
-  );
+  void lockedGameTheme;
   const [examConfig, setExamConfig] = useState<ExamConfig>(
     initialExamConfig ?? DEFAULT_EXAM_CONFIG
   );
@@ -97,7 +95,8 @@ export function StudentExamView({
   );
   const [pendingRetryIds, setPendingRetryIds] = useState<string[]>([]);
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
-  const [completedGameState, setCompletedGameState] = useState<GameSessionState | null>(null);
+  const [completedBoardSummary, setCompletedBoardSummary] =
+    useState<DiceBoardCompletionPayload | null>(null);
   const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
@@ -273,6 +272,22 @@ export function StudentExamView({
     return typeof val === 'string' && val.trim().length > 0;
   }).length;
 
+  const launchDiceGameInNewWindow = () => {
+    const sessionId = `SID-${Date.now()}`;
+    saveDiceWindowSession({
+      sessionId,
+      googleScriptUrl,
+      accessCode: accessCodeInput,
+      presetId: selectedPreset.id,
+      className: className.trim(),
+      studentNumber: studentNumber.trim(),
+      studentName: studentName.trim(),
+      examConfig,
+    });
+    const gameUrl = `${window.location.origin}${window.location.pathname}?gamewin=1&sid=${sessionId}`;
+    return window.open(gameUrl, 'science_dice_board_game', 'width=1280,height=840');
+  };
+
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
     if (!className) {
@@ -293,13 +308,23 @@ export function StudentExamView({
     setPendingRetryIds([]);
     setMasteredIds([]);
     setResponses({});
-    setCompletedGameState(null);
+    setCompletedBoardSummary(null);
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
     awayStartMsRef.current = null;
     totalAwayMsRef.current = 0;
     setTabSwitchCount(0);
     setPasteAttemptCount(0);
+
+    if (playMode === 'game') {
+      const popup = launchDiceGameInNewWindow();
+      if (popup) {
+        popup.focus();
+        setStep('popup_launched');
+        return;
+      }
+      // Fallback seamlessly to full-screen inline board game if popup blocker blocks window.open
+    }
     setStep('exam');
   };
 
@@ -340,7 +365,7 @@ export function StudentExamView({
     setCurrentDifficulty(nextDiff);
     setCurrentSetIndex((prev) => prev + 1);
     setResponses({});
-    setCompletedGameState(null);
+    setCompletedBoardSummary(null);
     setSubmittedRecord(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
@@ -357,7 +382,10 @@ export function StudentExamView({
     setPasteAttemptCount((prev) => prev + 1);
   };
 
-  const submitCurrentExam = async (skipUnansweredConfirm = false, finalGame?: GameSessionState) => {
+  const submitCurrentExam = async (
+    skipUnansweredConfirm = false,
+    boardSummary?: DiceBoardCompletionPayload
+  ) => {
     if (!skipUnansweredConfirm) {
       const unanswered = questions.filter((q) => {
         const val = responses[q.id];
@@ -375,8 +403,8 @@ export function StudentExamView({
 
     setSubmitting(true);
     setErrorMessage('');
-    if (finalGame) {
-      setCompletedGameState(finalGame);
+    if (boardSummary) {
+      setCompletedBoardSummary(boardSummary);
     }
 
     const graded = gradeSubmission(questions, responses, {
@@ -397,17 +425,14 @@ export function StudentExamView({
       promptByQuestionId,
     });
 
-    const gameSummary = finalGame
+    const gameSummary = boardSummary
       ? {
-          rp: finalGame.rp,
-          maxCombo: finalGame.maxCombo,
-          bossesDefeated: finalGame.bossesDefeated,
-          themeId: selectedGameTheme,
-          rankGrade: getScientistRank(finalGame, questions.length).grade,
-          focusRate:
-            questions.length > 0
-              ? Math.round((finalGame.focusedCount / questions.length) * 100)
-              : 0,
+          rp: boardSummary.totalAssets,
+          maxCombo: boardSummary.maxStreak,
+          bossesDefeated: boardSummary.bossVisits,
+          themeId: 'dice_board' as const,
+          rankGrade: boardSummary.rankGrade,
+          focusRate: boardSummary.focusRate,
         }
       : undefined;
 
@@ -453,8 +478,56 @@ export function StudentExamView({
     await submitCurrentExam(false);
   };
 
+  if (step === 'popup_launched') {
+    return (
+      <div className="mx-auto max-w-xl rounded-3xl border-2 border-indigo-200 bg-white p-8 text-center shadow-lg">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white shadow-md">
+          <Dices className="h-9 w-9" />
+        </div>
+        <h2 className="font-arcade text-2xl text-slate-900">
+          새 창에서 사이언스 마블이 열렸습니다!
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          <strong>
+            {className} {studentNumber}번 {studentName}
+          </strong>{' '}
+          학생의 <strong>주사위 보드게임 창</strong>이 별도로 실행되었습니다.
+          <br />
+          게임 창에서 문제를 풀고 말판을 완주한 뒤 <strong>[최종 제출하기]</strong>를 눌러 주세요.
+        </p>
+
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              const p = launchDiceGameInNewWindow();
+              if (p) p.focus();
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-indigo-700"
+          >
+            <ExternalLink className="h-4 w-4" />
+            게임 새 창 다시 열기
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep('exam')}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+          >
+            이 화면에서 바로 플레이
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep('info')}
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-3 text-xs font-semibold text-slate-500 hover:bg-slate-50"
+          >
+            처음으로
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (step === 'info') {
-    const activeThemeMeta = GAME_THEMES[selectedGameTheme];
     const showImmersiveLobby = accessVerified && playMode === 'game';
 
     return (
@@ -468,11 +541,11 @@ export function StudentExamView({
         {showImmersiveLobby && (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
             <img
-              src={activeThemeMeta.previewBg}
+              src="images/game/bg_unit2_dew.webp"
               alt=""
-              className="h-full w-full scale-105 object-cover opacity-50 blur-[2px] transition-all duration-500"
+              className="h-full w-full scale-105 object-cover opacity-45 blur-[2px]"
             />
-            <div className="absolute inset-0 bg-gradient-to-br from-slate-950/75 via-indigo-950/65 to-slate-900/80" />
+            <div className="absolute inset-0 bg-gradient-to-br from-slate-950/80 via-indigo-950/75 to-emerald-950/80" />
           </div>
         )}
 
@@ -647,121 +720,97 @@ export function StudentExamView({
                   : 'space-y-4'
               }
             >
-              {/* Left Column in Game Lobby: 4-Mode Theme Picker + Mission Rules */}
+              {/* Left Column in Game Lobby: Brand-New Game #1 Dice Board Showcase + Rules */}
               {playMode === 'game' && (
                 <div className="flex flex-col justify-between space-y-3 md:col-span-7">
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5">
-                    <div className="mb-2.5 flex items-center justify-between">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-4">
+                    <div className="mb-3 flex items-center justify-between">
                       <p className="text-xs font-extrabold text-slate-800 lg:text-sm">
-                        {lockedGameTheme
-                          ? '선생님이 지정한 게임 테마'
-                          : '원버튼 게임 테마를 골라 보세요!'}
+                        전략 탐험 보드게임 · GAME #1
                       </p>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-                        <img
-                          src={activeThemeMeta.iconImage}
-                          alt={activeThemeMeta.shortName}
-                          className="h-4 w-4 rounded-full bg-white object-contain"
-                        />
-                        {activeThemeMeta.shortName}
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-3 py-0.5 text-[11px] font-black text-indigo-900">
+                        <Dices className="h-3.5 w-3.5 text-indigo-600" />
+                        새 창 · 말판 기본 모드
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {GAME_THEME_LIST.filter(
-                        (t) => !lockedGameTheme || t.id === lockedGameTheme
-                      ).map((t) => {
-                        const active = selectedGameTheme === t.id;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            disabled={Boolean(lockedGameTheme)}
-                            onClick={() => setSelectedGameTheme(t.id)}
-                            className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
-                              active
-                                ? `${t.ringColor} ring-2 ring-amber-300 shadow-lg`
-                                : 'border-slate-200 border-b-slate-300 opacity-85 hover:opacity-100'
-                            } ${lockedGameTheme ? 'col-span-2' : ''}`}
-                          >
-                            <div className="relative h-24 w-full overflow-hidden bg-slate-900">
-                              <img
-                                src={t.previewBg}
-                                alt={t.name}
-                                className="h-full w-full object-cover opacity-65 transition duration-300 group-hover:scale-105"
-                              />
-                              <div
-                                className={`absolute inset-0 bg-gradient-to-r ${t.accentGradient} opacity-50`}
-                              />
-                              <img
-                                src={t.heroImage}
-                                alt={t.name}
-                                className="absolute right-2 bottom-1 h-20 w-auto object-contain drop-shadow-md transition-transform group-hover:-translate-y-1"
-                              />
-                              <div className="relative z-10 p-2.5 text-white">
-                                <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
-                                  <img
-                                    src={t.iconImage}
-                                    alt={t.shortName}
-                                    className="h-3.5 w-3.5 rounded-full bg-white/90 object-contain"
-                                  />
-                                  {t.shortName}
-                                </span>
-                                <p className="font-arcade mt-1 text-base drop-shadow-xs">
-                                  {t.name}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="bg-white px-2.5 py-2">
-                              <p className="line-clamp-1 text-[11px] font-medium text-slate-600">
-                                {t.tagline}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    {/* Featured Hero Game Card: 사이언스 마블 */}
+                    <div className="relative overflow-hidden rounded-2xl border-2 border-indigo-400 bg-slate-900 text-white shadow-lg">
+                      <img
+                        src="images/game/bg_unit1_salt.webp"
+                        alt="사이언스 마블"
+                        className="h-44 w-full object-cover opacity-45"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-r from-indigo-950/90 via-blue-950/75 to-cyan-900/55" />
+                      <img
+                        src="images/game/char_jump_duo.webp"
+                        alt="탐험가 말"
+                        className="animate-arcade-bob absolute right-4 bottom-2 h-32 w-auto object-contain drop-shadow-2xl"
+                      />
+                      <div className="absolute inset-0 flex flex-col justify-between p-4">
+                        <div className="flex items-center gap-2">
+                          <img
+                            src="images/kenney/medal_1.png"
+                            alt=""
+                            className="h-8 w-8 object-contain drop-shadow"
+                          />
+                          <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-slate-950">
+                            NEW · 24칸 보드판
+                          </span>
+                        </div>
+                        <div className="max-w-[68%]">
+                          <h2 className="font-arcade text-2xl tracking-wide text-white lg:text-3xl">
+                            사이언스 마블 (주사위 게임)
+                          </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                            차분하게 문제를 풀어 주사위를 얻고, 24칸 과학 월드를 돌며 연구소를
+                            건설·증축하고 보물섬과 전설 아이템을 모으는 전략 보드게임!
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
                   <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/70 to-orange-50 p-3.5 text-xs text-amber-950">
                     <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-900">
                       <Sparkles className="h-4 w-4 text-amber-600" />
-                      탐구 연구실 · 아이들러 & 아케이드 핵심 규칙
+                      사이언스 마블 핵심 규칙 (전략 & 리스크)
                     </p>
                     <ul className="space-y-1.5 leading-relaxed font-medium text-amber-950/90">
                       <li className="flex items-start gap-2">
                         <img
                           src="images/kenney/coin_gold.png"
-                          alt="탐구 코인"
+                          alt="주사위와 골드"
                           className="mt-0.5 h-4 w-4 shrink-0 object-contain"
                         />
                         <span>
-                          <strong>자동 연구실 강화</strong> · 모은 <strong>탐구 코인</strong>으로
-                          거름장치·기상관측소·열화상증폭기를 업그레이드하면 문제를 읽는 동안에도{' '}
-                          <strong>초당 RP 자동 생산 + 크리티컬 대박!</strong>
+                          <strong>1문제 정답 → 주사위 +1개</strong> · 상단{' '}
+                          <strong>[문제 풀기]</strong>를 눌러 주사위를 얻고 말판에서 자유롭게
+                          굴리세요!
                         </span>
                       </li>
                       <li className="flex items-start gap-2">
                         <img
-                          src="images/kenney/crate_gold.png"
-                          alt="보급 상자"
+                          src="images/kenney/diamond_gold.png"
+                          alt="연속 정답 레어 아이템"
                           className="mt-0.5 h-4 w-4 shrink-0 object-contain"
                         />
                         <span>
-                          <strong>미스터리 보급 상자 & 실시간 미션</strong> · 5문항마다·보스 격파
-                          시 3택 1 보급 상자 개봉! 정독 완료 후 <strong>보급 캡슐</strong>도 꼭
-                          탭하세요.
+                          <strong>연속 정답 대보상</strong> · 2연속 일반 아이템 → 3~4연속{' '}
+                          <strong>고급(레어) 아이템</strong> → 5연속{' '}
+                          <strong>전설 아이템 + 대박 골드!</strong>
                         </span>
                       </li>
                       <li className="flex items-start gap-2">
                         <img
-                          src="images/kenney/medal_1.png"
-                          alt="피버 및 오답 주의"
+                          src="images/kenney/icon_shield.png"
+                          alt="오답 페널티 주의"
                           className="mt-0.5 h-4 w-4 shrink-0 object-contain"
                         />
                         <span>
-                          <strong>3/5/8연속 피버 점화(×2.5)</strong> · 반대로 찍기·오답 시 동작
-                          불발 및 큰 점수 손실이 생기니 끝까지 정독하세요!
+                          <strong>오답 시 페널티 발동!</strong> · 주사위 감소, 보유 아이템 랜덤
+                          삭제, <strong>거북이/세금/뒤로가기 저주</strong>가 걸릴 수 있으니 끝까지
+                          정독하세요!
                         </span>
                       </li>
                     </ul>
@@ -1073,20 +1122,14 @@ export function StudentExamView({
                     type="submit"
                     className={`arcade-btn-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
                       playMode === 'game'
-                        ? `font-arcade border-black/30 bg-gradient-to-r text-xl ${activeThemeMeta.accentGradient} hover:brightness-110`
+                        ? 'font-arcade border-indigo-900 bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-xl hover:brightness-110'
                         : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
                     }`}
                   >
-                    {playMode === 'game' && (
-                      <img
-                        src={activeThemeMeta.iconImage}
-                        alt={activeThemeMeta.shortName}
-                        className="h-7 w-7 rounded-full border border-white/60 bg-white/90 object-contain p-0.5"
-                      />
-                    )}
+                    {playMode === 'game' && <Dices className="h-6 w-6 text-amber-300" />}
                     <span>
                       {playMode === 'game'
-                        ? `${activeThemeMeta.name} 시작하기!`
+                        ? '사이언스 마블 새 창으로 시작!'
                         : '시험 시작하기'}
                     </span>
                   </button>
@@ -1114,22 +1157,20 @@ export function StudentExamView({
       setStudentNumber('');
       setStudentName('');
       setErrorMessage('');
-      setCompletedGameState(null);
+      setCompletedBoardSummary(null);
       setStep('info');
     };
 
-    if (playMode === 'game' && completedGameState) {
+    if (playMode === 'game' && completedBoardSummary) {
       return (
-        <GamifiedCompletionView
-          gameTheme={selectedGameTheme}
+        <DiceBoardCompletionView
           submission={submittedRecord}
+          summary={completedBoardSummary}
           questions={questions}
           examConfig={examConfig}
           currentSetIndex={currentSetIndex}
           currentDifficulty={currentDifficulty}
           retryIds={activeRetryIds}
-          gameState={completedGameState}
-          totalQuestions={questions.length}
           googleScriptUrl={googleScriptUrl}
           accessCode={accessCodeInput}
           errorMessage={errorMessage}
@@ -1227,9 +1268,8 @@ export function StudentExamView({
   if (playMode === 'game') {
     return (
       <>
-        <GamifiedExamStage
-          key={`set-${currentSetIndex}-${currentDifficulty}`}
-          gameTheme={selectedGameTheme}
+        <DiceBoardGame
+          key={`board-set-${currentSetIndex}-${currentDifficulty}`}
           googleScriptUrl={googleScriptUrl}
           accessCode={accessCodeInput}
           className={className}
@@ -1247,8 +1287,8 @@ export function StudentExamView({
           onBlockedPaste={handleBlockedPaste}
           onZoomImage={setZoomedImage}
           onSecretLogoTap={onSecretLogoTap}
-          onComplete={(finalGame) => {
-            void submitCurrentExam(true, finalGame);
+          onComplete={(summary) => {
+            void submitCurrentExam(true, summary);
           }}
         />
         {imageZoomLightbox}
