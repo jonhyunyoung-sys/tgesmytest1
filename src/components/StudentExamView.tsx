@@ -53,6 +53,7 @@ interface StudentExamViewProps {
   initialAccessCode?: string;
   initialAccessToken?: string;
   expectedAccessCode?: string;
+  onSecretLogoTap?: () => void;
   onSubmitted: (submission: Submission) => void;
 }
 
@@ -65,6 +66,7 @@ export function StudentExamView({
   initialAccessCode,
   initialAccessToken,
   expectedAccessCode,
+  onSecretLogoTap,
   onSubmitted,
 }: StudentExamViewProps) {
   const [step, setStep] = useState<'info' | 'exam' | 'done'>('info');
@@ -330,360 +332,377 @@ export function StudentExamView({
   };
 
   if (step === 'info') {
+    const activeThemeMeta = GAME_THEMES[selectedGameTheme];
+    const showImmersiveLobby = accessVerified && playMode === 'game';
+
     return (
-      <div className="mx-auto max-w-xl">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50/70 to-amber-50/70 p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
+      <div
+        className={
+          showImmersiveLobby
+            ? 'fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950 p-3 md:p-5'
+            : 'mx-auto max-w-xl'
+        }
+      >
+        {showImmersiveLobby && (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            <img
+              src={activeThemeMeta.previewBg}
+              alt=""
+              className="h-full w-full scale-105 object-cover opacity-50 blur-[2px] transition-all duration-500"
+            />
+            <div className="absolute inset-0 bg-gradient-to-br from-slate-950/75 via-indigo-950/65 to-slate-900/80" />
+          </div>
+        )}
+
+        <div
+          className={`relative z-10 w-full rounded-3xl border shadow-2xl ${
+            showImmersiveLobby
+              ? 'max-w-5xl border-white/25 bg-white/95 p-5 backdrop-blur-md lg:p-6'
+              : 'border-slate-200 bg-white p-6 shadow-xs sm:p-8'
+          }`}
+        >
+          {/* Top Banner */}
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50/70 to-amber-50/70 px-4 py-3">
+            <div
+              onClick={onSecretLogoTap}
+              className="flex select-none items-center gap-3"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
                 <FlaskConical className="h-6 w-6" />
               </div>
               <div>
                 <p className="text-xs font-bold text-blue-600">
                   아이스크림 미디어 · 2022 개정 교육과정
                 </p>
-                <h1 className="text-lg font-extrabold text-slate-900 sm:text-xl">
+                <h1 className="font-arcade text-lg font-extrabold text-slate-900 sm:text-xl">
                   {questionBank.examTitle}
                 </h1>
               </div>
             </div>
-            <div className="hidden items-end gap-1 sm:flex">
-              <img
-                src="images/game/char_boy.webp"
-                alt="교과서 소년 캐릭터"
-                className="animate-arcade-bob h-14 w-auto object-contain drop-shadow-xs"
-              />
-              <img
-                src="images/game/char_girl.webp"
-                alt="교과서 소녀 캐릭터"
-                className="animate-arcade-bob h-14 w-auto object-contain drop-shadow-xs"
-                style={{ animationDelay: '0.35s' }}
-              />
-            </div>
-          </div>
 
-          <div className="mb-5 grid grid-cols-3 gap-2">
-            {[
-              { img: 'images/textbook/u1_filter_setup.webp', label: '1. 혼합물의 분리' },
-              { img: 'images/textbook/u2_sat_mixed.webp', label: '2. 날씨와 우리 생활' },
-              { img: 'images/textbook/u3_copper_straight.webp', label: '3. 열과 우리 생활' },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-center"
-              >
-                <img
-                  src={item.img}
-                  alt={item.label}
-                  className="h-20 w-full object-cover"
-                />
-                <p className="truncate px-1.5 py-1 text-[11px] font-semibold text-slate-700">
-                  {item.label}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {!accessVerified ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void verifyAccessCode(accessCodeInput, false);
-              }}
-              className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/50 p-5"
-            >
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                  <KeyRound className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">수업 입장 코드 확인</h2>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                    외부 접속을 막기 위해 수업 입장 코드가 필요합니다. 선생님이 칠판에 띄워 주신
-                    QR 코드를 스캔하거나 입장 코드를 입력해 주세요.
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  수업 입장 코드
-                </label>
-                <input
-                  type="text"
-                  value={accessCodeInput}
-                  disabled={verifyingCode}
-                  onChange={(e) => {
-                    setAccessCodeInput(e.target.value.toUpperCase());
-                    setAccessError('');
-                  }}
-                  placeholder="예: 5201"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center font-mono text-lg font-extrabold tracking-[0.25em] text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-100"
-                />
-              </div>
-
-              {accessError && (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
-                  {accessError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={verifyingCode}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
-              >
-                {verifyingCode ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    입장 코드 확인 중...
-                  </>
-                ) : (
-                  <>
-                    <KeyRound className="h-4 w-4" />
-                    입장 코드 확인하고 계속하기
-                  </>
-                )}
-              </button>
-            </form>
-          ) : (
-            <>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
-                <div className="flex items-center gap-1.5 font-semibold">
+            <div className="flex items-center gap-2">
+              {accessVerified && (
+                <div className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900 sm:flex">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  <span>
-                    수업 입장 코드 <strong className="font-mono">[{accessCodeInput}]</strong>{' '}
-                    {autoEnteredViaQr ? 'QR 자동 입력·확인 완료' : '확인 완료'}
+                  <span className="font-semibold">
+                    코드 <strong className="font-mono">[{accessCodeInput}]</strong>
                   </span>
                   {getActiveBankSource() === 'private_sheets' && (
                     <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                      비공개 시트 문항 연결됨
+                      비공개 시트
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccessVerified(false);
+                      setAutoEnteredViaQr(false);
+                      setAccessError('');
+                    }}
+                    className="ml-1 text-[11px] font-medium text-emerald-700 underline hover:text-emerald-900"
+                  >
+                    변경
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccessVerified(false);
-                    setAutoEnteredViaQr(false);
-                    setAccessError('');
-                  }}
-                  className="text-[11px] font-medium text-emerald-700 underline hover:text-emerald-900"
-                >
-                  코드 변경
-                </button>
+              )}
+              <div className="hidden items-end gap-1 md:flex">
+                <img
+                  src="images/game/char_boy.webp"
+                  alt="교과서 소년 캐릭터"
+                  className="animate-arcade-bob h-12 w-auto object-contain drop-shadow-xs"
+                />
+                <img
+                  src="images/game/char_girl.webp"
+                  alt="교과서 소녀 캐릭터"
+                  className="animate-arcade-bob h-12 w-auto object-contain drop-shadow-xs"
+                  style={{ animationDelay: '0.35s' }}
+                />
               </div>
+            </div>
+          </div>
 
-              <div className="mb-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-                <p className="mb-2 flex items-center gap-1.5 font-semibold text-slate-800">
-                  <BookOpen className="h-4 w-4 text-blue-600" />
-                  배정된 시험지 안내
-                </p>
-                <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                  <span>{selectedPreset.title}</span>
-                  {isClassLocked && (
-                    <span className="ml-auto rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                      {className.replace('-', '학년 ')}반
-                    </span>
-                  )}
-                </div>
-                <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-600">
-                  <li>1단원. 혼합물의 분리 / 2단원. 날씨와 우리 생활 / 3단원. 열과 우리 생활</li>
-                  <li>
-                    총 <strong>{questions.length}문항</strong> ({totalPossiblePoints}점 만점)
-                  </li>
-                  <li>
-                    {isClassLocked
-                      ? `${className.replace('-', '학년 ')}반이 자동 배정되었습니다. 출석번호와 이름만 입력하고 시험을 시작하세요.`
-                      : '학반과 출석번호를 정확히 선택하고 이름을 적은 뒤 시험을 시작하세요.'}
-                  </li>
-                </ul>
-              </div>
-
-              {/* 응시 모드 선택 / 안내 */}
-              <div className="mb-5 space-y-2.5">
-                {!lockedExamMode && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPlayMode('game')}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-extrabold transition ${
-                        playMode === 'game'
-                          ? 'border-amber-500 bg-amber-50 text-amber-900 shadow-2xs'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Gamepad2 className="h-4 w-4 text-amber-600" />
-                      게이미피케이션 모드
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPlayMode('standard')}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-extrabold transition ${
-                        playMode === 'standard'
-                          ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-2xs'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <ClipboardList className="h-4 w-4 text-blue-600" />
-                      일반 평가 모드
-                    </button>
+          {!accessVerified ? (
+            <>
+              <div className="mb-5 grid grid-cols-3 gap-2">
+                {[
+                  { img: 'images/textbook/u1_filter_setup.webp', label: '1. 혼합물의 분리' },
+                  { img: 'images/textbook/u2_sat_mixed.webp', label: '2. 날씨와 우리 생활' },
+                  { img: 'images/textbook/u3_copper_straight.webp', label: '3. 열과 우리 생활' },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-center"
+                  >
+                    <img
+                      src={item.img}
+                      alt={item.label}
+                      className="h-20 w-full object-cover"
+                    />
+                    <p className="truncate px-1.5 py-1 text-[11px] font-semibold text-slate-700">
+                      {item.label}
+                    </p>
                   </div>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void verifyAccessCode(accessCodeInput, false);
+                }}
+                className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/50 p-5"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                    <KeyRound className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">수업 입장 코드 확인</h2>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                      외부 접속을 막기 위해 수업 입장 코드가 필요합니다. 선생님이 칠판에 띄워 주신
+                      QR 코드를 스캔하거나 입장 코드를 입력해 주세요.
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    수업 입장 코드
+                  </label>
+                  <input
+                    type="text"
+                    value={accessCodeInput}
+                    disabled={verifyingCode}
+                    onChange={(e) => {
+                      setAccessCodeInput(e.target.value.toUpperCase());
+                      setAccessError('');
+                    }}
+                    placeholder="예: 5201"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center font-mono text-lg font-extrabold tracking-[0.25em] text-slate-900 focus:border-blue-500 focus:outline-none disabled:bg-slate-100"
+                  />
+                </div>
+
+                {accessError && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+                    {accessError}
+                  </p>
                 )}
 
-                {playMode === 'game' && (
-                  <div className="space-y-3">
-                    {/* 4-Mode Textbook One-Button Game Theme Picker */}
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-xs font-extrabold text-slate-800">
-                          {lockedGameTheme
-                            ? '🎮 선생님이 지정한 게임 테마'
-                            : '🎮 원버튼 게임 테마를 골라 보세요! (정답 시 동작 · 오답 시 불발)'}
-                        </p>
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                          {GAME_THEMES[selectedGameTheme].badgeEmoji}{' '}
-                          {GAME_THEMES[selectedGameTheme].shortName}
-                        </span>
-                      </div>
+                <button
+                  type="submit"
+                  disabled={verifyingCode}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60"
+                >
+                  {verifyingCode ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      입장 코드 확인 중...
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound className="h-4 w-4" />
+                      입장 코드 확인하고 계속하기
+                    </>
+                  )}
+                </button>
+              </form>
+            </>
+          ) : (
+            <div
+              className={
+                showImmersiveLobby
+                  ? 'grid grid-cols-1 gap-4 md:grid-cols-12 md:items-stretch'
+                  : 'space-y-4'
+              }
+            >
+              {/* Left Column in Game Lobby: 4-Mode Theme Picker + Mission Rules */}
+              {playMode === 'game' && (
+                <div className="flex flex-col justify-between space-y-3 md:col-span-7">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <p className="text-xs font-extrabold text-slate-800 lg:text-sm">
+                        {lockedGameTheme
+                          ? '🎮 선생님이 지정한 게임 테마'
+                          : '🎮 원버튼 게임 테마를 골라 보세요!'}
+                      </p>
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
+                        {activeThemeMeta.badgeEmoji} {activeThemeMeta.shortName}
+                      </span>
+                    </div>
 
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {GAME_THEME_LIST.filter(
-                          (t) => !lockedGameTheme || t.id === lockedGameTheme
-                        ).map((t) => {
-                          const active = selectedGameTheme === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              disabled={Boolean(lockedGameTheme)}
-                              onClick={() => setSelectedGameTheme(t.id)}
-                              className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
-                                active
-                                  ? `${t.ringColor} ring-2 ring-amber-200 shadow-lg`
-                                  : 'border-slate-200 border-b-slate-300 opacity-85 hover:opacity-100'
-                              } ${lockedGameTheme ? 'col-span-2' : ''}`}
-                            >
-                              <div className="relative h-20 w-full overflow-hidden bg-slate-900">
-                                <img
-                                  src={t.previewBg}
-                                  alt={t.name}
-                                  className="h-full w-full object-cover opacity-55 transition duration-300 group-hover:scale-105"
-                                />
-                                <div
-                                  className={`absolute inset-0 bg-gradient-to-r ${t.accentGradient} opacity-55`}
-                                />
-                                <img
-                                  src={t.heroImage}
-                                  alt={t.name}
-                                  className="absolute right-2 bottom-1 h-16 w-auto object-contain drop-shadow-md transition-transform group-hover:-translate-y-1"
-                                />
-                                <div className="relative z-10 p-2.5 text-white">
-                                  <span className="inline-block rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
-                                    {t.badgeEmoji} {t.shortName}
-                                  </span>
-                                  <p className="font-arcade mt-1 text-sm drop-shadow-xs">
-                                    {t.name}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="bg-white px-2.5 py-2">
-                                <p className="line-clamp-2 text-[10px] leading-snug font-medium text-slate-600">
-                                  {t.tagline}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {GAME_THEME_LIST.filter(
+                        (t) => !lockedGameTheme || t.id === lockedGameTheme
+                      ).map((t) => {
+                        const active = selectedGameTheme === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            disabled={Boolean(lockedGameTheme)}
+                            onClick={() => setSelectedGameTheme(t.id)}
+                            className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
+                              active
+                                ? `${t.ringColor} ring-2 ring-amber-300 shadow-lg`
+                                : 'border-slate-200 border-b-slate-300 opacity-85 hover:opacity-100'
+                            } ${lockedGameTheme ? 'col-span-2' : ''}`}
+                          >
+                            <div className="relative h-24 w-full overflow-hidden bg-slate-900">
+                              <img
+                                src={t.previewBg}
+                                alt={t.name}
+                                className="h-full w-full object-cover opacity-65 transition duration-300 group-hover:scale-105"
+                              />
+                              <div
+                                className={`absolute inset-0 bg-gradient-to-r ${t.accentGradient} opacity-50`}
+                              />
+                              <img
+                                src={t.heroImage}
+                                alt={t.name}
+                                className="absolute right-2 bottom-1 h-20 w-auto object-contain drop-shadow-md transition-transform group-hover:-translate-y-1"
+                              />
+                              <div className="relative z-10 p-2.5 text-white">
+                                <span className="inline-block rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
+                                  {t.badgeEmoji} {t.shortName}
+                                </span>
+                                <p className="font-arcade mt-1 text-base drop-shadow-xs">
+                                  {t.name}
                                 </p>
                               </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/60 to-orange-50 p-3.5 text-xs text-amber-950">
-                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-900">
-                        <Sparkles className="h-4 w-4 text-amber-600" />
-                        집중 미션 핵심 규칙
-                      </p>
-                      <ul className="space-y-1 leading-relaxed font-medium text-amber-950/90">
-                        <li>
-                          💎 <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
-                          <strong>×2.5배 피버</strong> + <strong>👑 단원 보스전</strong> 돌파!
-                        </li>
-                        <li>
-                          🔥 <strong>확신 부스트(×1.6) · 🛡️ 에너지 방패 · ⚡ 2배 피버권</strong>을
-                          전략적으로 활용해 S랭크 홀로그램 카드를 노려 보세요!
-                        </li>
-                        <li>
-                          💥 <strong>찍기·오답 시 동작 불발 + 치명적 점수 손실(-35% ~ -55%)</strong>{' '}
-                          (빨리 푸는 보너스는 없으니 천천히 정독하세요!)
-                        </li>
-                      </ul>
+                            </div>
+                            <div className="bg-white px-2.5 py-2">
+                              <p className="line-clamp-1 text-[11px] font-medium text-slate-600">
+                                {t.tagline}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                )}
-              </div>
 
-              <form onSubmit={handleStart} className="space-y-4">
-                {isClassLocked ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">
-                        출석번호
-                      </label>
-                      <select
-                        value={studentNumber}
-                        onChange={(e) => setStudentNumber(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-yellow-50/70 to-orange-50 p-3.5 text-xs text-amber-950">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-900">
+                      <Sparkles className="h-4 w-4 text-amber-600" />
+                      집중 미션 핵심 규칙
+                    </p>
+                    <ul className="space-y-1 leading-relaxed font-medium text-amber-950/90">
+                      <li>
+                        💎 <strong>시작 에너지 1,000 RP</strong> · 정독 후 연속 정답 시 최대{' '}
+                        <strong>×2.5배 피버</strong> + <strong>👑 단원 보스전</strong> 돌파!
+                      </li>
+                      <li>
+                        🔥 <strong>확신 부스트(×1.6) · 🛡️ 에너지 방패 · ⚡ 2배 피버권</strong>으로
+                        S랭크 홀로그램 카드를 노려 보세요!
+                      </li>
+                      <li>
+                        💥 <strong>찍기·오답 시 동작 불발 + 치명적 점수 손실(-35% ~ -55%)</strong>{' '}
+                        (빨리 푸는 보너스는 없으니 천천히 정독하세요!)
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              {/* Right Column in Game Lobby (or Full Width in Standard Mode) */}
+              <div
+                className={
+                  showImmersiveLobby
+                    ? 'flex flex-col justify-between space-y-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 md:col-span-5'
+                    : 'space-y-4'
+                }
+              >
+                <div className="space-y-3">
+                  {/* Mobile access code badge */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 sm:hidden">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      코드 <strong className="font-mono">[{accessCodeInput}]</strong>{' '}
+                      {autoEnteredViaQr ? 'QR 확인' : '확인 완료'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccessVerified(false);
+                        setAutoEnteredViaQr(false);
+                        setAccessError('');
+                      }}
+                      className="text-[11px] font-medium text-emerald-700 underline"
+                    >
+                      코드 변경
+                    </button>
+                  </div>
+
+                  {/* Mode Switcher */}
+                  {!lockedExamMode && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPlayMode('game')}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-extrabold transition ${
+                          playMode === 'game'
+                            ? 'border-amber-500 bg-amber-50 text-amber-900 shadow-2xs'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
                       >
-                        <option value="">출석번호 선택</option>
-                        {NUMBER_OPTIONS.map((num) => (
-                          <option key={num} value={num}>
-                            {num}번
-                          </option>
-                        ))}
-                      </select>
+                        <Gamepad2 className="h-4 w-4 text-amber-600" />
+                        게이미피케이션
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlayMode('standard')}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-extrabold transition ${
+                          playMode === 'standard'
+                            ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-2xs'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <ClipboardList className="h-4 w-4 text-blue-600" />
+                        일반 평가
+                      </button>
                     </div>
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">이름</label>
-                      <input
-                        type="text"
-                        value={studentName}
-                        onChange={(e) => setStudentName(e.target.value)}
-                        placeholder="이름을 입력하세요"
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                      />
+                  )}
+
+                  {/* Exam Preset Summary */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-sm text-slate-700">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <BookOpen className="h-4 w-4 text-blue-600" />
+                      배정된 시험지 안내
+                    </p>
+                    <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-900">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                      <span>{selectedPreset.title}</span>
+                      {isClassLocked && (
+                        <span className="ml-auto rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                          {className.replace('-', '학년 ')}반
+                        </span>
+                      )}
                     </div>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      1~3단원 · 총 <strong>{questions.length}문항</strong> ({totalPossiblePoints}점
+                      만점)
+                      <br />
+                      {isClassLocked
+                        ? `${className.replace('-', '학년 ')}반 자동 배정 · 출석번호와 이름을 입력하세요.`
+                        : '학반·출석번호·이름을 정확히 입력하고 시작하세요.'}
+                    </p>
                   </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
+                </div>
+
+                {/* Student Info Form + Big 3D Start Button */}
+                <form onSubmit={handleStart} className="space-y-3">
+                  {isClassLocked ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-sm font-medium text-slate-700">
-                          학년반
-                        </label>
-                        <select
-                          value={className}
-                          onChange={(e) => setClassName(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                        >
-                          <option value="">학년반 선택</option>
-                          {CLASS_OPTIONS.map((cls) => (
-                            <option key={cls} value={cls}>
-                              {cls.replace('-', '학년 ')}반 ({cls})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                        <label className="mb-1 block text-xs font-bold text-slate-700">
                           출석번호
                         </label>
                         <select
                           value={studentNumber}
                           onChange={(e) => setStudentNumber(e.target.value)}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-blue-500 focus:outline-none"
                         >
-                          <option value="">출석번호 선택</option>
+                          <option value="">번호 선택</option>
                           {NUMBER_OPTIONS.map((num) => (
                             <option key={num} value={num}>
                               {num}번
@@ -691,41 +710,90 @@ export function StudentExamView({
                           ))}
                         </select>
                       </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-700">이름</label>
+                        <input
+                          type="text"
+                          value={studentName}
+                          onChange={(e) => setStudentName(e.target.value)}
+                          placeholder="이름 입력"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
                     </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="mb-1 block text-xs font-bold text-slate-700">
+                            학년반
+                          </label>
+                          <select
+                            value={className}
+                            onChange={(e) => setClassName(e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                          >
+                            <option value="">학반 선택</option>
+                            {CLASS_OPTIONS.map((cls) => (
+                              <option key={cls} value={cls}>
+                                {cls.replace('-', '학년 ')}반
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-bold text-slate-700">
+                            출석번호
+                          </label>
+                          <select
+                            value={studentNumber}
+                            onChange={(e) => setStudentNumber(e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                          >
+                            <option value="">번호 선택</option>
+                            {NUMBER_OPTIONS.map((num) => (
+                              <option key={num} value={num}>
+                                {num}번
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
 
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">이름</label>
-                      <input
-                        type="text"
-                        value={studentName}
-                        onChange={(e) => setStudentName(e.target.value)}
-                        placeholder="이름을 입력하세요"
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                      />
-                    </div>
-                  </>
-                )}
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-700">이름</label>
+                        <input
+                          type="text"
+                          value={studentName}
+                          onChange={(e) => setStudentName(e.target.value)}
+                          placeholder="이름을 입력하세요"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
+                    </>
+                  )}
 
-                {errorMessage && (
-                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
-                    {errorMessage}
-                  </p>
-                )}
+                  {errorMessage && (
+                    <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+                      {errorMessage}
+                    </p>
+                  )}
 
-                <button
-                  type="submit"
-                  className={`arcade-btn-3d w-full rounded-2xl border-b-4 py-3.5 text-base font-extrabold text-white shadow-md transition ${
-                    playMode === 'game'
-                      ? `font-arcade border-black/30 bg-gradient-to-r text-lg ${GAME_THEMES[selectedGameTheme].accentGradient} hover:brightness-110`
-                      : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
-                  }`}
-                >
-                  {playMode === 'game'
-                    ? `${GAME_THEMES[selectedGameTheme].badgeEmoji} ${GAME_THEMES[selectedGameTheme].name} 시작하기!`
-                    : '시험 시작하기'}
-                </button>
-              </form>
-            </>
+                  <button
+                    type="submit"
+                    className={`arcade-btn-3d w-full rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
+                      playMode === 'game'
+                        ? `font-arcade border-black/30 bg-gradient-to-r text-xl ${activeThemeMeta.accentGradient} hover:brightness-110`
+                        : 'border-blue-800 bg-blue-600 hover:bg-blue-700'
+                    }`}
+                  >
+                    {playMode === 'game'
+                      ? `${activeThemeMeta.badgeEmoji} ${activeThemeMeta.name} 시작하기!`
+                      : '시험 시작하기'}
+                  </button>
+                </form>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -836,6 +904,7 @@ export function StudentExamView({
           submitting={submitting}
           onBlockedPaste={handleBlockedPaste}
           onZoomImage={setZoomedImage}
+          onSecretLogoTap={onSecretLogoTap}
           onComplete={(finalGame) => {
             void submitCurrentExam(true, finalGame);
           }}

@@ -166,6 +166,7 @@ export function App() {
             initialAccessCode={qrParams.accessCode}
             initialAccessToken={qrParams.accessToken}
             expectedAccessCode={settings.examAccessCode}
+            onSecretLogoTap={handleSecretLogoTap}
             onSubmitted={handleStudentSubmitted}
           />
         ) : !teacherAuthed ? (
