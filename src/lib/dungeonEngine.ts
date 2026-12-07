@@ -113,48 +113,53 @@ export interface DungeonItemDef {
   energyCost: number;
   shopPrice: number;
   image: string;
+  textbookImage: string;
 }
 
 export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
   hp_potion: {
     id: 'hp_potion',
-    name: '회복 포션',
+    name: '따뜻한 회복 팩',
     rarity: 'common',
     rarityLabel: '일반',
     description: '체력을 +40 회복합니다.',
     energyCost: 1,
     shopPrice: 60,
-    image: 'images/kenney/gem_red.png',
+    image: 'images/kenney/rpg_heart.png',
+    textbookImage: 'images/textbook/u3_handwarmer.webp',
   },
   antidote: {
     id: 'antidote',
-    name: '정화 해독제',
+    name: '간이 정수 해독제',
     rarity: 'common',
     rarityLabel: '일반',
     description: '걸려 있는 모든 디버프(약화·중독·방어붕괴)를 해제하고 HP +15 회복!',
     energyCost: 1,
     shopPrice: 55,
     image: 'images/kenney/icon_flask.png',
+    textbookImage: 'images/textbook/u1_portable_filter.webp',
   },
   thermal_bomb: {
     id: 'thermal_bomb',
-    name: '열에너지 폭탄',
+    name: '열화상 플라즈마 폭탄',
     rarity: 'rare',
     rarityLabel: '레어',
     description: '전투 중인 몬스터에게 방어 무시 48 고정 피해!',
     energyCost: 1,
     shopPrice: 95,
-    image: 'images/kenney/star_cartoon.png',
+    image: 'images/kenney/rpg_fire.png',
+    textbookImage: 'images/textbook/u3_thermal_camera.webp',
   },
   energy_crystal: {
     id: 'energy_crystal',
-    name: '에너지 결정',
+    name: '태양 복사 에너지 결정',
     rarity: 'rare',
     rarityLabel: '레어',
     description: '에너지 소모 없이 즉시 에너지 +4 충전!',
     energyCost: 0,
     shopPrice: 110,
     image: 'images/kenney/diamond_cyan.png',
+    textbookImage: 'images/textbook/u3_rad_sun_plate.webp',
   },
   atk_relic: {
     id: 'atk_relic',
@@ -164,7 +169,8 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     description: '영구적으로 공격력 +5 상승!',
     energyCost: 1,
     shopPrice: 130,
-    image: 'images/kenney/diamond_gold.png',
+    image: 'images/kenney/rpg_sword.png',
+    textbookImage: 'images/textbook/u3_copper_straight.webp',
   },
   armor_relic: {
     id: 'armor_relic',
@@ -175,16 +181,18 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     energyCost: 1,
     shopPrice: 130,
     image: 'images/kenney/icon_shield.png',
+    textbookImage: 'images/textbook/u3_diy_insulator.webp',
   },
   legend_crown: {
     id: 'legend_crown',
-    name: '전설의 과학 유물',
+    name: '전설의 융합 단열 유물',
     rarity: 'legendary',
     rarityLabel: '전설',
     description: '영구 공격력 +8 · 최대 HP +25 · HP 전체 회복 · 에너지 +3!',
     energyCost: 1,
     shopPrice: 240,
     image: 'images/kenney/icon_crown.png',
+    textbookImage: 'images/textbook/u3_fusion_insulator.webp',
   },
 };
 
@@ -274,6 +282,39 @@ export interface DungeonState {
   logs: string[];
 }
 
+export interface DungeonFloorBiome {
+  name: string;
+  unitLabel: string;
+  backdropImage: string;
+  gradientOverlay: string;
+}
+
+export function getDungeonFloorBiome(floor: number): DungeonFloorBiome {
+  const mod = (floor - 1) % 3;
+  if (mod === 0) {
+    return {
+      name: '혼합물 광산 지하실',
+      unitLabel: '1단원 · 혼합물의 분리',
+      backdropImage: 'images/textbook/u1_saltern.webp',
+      gradientOverlay: 'from-slate-950/88 via-indigo-950/82 to-slate-950/90',
+    };
+  }
+  if (mod === 1) {
+    return {
+      name: '안개·태풍 기상 신전',
+      unitLabel: '2단원 · 날씨와 우리 생활',
+      backdropImage: 'images/game/bg_unit2_dew.webp',
+      gradientOverlay: 'from-slate-950/88 via-cyan-950/82 to-slate-950/90',
+    };
+  }
+  return {
+    name: '열화상 용암 연구실',
+    unitLabel: '3단원 · 열과 우리 생활',
+    backdropImage: 'images/game/bg_unit3_fire.webp',
+    gradientOverlay: 'from-slate-950/88 via-rose-950/82 to-amber-950/88',
+  };
+}
+
 const MONSTER_TEMPLATES = [
   {
     name: '진흙 혼합물 슬라임',
@@ -283,6 +324,13 @@ const MONSTER_TEMPLATES = [
     baseAtk: 10,
   },
   {
+    name: '철가루 자석 골렘',
+    title: '1단원 정예 몬스터',
+    image: 'images/textbook/u1_salt_sand_mag.webp',
+    baseHp: 44,
+    baseAtk: 11,
+  },
+  {
     name: '기름 유출 크라켄',
     title: '1단원 정예 몬스터',
     image: 'images/textbook/u1_oil_spill.webp',
@@ -290,11 +338,18 @@ const MONSTER_TEMPLATES = [
     baseAtk: 12,
   },
   {
-    name: '먹구름 안개 유령',
+    name: '빗방울 안개 유령',
     title: '2단원 하급 몬스터',
-    image: 'images/game/bg_unit2_dew.webp',
+    image: 'images/textbook/u2_weather_window_rain.webp',
     baseHp: 42,
     baseAtk: 11,
+  },
+  {
+    name: '폭우 먹구름 정령',
+    title: '2단원 정예 몬스터',
+    image: 'images/textbook/u2_weather_rain_street.webp',
+    baseHp: 48,
+    baseAtk: 12,
   },
   {
     name: '태풍 소용돌이 와이번',
@@ -304,9 +359,16 @@ const MONSTER_TEMPLATES = [
     baseAtk: 13,
   },
   {
-    name: '열폭주 파이어 골렘',
+    name: '난로 열폭주 정령',
+    title: '3단원 하급 몬스터',
+    image: 'images/textbook/u3_stove_kid.webp',
+    baseHp: 50,
+    baseAtk: 13,
+  },
+  {
+    name: '열화상 플라즈마 드론',
     title: '3단원 정예 몬스터',
-    image: 'images/game/bg_unit3_fire.webp',
+    image: 'images/textbook/u3_thermal_camera.webp',
     baseHp: 56,
     baseAtk: 14,
   },
@@ -314,9 +376,9 @@ const MONSTER_TEMPLATES = [
 
 const BOSS_TEMPLATES = [
   {
-    name: '혼합물 대혼란 골렘',
+    name: '혼합물 광석 대마왕',
     title: '1단원 던전 보스',
-    image: 'images/textbook/u1_saltern.webp',
+    image: 'images/textbook/u1_mineral_ore.webp',
   },
   {
     name: '초대형 기상 이변 드래곤',
@@ -324,7 +386,7 @@ const BOSS_TEMPLATES = [
     image: 'images/textbook/u2_sat_mixed.webp',
   },
   {
-    name: '극한 열에너지 폭주 마왕',
+    name: '극한 단열 폭주 코어',
     title: '3단원 최종 보스',
     image: 'images/textbook/u3_fusion_insulator.webp',
   },

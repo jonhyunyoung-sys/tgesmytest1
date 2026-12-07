@@ -25,6 +25,7 @@ import { getUnitTitle } from '../data/curriculum';
 import {
   BOARD_ITEMS,
   BOARD_TILES,
+  BOARD_TOKEN_OPTIONS,
   computeTotalAssets,
   createInitialDiceBoardState,
   evaluateBoardQuizAnswer,
@@ -169,6 +170,7 @@ export function DiceBoardGame({
   onComplete,
 }: DiceBoardGameProps) {
   const [board, setBoard] = useState<DiceBoardState>(() => createInitialDiceBoardState());
+  const [tokenIdx, setTokenIdx] = useState<number>(0);
   const [nextQuestionIdx, setNextQuestionIdx] = useState<number>(0);
   const [muted, setMuted] = useState(false);
 
@@ -707,24 +709,31 @@ export function DiceBoardGame({
                   )}
                 </div>
 
-                {/* Center Art */}
-                <div className="relative flex flex-1 items-center justify-center py-0.5">
+                {/* Center Art (Textbook Photo Backdrop + Kenney CC0 Emblem) */}
+                <div className="relative flex flex-1 items-center justify-center overflow-hidden rounded-lg py-0.5">
+                  {tile.bgImage && (
+                    <img
+                      src={tile.bgImage}
+                      alt=""
+                      className="pointer-events-none absolute inset-0 h-full w-full rounded-lg object-cover opacity-40"
+                    />
+                  )}
                   <img
                     src={tile.image}
                     alt={tile.name}
-                    className={`h-8 w-8 rounded-lg object-cover sm:h-11 sm:w-11 ${
+                    className={`relative z-10 h-8 w-8 rounded-lg object-cover sm:h-11 sm:w-11 ${
                       tile.kind === 'lab' || tile.kind === 'trap'
-                        ? 'border border-white/25 bg-white'
-                        : 'object-contain drop-shadow'
+                        ? 'border border-white/30 bg-white shadow'
+                        : 'object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.75)]'
                     }`}
                   />
 
-                  {/* Animated Player Token standing on this tile! */}
+                  {/* Animated Textbook Character Token standing on this tile! */}
                   {isHere && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                       <div className="animate-arcade-bob relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-amber-300 bg-gradient-to-b from-amber-200 to-amber-500 p-0.5 shadow-[0_6px_16px_rgba(0,0,0,0.65)] sm:h-14 sm:w-14">
                         <img
-                          src="images/game/char_jump_duo.webp"
+                          src={BOARD_TOKEN_OPTIONS[tokenIdx].image}
                           alt="내 말"
                           className="h-full w-full rounded-full bg-white object-contain"
                         />
@@ -750,9 +759,20 @@ export function DiceBoardGame({
           })}
 
           {/* CENTER BOARD PLAZA (cols 2..7, rows 2..5) */}
-          <div className="col-span-6 col-start-2 row-span-4 row-start-2 flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-white/15 bg-slate-900/80 p-3 shadow-2xl backdrop-blur-md sm:p-4">
-            {/* Plaza Top: Streak + Active Buffs + Curse Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative col-span-6 col-start-2 row-span-4 row-start-2 flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-amber-300/35 bg-slate-900/85 p-3 shadow-2xl backdrop-blur-md sm:p-4">
+            {/* Ornate Kenney CC0 Fantasy Board Frame */}
+            <div
+              className="pointer-events-none absolute inset-1 rounded-2xl opacity-25"
+              style={{
+                borderStyle: 'solid',
+                borderWidth: '14px',
+                borderImageSource: 'url(images/kenney/ui_fantasy_border.png)',
+                borderImageSlice: 16,
+                borderImageRepeat: 'stretch',
+              }}
+            />
+            {/* Plaza Top: Streak + Token Picker + Active Buffs + Curse Banner */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-black ${
@@ -775,6 +795,24 @@ export function DiceBoardGame({
                 <span className="rounded-full bg-white/10 px-2.5 py-1 font-bold text-slate-200">
                   완주 {board.laps}바퀴 · 연구소 {ownedLabCount}/9
                 </span>
+
+                {/* 1-Tap Official Textbook Character Token Selector */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    gameSound.playSelect();
+                    setTokenIdx((prev) => (prev + 1) % BOARD_TOKEN_OPTIONS.length);
+                  }}
+                  title="교과서 캐릭터 말 변경"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] font-bold text-slate-100 hover:bg-white/20"
+                >
+                  <img
+                    src={BOARD_TOKEN_OPTIONS[tokenIdx].image}
+                    alt=""
+                    className="h-4 w-4 rounded-full bg-white object-contain"
+                  />
+                  <span className="hidden sm:inline">{BOARD_TOKEN_OPTIONS[tokenIdx].name}</span>
+                </button>
               </div>
 
               {/* Active Buffs & Curse */}
@@ -1225,11 +1263,18 @@ export function DiceBoardGame({
 
                   {quizOutcome.grantedItem && (
                     <div className="mt-2.5 flex items-center gap-2.5 rounded-xl border border-amber-300 bg-white p-2.5 shadow-xs">
-                      <img
-                        src={quizOutcome.grantedItem.image}
-                        alt={quizOutcome.grantedItem.name}
-                        className="h-10 w-10 object-contain"
-                      />
+                      <div className="relative shrink-0">
+                        <img
+                          src={quizOutcome.grantedItem.textbookImage}
+                          alt={quizOutcome.grantedItem.name}
+                          className="h-11 w-11 rounded-xl border border-amber-300 object-cover"
+                        />
+                        <img
+                          src={quizOutcome.grantedItem.image}
+                          alt=""
+                          className="absolute -right-1 -bottom-1 h-5 w-5 rounded-full bg-slate-900 p-0.5 object-contain"
+                        />
+                      </div>
                       <div>
                         <p className="text-xs font-black text-amber-800">
                           [{quizOutcome.grantedItem.rarityLabel}] {quizOutcome.grantedItem.name} 획득!
@@ -1345,11 +1390,18 @@ export function DiceBoardGame({
                       className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-800/80 p-3.5"
                     >
                       <div className="flex items-center gap-3">
-                        <img
-                          src={def.image}
-                          alt={def.name}
-                          className="h-12 w-12 shrink-0 object-contain drop-shadow"
-                        />
+                        <div className="relative shrink-0">
+                          <img
+                            src={def.textbookImage}
+                            alt={def.name}
+                            className="h-12 w-12 rounded-xl border border-white/25 bg-white object-cover shadow"
+                          />
+                          <img
+                            src={def.image}
+                            alt=""
+                            className="absolute -right-1.5 -bottom-1.5 h-6 w-6 rounded-full border border-white/30 bg-slate-950 p-1 object-contain"
+                          />
+                        </div>
                         <div>
                           <div className="flex items-center gap-1.5">
                             <span
@@ -1430,7 +1482,18 @@ export function DiceBoardGame({
                     className="flex flex-col justify-between rounded-2xl border border-white/15 bg-slate-800/80 p-3.5"
                   >
                     <div className="flex items-start gap-2.5">
-                      <img src={def.image} alt={def.name} className="h-11 w-11 object-contain" />
+                      <div className="relative shrink-0">
+                        <img
+                          src={def.textbookImage}
+                          alt={def.name}
+                          className="h-12 w-12 rounded-xl border border-white/25 bg-white object-cover shadow"
+                        />
+                        <img
+                          src={def.image}
+                          alt=""
+                          className="absolute -right-1.5 -bottom-1.5 h-5 w-5 rounded-full border border-white/30 bg-slate-950 p-0.5 object-contain"
+                        />
+                      </div>
                       <div>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-black ${

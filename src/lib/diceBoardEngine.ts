@@ -21,9 +21,17 @@ export interface BoardTile {
   price?: number;
   baseDividend?: number;
   image: string;
+  bgImage?: string;
   accentBg: string;
   accentBorder: string;
 }
+
+export const BOARD_TOKEN_OPTIONS = [
+  { id: 'duo', name: '탐험 듀오', image: 'images/game/char_jump_duo.webp' },
+  { id: 'boy', name: '열정 연구원', image: 'images/game/char_boy.webp' },
+  { id: 'girl', name: '기상 탐험가', image: 'images/game/char_girl.webp' },
+  { id: 'pets', name: '펭귄과 여우', image: 'images/game/char_penguin_fox.webp' },
+];
 
 /**
  * 24-tile perimeter loop (8 top: 0..7, 4 right: 8..11, 8 bottom: 12..19, 4 left: 20..23)
@@ -37,6 +45,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '과학 연구본부 (출발)',
     shortLabel: 'START',
     image: 'images/kenney/medal_1.png',
+    bgImage: 'images/textbook/u3_living_home.webp',
     accentBg: 'from-amber-400 to-orange-500',
     accentBorder: 'border-amber-300',
   },
@@ -58,6 +67,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '황금 보물섬',
     shortLabel: '보물섬',
     image: 'images/kenney/crate_gold.png',
+    bgImage: 'images/textbook/u1_mineral_ore.webp',
     accentBg: 'from-yellow-400 to-amber-500',
     accentBorder: 'border-yellow-300',
   },
@@ -79,6 +89,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '황금 열쇠 찬스',
     shortLabel: '황금 열쇠',
     image: 'images/kenney/crate_mystery.png',
+    bgImage: 'images/textbook/u1_ai_sorter_illus.webp',
     accentBg: 'from-fuchsia-500 to-purple-600',
     accentBorder: 'border-fuchsia-300',
   },
@@ -109,6 +120,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '비밀 아이템 상점',
     shortLabel: '상점',
     image: 'images/kenney/diamond_cyan.png',
+    bgImage: 'images/textbook/u1_portable_filter.webp',
     accentBg: 'from-cyan-500 to-teal-600',
     accentBorder: 'border-cyan-300',
   },
@@ -132,6 +144,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '구름 보물상자',
     shortLabel: '보물상자',
     image: 'images/kenney/crate_gold.png',
+    bgImage: 'images/textbook/u2_weather_park.webp',
     accentBg: 'from-yellow-400 to-amber-500',
     accentBorder: 'border-yellow-300',
   },
@@ -153,6 +166,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '초광속 워프 게이트',
     shortLabel: '워프!',
     image: 'images/kenney/diamond_purple.png',
+    bgImage: 'images/textbook/u2_sat_clear.webp',
     accentBg: 'from-violet-600 to-indigo-700',
     accentBorder: 'border-violet-300',
   },
@@ -164,6 +178,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '전설의 과학 보스섬',
     shortLabel: '보스 섬',
     image: 'images/kenney/icon_crown.png',
+    bgImage: 'images/textbook/u3_fusion_insulator.webp',
     accentBg: 'from-amber-500 via-rose-600 to-purple-700',
     accentBorder: 'border-amber-300',
   },
@@ -175,7 +190,7 @@ export const BOARD_TILES: BoardTile[] = [
     unitNumber: 2,
     price: 210,
     baseDividend: 120,
-    image: 'images/textbook/u2_sat_clear.webp',
+    image: 'images/textbook/u2_wind_box_setup.webp',
     accentBg: 'from-sky-500 to-cyan-600',
     accentBorder: 'border-sky-300',
   },
@@ -194,6 +209,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '황금 열쇠 찬스',
     shortLabel: '황금 열쇠',
     image: 'images/kenney/crate_mystery.png',
+    bgImage: 'images/textbook/u2_weather_icons.webp',
     accentBg: 'from-fuchsia-500 to-purple-600',
     accentBorder: 'border-fuchsia-300',
   },
@@ -215,6 +231,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '열에너지 금고',
     shortLabel: '황금 금고',
     image: 'images/kenney/coin_gold.png',
+    bgImage: 'images/textbook/u3_camping.webp',
     accentBg: 'from-yellow-400 to-amber-500',
     accentBorder: 'border-yellow-300',
   },
@@ -236,6 +253,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '비밀 아이템 상점',
     shortLabel: '상점',
     image: 'images/kenney/diamond_cyan.png',
+    bgImage: 'images/textbook/u3_greenhouse_therm.webp',
     accentBg: 'from-cyan-500 to-teal-600',
     accentBorder: 'border-cyan-300',
   },
@@ -268,6 +286,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '황금 열쇠 찬스',
     shortLabel: '황금 열쇠',
     image: 'images/kenney/crate_mystery.png',
+    bgImage: 'images/textbook/u3_handwarmer.webp',
     accentBg: 'from-fuchsia-500 to-purple-600',
     accentBorder: 'border-fuchsia-300',
   },
@@ -277,6 +296,7 @@ export const BOARD_TILES: BoardTile[] = [
     name: '대박 다이아 섬',
     shortLabel: '다이아 섬',
     image: 'images/kenney/diamond_gold.png',
+    bgImage: 'images/textbook/u3_rad_sun_plate.webp',
     accentBg: 'from-amber-400 to-yellow-500',
     accentBorder: 'border-amber-300',
   },
@@ -314,6 +334,7 @@ export interface BoardItemDef {
   description: string;
   shopPrice: number;
   image: string;
+  textbookImage: string;
   badgeStyle: string;
 }
 
@@ -325,7 +346,8 @@ export const BOARD_ITEMS: Record<BoardItemId, BoardItemDef> = {
     rarityLabel: '일반',
     description: '사용 즉시 주사위 +1개를 충전합니다.',
     shopPrice: 120,
-    image: 'images/kenney/star_cartoon.png',
+    image: 'images/kenney/rpg_dice_3d.png',
+    textbookImage: 'images/textbook/u1_ai_sorter_illus.webp',
     badgeStyle: 'border-slate-300 bg-slate-100 text-slate-800',
   },
   gold_pouch: {
@@ -336,16 +358,18 @@ export const BOARD_ITEMS: Record<BoardItemId, BoardItemDef> = {
     description: '사용 즉시 +150 골드를 획득합니다.',
     shopPrice: 110,
     image: 'images/kenney/coin_gold.png',
+    textbookImage: 'images/textbook/u1_mineral_ore.webp',
     badgeStyle: 'border-slate-300 bg-slate-100 text-slate-800',
   },
   cleanse_potion: {
     id: 'cleanse_potion',
-    name: '정화 해독 물약',
+    name: '간이 정수 해독 물약',
     rarity: 'common',
     rarityLabel: '일반',
     description: '현재 걸려 있는 모든 저주를 말끔히 해제합니다.',
     shopPrice: 100,
     image: 'images/kenney/icon_flask.png',
+    textbookImage: 'images/textbook/u1_portable_filter.webp',
     badgeStyle: 'border-emerald-300 bg-emerald-50 text-emerald-800',
   },
   double_dice: {
@@ -356,6 +380,7 @@ export const BOARD_ITEMS: Record<BoardItemId, BoardItemDef> = {
     description: '다음 굴림에서 주사위 2개를 굴려 2~12칸 전진합니다!',
     shopPrice: 180,
     image: 'images/kenney/gem_blue.png',
+    textbookImage: 'images/textbook/u2_wind_box_setup.webp',
     badgeStyle: 'border-cyan-400 bg-cyan-50 text-cyan-900',
   },
   precision_dice: {
@@ -366,46 +391,51 @@ export const BOARD_ITEMS: Record<BoardItemId, BoardItemDef> = {
     description: '원하는 숫자(1~6)를 직접 골라 정확히 원하는 칸에 착지!',
     shopPrice: 220,
     image: 'images/kenney/diamond_cyan.png',
+    textbookImage: 'images/textbook/u2_weather_tablet.webp',
     badgeStyle: 'border-cyan-400 bg-cyan-50 text-cyan-900',
   },
   curse_shield: {
     id: 'curse_shield',
-    name: '플라즈마 수호 방패',
+    name: '단열 수호 방패',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '오답 페널티(저주·아이템 삭제)나 함정을 1회 완벽 방어!',
+    description: '함정/저주/오답 페널티를 1회 완벽 방어!',
     shopPrice: 190,
     image: 'images/kenney/icon_shield.png',
+    textbookImage: 'images/textbook/u3_diy_insulator.webp',
     badgeStyle: 'border-sky-400 bg-sky-50 text-sky-900',
   },
   gold_blessing: {
     id: 'gold_blessing',
-    name: '황금 2배 축복',
+    name: '태양열 황금 2배 축복',
     rarity: 'legendary',
     rarityLabel: '전설',
     description: '앞으로 3턴 동안 모든 골드·월급·배당금이 2배가 됩니다!',
     shopPrice: 300,
     image: 'images/kenney/diamond_gold.png',
+    textbookImage: 'images/textbook/u3_rad_sun_plate.webp',
     badgeStyle: 'border-amber-400 bg-amber-50 text-amber-900',
   },
   warp_ticket: {
     id: 'warp_ticket',
-    name: '보물섬 워프 티켓',
+    name: '인공위성 보물 워프권',
     rarity: 'legendary',
     rarityLabel: '전설',
     description: '가장 가까운 보물섬으로 순간이동하고 +180 골드를 받습니다!',
     shopPrice: 280,
     image: 'images/kenney/diamond_purple.png',
+    textbookImage: 'images/textbook/u2_sat_clear.webp',
     badgeStyle: 'border-amber-400 bg-amber-50 text-amber-900',
   },
   royal_jackpot: {
     id: 'royal_jackpot',
-    name: '전설의 황금 왕관',
+    name: '전설의 융합 과학 왕관',
     rarity: 'legendary',
     rarityLabel: '전설',
     description: '즉시 +400 골드 + 주사위 +2개 + 모든 저주 해제!',
     shopPrice: 420,
     image: 'images/kenney/icon_crown.png',
+    textbookImage: 'images/textbook/u3_fusion_insulator.webp',
     badgeStyle: 'border-amber-400 bg-amber-50 text-amber-900',
   },
 };
