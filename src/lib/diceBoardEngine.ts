@@ -555,19 +555,82 @@ function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+export interface BoardDangerTier {
+  level: 1 | 2 | 3 | 4;
+  label: string;
+  trapDamage: number;
+  trapCurseChance: number;
+  wrongGoldLoss: number;
+  curseTurns: number;
+  rewardMult: number;
+  badgeStyle: string;
+}
+
+export function getBoardDangerTier(progressRatio: number, laps: number): BoardDangerTier {
+  const score = progressRatio + laps * 0.22;
+  if (score >= 0.82) {
+    return {
+      level: 4,
+      label: '위험도 Lv.4 · 극한 파이널',
+      trapDamage: 210,
+      trapCurseChance: 0.9,
+      wrongGoldLoss: 170,
+      curseTurns: 3,
+      rewardMult: 1.55,
+      badgeStyle: 'bg-gradient-to-r from-rose-600 to-purple-600 text-white ring-1 ring-rose-300',
+    };
+  }
+  if (score >= 0.55) {
+    return {
+      level: 3,
+      label: '위험도 Lv.3 · 고위험',
+      trapDamage: 155,
+      trapCurseChance: 0.55,
+      wrongGoldLoss: 130,
+      curseTurns: 3,
+      rewardMult: 1.35,
+      badgeStyle: 'bg-orange-500/30 text-orange-200 ring-1 ring-orange-400',
+    };
+  }
+  if (score >= 0.25) {
+    return {
+      level: 2,
+      label: '위험도 Lv.2 · 긴장 상승',
+      trapDamage: 115,
+      trapCurseChance: 0.25,
+      wrongGoldLoss: 100,
+      curseTurns: 2,
+      rewardMult: 1.15,
+      badgeStyle: 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/70',
+    };
+  }
+  return {
+    level: 1,
+    label: '위험도 Lv.1 · 평온',
+    trapDamage: 75,
+    trapCurseChance: 0,
+    wrongGoldLoss: 75,
+    curseTurns: 2,
+    rewardMult: 1.0,
+    badgeStyle: 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60',
+  };
+}
+
 /**
  * Evaluates 1 quiz answer inside the Dice Board Game:
  * - 1st correct -> +1 Die (+ base Gold)
  * - Streak 2+ -> escalates Gold + random Common/Rare/Legendary Item!
- * - Wrong -> Penalty (Dice -1, Random Item deleted, Curse, or Gold loss — unless Shield Armed!)
+ * - Wrong -> Penalty escalates with progress dangerTier!
  */
 export function evaluateBoardQuizAnswer(params: {
   state: DiceBoardState;
   question: Question;
   response: string | number | null;
   elapsedSeconds: number;
+  progressRatio?: number;
 }): QuizBoardRewardResult {
-  const { state, question, response, elapsedSeconds } = params;
+  const { state, question, response, elapsedSeconds, progressRatio = 0 } = params;
+  const danger = getBoardDangerTier(progressRatio, state.laps);
   const wasFocused = elapsedSeconds >= (question.type === 'descriptive' ? 7 : 4);
 
   let isCorrect = false;
@@ -609,7 +672,7 @@ export function evaluateBoardQuizAnswer(params: {
             : newStreak === 4
               ? 280
               : 400;
-    const goldMult = state.goldDoubleTurns > 0 ? 2 : 1;
+    const goldMult = (state.goldDoubleTurns > 0 ? 2 : 1) * danger.rewardMult;
     const goldDelta = Math.round((baseGold + (wasFocused ? 20 : 0)) * goldMult);
 
     let grantedItemId: BoardItemId | null = null;
@@ -724,25 +787,30 @@ export function evaluateBoardQuizAnswer(params: {
   let penaltySummary = '';
 
   if (chosenPenalty === 'lose_dice' && state.dice > 0) {
-    diceDelta = -1;
-    penaltySummary = '페널티: 주사위 -1개 감소!';
+    diceDelta = danger.level >= 4 && state.dice >= 2 ? -2 : -1;
+    penaltySummary = `페널티(${danger.label}): 주사위 ${diceDelta}개 감소!`;
   } else if (chosenPenalty === 'delete_item' && state.inventory.length > 0) {
     const rmIdx = Math.floor(Math.random() * state.inventory.length);
     const removed = state.inventory[rmIdx];
     removedItemName = BOARD_ITEMS[removed.itemId].name;
     nextInventory = state.inventory.filter((_, idx) => idx !== rmIdx);
     penaltySummary = `페널티: 보유 아이템 [${removedItemName}] 삭제!`;
+    if (danger.level >= 4) {
+      const extraLoss = Math.min(state.gold, 80);
+      goldDelta = -extraLoss;
+      if (extraLoss > 0) penaltySummary += ` + -${extraLoss}G!`;
+    }
   } else if (chosenPenalty === 'curse') {
     const curseKind = pickRandom<CurseKind>(['turtle', 'tax', 'reverse']);
     const meta = CURSE_CATALOG[curseKind];
     appliedCurse = {
       ...meta,
-      turnsLeft: curseKind === 'reverse' ? 1 : 2,
+      turnsLeft: curseKind === 'reverse' ? (danger.level >= 4 ? 2 : 1) : danger.curseTurns,
     };
     nextCurse = appliedCurse;
-    penaltySummary = `저주 발동! [${appliedCurse.name}] (${appliedCurse.description})`;
+    penaltySummary = `저주 발동! [${appliedCurse.name}] ${appliedCurse.turnsLeft}턴 (${appliedCurse.description})`;
   } else {
-    const lost = Math.min(state.gold, 90);
+    const lost = Math.min(state.gold, danger.wrongGoldLoss);
     goldDelta = -lost;
     penaltySummary = lost > 0 ? `페널티: -${lost} 골드 증발!` : '연속 콤보 초기화!';
   }
@@ -788,12 +856,14 @@ export interface TileLandingEvent {
 export function resolveBoardTileLanding(
   state: DiceBoardState,
   tileIndex: number,
-  passedStart: boolean
+  passedStart: boolean,
+  progressRatio = 0
 ): TileLandingEvent {
   const tile = BOARD_TILES[tileIndex];
+  const danger = getBoardDangerTier(progressRatio, state.laps);
   const taxFactor = state.curse?.kind === 'tax' ? 0.5 : 1;
   const blessingFactor = state.goldDoubleTurns > 0 ? 2 : 1;
-  const goldMult = taxFactor * blessingFactor;
+  const goldMult = taxFactor * blessingFactor * danger.rewardMult;
 
   let nextGold = state.gold;
   let nextDice = state.dice;
@@ -923,13 +993,22 @@ export function resolveBoardTileLanding(
         nextState: buildNext(`${tile.name} 방패 방어 성공!`),
       };
     }
-    const lost = Math.min(nextGold, 90);
+    const lost = Math.min(nextGold, danger.trapDamage);
     nextGold -= lost;
+    let extraCurseText = '';
+    if (danger.trapCurseChance > 0 && Math.random() < danger.trapCurseChance) {
+      const ck = pickRandom<CurseKind>(['turtle', 'tax', 'reverse']);
+      nextCurse = {
+        ...CURSE_CATALOG[ck],
+        turnsLeft: ck === 'reverse' ? 1 : danger.curseTurns,
+      };
+      extraCurseText = ` + [${nextCurse.name}] 저주 추가!`;
+    }
     return {
-      title: `${tile.name} 발생!`,
-      description: `긴급 복구 비용으로 -${lost}G가 소모되었습니다.`,
+      title: `${tile.name} 발생! (Lv.${danger.level})`,
+      description: `긴급 복구 비용으로 -${lost}G가 소모되었습니다.${extraCurseText}`,
       tone: 'danger',
-      nextState: buildNext(`${tile.name}: -${lost}G 손실`),
+      nextState: buildNext(`${tile.name}: -${lost}G 손실${extraCurseText}`),
     };
   }
 

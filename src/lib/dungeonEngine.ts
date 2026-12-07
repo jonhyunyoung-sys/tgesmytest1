@@ -225,6 +225,64 @@ export const DEBUFF_CATALOG: Record<DebuffKind, Omit<ActiveDebuff, 'turnsLeft'>>
 
 export type DungeonRoomKind = 'entrance' | 'battle' | 'treasure' | 'camp' | 'boss' | 'stairs';
 
+export type MonsterTraitId = 'armored' | 'enrage' | 'venom';
+
+export interface DungeonThreatTier {
+  level: 1 | 2 | 3 | 4;
+  label: string;
+  quizMissBaseDmg: number;
+  quizDebuffChance: number;
+  debuffTurns: number;
+  rewardMult: number;
+  badgeStyle: string;
+}
+
+export function getDungeonThreatTier(floor: number, progressRatio: number): DungeonThreatTier {
+  const score = progressRatio + (floor - 1) * 0.3;
+  if (score >= 0.95) {
+    return {
+      level: 4,
+      label: '위험도 Lv.4 · 극한 심연',
+      quizMissBaseDmg: 30,
+      quizDebuffChance: 0.9,
+      debuffTurns: 4,
+      rewardMult: 1.65,
+      badgeStyle: 'bg-gradient-to-r from-rose-600 to-purple-600 text-white ring-1 ring-rose-300',
+    };
+  }
+  if (score >= 0.6) {
+    return {
+      level: 3,
+      label: '위험도 Lv.3 · 정예 위협',
+      quizMissBaseDmg: 24,
+      quizDebuffChance: 0.78,
+      debuffTurns: 3,
+      rewardMult: 1.4,
+      badgeStyle: 'bg-orange-500/30 text-orange-200 ring-1 ring-orange-400',
+    };
+  }
+  if (score >= 0.28) {
+    return {
+      level: 2,
+      label: '위험도 Lv.2 · 심화 구역',
+      quizMissBaseDmg: 19,
+      quizDebuffChance: 0.62,
+      debuffTurns: 3,
+      rewardMult: 1.2,
+      badgeStyle: 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/70',
+    };
+  }
+  return {
+    level: 1,
+    label: '위험도 Lv.1 · 탐색 구역',
+    quizMissBaseDmg: 14,
+    quizDebuffChance: 0.45,
+    debuffTurns: 2,
+    rewardMult: 1.0,
+    badgeStyle: 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60',
+  };
+}
+
 export interface DungeonMonster {
   name: string;
   title: string;
@@ -236,6 +294,8 @@ export interface DungeonMonster {
   goldReward: number;
   isBoss: boolean;
   stunnedTurns: number;
+  trait?: MonsterTraitId;
+  traitLabel?: string;
 }
 
 export interface DungeonRoom {
@@ -392,11 +452,24 @@ const BOSS_TEMPLATES = [
   },
 ];
 
-function createMonster(floor: number, isBoss: boolean): DungeonMonster {
-  const scale = 1 + (floor - 1) * 0.28;
+const TRAIT_META: Record<MonsterTraitId, string> = {
+  armored: '강철 외피 (일반피해 -25%)',
+  enrage: '광폭화 (HP 50%↓ 공격력 +35%)',
+  venom: '맹독 송곳니 (반격 시 중독)',
+};
+
+function createMonster(floor: number, isBoss: boolean, progressRatio = 0): DungeonMonster {
+  const threat = getDungeonThreatTier(floor, progressRatio);
+  const scale = 1 + (floor - 1) * 0.36 + progressRatio * 0.55;
+  const assignTrait =
+    isBoss || threat.level >= 3 || (threat.level === 2 && Math.random() < 0.55);
+  const trait: MonsterTraitId | undefined = assignTrait
+    ? (['armored', 'enrage', 'venom'] as MonsterTraitId[])[Math.floor(Math.random() * 3)]
+    : undefined;
+
   if (isBoss) {
     const tmpl = BOSS_TEMPLATES[(floor - 1) % BOSS_TEMPLATES.length];
-    const maxHp = Math.round(92 * scale);
+    const maxHp = Math.round(96 * scale);
     return {
       name: tmpl.name,
       title: `B${floor}F · ${tmpl.title}`,
@@ -404,10 +477,12 @@ function createMonster(floor: number, isBoss: boolean): DungeonMonster {
       hp: maxHp,
       maxHp,
       atk: Math.round(16 * scale),
-      expReward: Math.round(55 * scale),
-      goldReward: Math.round(160 * scale),
+      expReward: Math.round(58 * scale),
+      goldReward: Math.round(165 * threat.rewardMult),
       isBoss: true,
       stunnedTurns: 0,
+      trait,
+      traitLabel: trait ? TRAIT_META[trait] : undefined,
     };
   }
   const tmpl = MONSTER_TEMPLATES[Math.floor(Math.random() * MONSTER_TEMPLATES.length)];
@@ -420,13 +495,15 @@ function createMonster(floor: number, isBoss: boolean): DungeonMonster {
     maxHp,
     atk: Math.round(tmpl.baseAtk * scale),
     expReward: Math.round(28 * scale),
-    goldReward: Math.round(65 * scale),
+    goldReward: Math.round(68 * threat.rewardMult),
     isBoss: false,
     stunnedTurns: 0,
+    trait,
+    traitLabel: trait ? TRAIT_META[trait] : undefined,
   };
 }
 
-export function generateFloorRooms(floor: number): DungeonRoom[] {
+export function generateFloorRooms(floor: number, progressRatio = 0): DungeonRoom[] {
   const isBossFloor = floor % 2 === 0; // Boss every 2nd floor so students meet bosses frequently!
   return [
     {
@@ -434,7 +511,7 @@ export function generateFloorRooms(floor: number): DungeonRoom[] {
       kind: 'battle',
       label: '몬스터 방',
       cleared: false,
-      monster: createMonster(floor, false),
+      monster: createMonster(floor, false, progressRatio),
     },
     {
       roomIndex: 1,
@@ -448,7 +525,7 @@ export function generateFloorRooms(floor: number): DungeonRoom[] {
       kind: 'battle',
       label: '정예 전투',
       cleared: false,
-      monster: createMonster(floor, false),
+      monster: createMonster(floor, false, Math.min(1, progressRatio + 0.15)),
     },
     {
       roomIndex: 3,
@@ -463,7 +540,7 @@ export function generateFloorRooms(floor: number): DungeonRoom[] {
           kind: 'boss',
           label: '보스방',
           cleared: false,
-          monster: createMonster(floor, true),
+          monster: createMonster(floor, true, Math.min(1, progressRatio + 0.2)),
         }
       : {
           roomIndex: 4,
@@ -582,8 +659,10 @@ export function evaluateDungeonQuizAnswer(params: {
   question: Question;
   response: string | number | null;
   elapsedSeconds: number;
+  progressRatio?: number;
 }): DungeonQuizResult {
-  const { state, question, response, elapsedSeconds } = params;
+  const { state, question, response, elapsedSeconds, progressRatio = 0 } = params;
+  const threat = getDungeonThreatTier(state.floor, progressRatio);
   const wasFocused = elapsedSeconds >= (question.type === 'descriptive' ? 7 : 4);
   const cls = HERO_CLASSES[state.heroClass];
 
@@ -615,8 +694,8 @@ export function evaluateDungeonQuizAnswer(params: {
     const energyGain =
       (newStreak === 1 ? 3 : newStreak === 2 ? 4 : newStreak === 3 ? 5 : newStreak === 4 ? 6 : 7) +
       mageBonus;
-    const goldGain =
-      (newStreak === 1
+    const goldGain = Math.round(
+      ((newStreak === 1
         ? 45
         : newStreak === 2
           ? 95
@@ -624,7 +703,10 @@ export function evaluateDungeonQuizAnswer(params: {
             ? 160
             : newStreak === 4
               ? 240
-              : 340) + (wasFocused ? 15 : 0);
+              : 340) +
+        (wasFocused ? 15 : 0)) *
+        threat.rewardMult
+    );
     const expGain = 15 + newStreak * 4;
 
     let bonusItem: DungeonItemDef | null = null;
@@ -682,15 +764,15 @@ export function evaluateDungeonQuizAnswer(params: {
     };
   }
 
-  // WRONG -> HP LOSS + POSSIBLE DEBUFF!
+  // WRONG -> HP LOSS + POSSIBLE DEBUFF (escalates with Dungeon Threat Tier!)
   const knightFactor = cls.id === 'knight' ? 0.75 : 1;
-  const rawDmg = Math.round((16 + state.floor * 2) * knightFactor);
-  const nextHp = Math.max(1, state.hp - rawDmg); // Quiz miss won't instant-kill from 1HP, leaves tension!
-  const rollDebuff = Math.random() < 0.65;
+  const rawDmg = Math.round((threat.quizMissBaseDmg + state.floor * 2) * knightFactor);
+  const nextHp = Math.max(1, state.hp - rawDmg);
+  const rollDebuff = Math.random() < threat.quizDebuffChance;
   let appliedDebuff: ActiveDebuff | null = null;
   if (rollDebuff) {
     const dk = pickRandom<DebuffKind>(['weak', 'poison', 'fragile']);
-    appliedDebuff = { ...DEBUFF_CATALOG[dk], turnsLeft: 3 };
+    appliedDebuff = { ...DEBUFF_CATALOG[dk], turnsLeft: threat.debuffTurns };
   }
 
   const penaltyText = appliedDebuff

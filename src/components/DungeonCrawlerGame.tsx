@@ -29,11 +29,13 @@ import {
   applyExpAndLevelUp,
   computeDungeonScore,
   createInitialDungeonState,
+  DEBUFF_CATALOG,
   DUNGEON_ITEMS,
   evaluateDungeonQuizAnswer,
   generateFloorRooms,
   getDungeonFloorBiome,
   getDungeonRankGrade,
+  getDungeonThreatTier,
   HERO_CLASS_LIST,
   HERO_CLASSES,
   type DungeonItemId,
@@ -246,6 +248,8 @@ export function DungeonCrawlerGame({
   const remainingQuestions = Math.max(0, questions.length - nextQuestionIdx);
   const allQuestionsSolved = remainingQuestions === 0;
   const activeQuestion = questions[nextQuestionIdx] ?? null;
+  const progressRatio = questions.length > 0 ? nextQuestionIdx / questions.length : 0;
+  const threatTier = getDungeonThreatTier(dungeon.floor, progressRatio);
   const dungeonScore = useMemo(() => computeDungeonScore(dungeon), [dungeon]);
 
   // Helper: consume energy & tick poison/buffs & handle emergency revive if HP <= 0
@@ -336,7 +340,12 @@ export function DungeonCrawlerGame({
       else if (cls.id === 'ranger') skillMult = 2.4; // 2 rapid hits
     }
 
-    const dmg = Math.max(8, Math.round(dungeon.atk * weakMult * buffMult * skillMult * critMult));
+    // Monster Trait: 'armored' reduces basic (non-skill) damage by 25%
+    const armorTraitMult = !useSkill && monster.trait === 'armored' ? 0.75 : 1;
+    const dmg = Math.max(
+      8,
+      Math.round(dungeon.atk * weakMult * buffMult * skillMult * critMult * armorTraitMult)
+    );
     const nextMonsterHp = Math.max(0, monster.hp - dmg);
     const nextMonsterStun =
       useSkill && cls.id === 'mage' ? 1 : Math.max(0, monster.stunnedTurns - 1);
@@ -409,6 +418,7 @@ export function DungeonCrawlerGame({
 
     // Monster survives -> Counterattack (unless stunned!)
     let nextHp = dungeon.hp;
+    let nextDebuff = dungeon.debuff;
     let counterLog = '';
     const nextShieldTurns = useSkill && cls.id === 'knight' ? 2 : dungeon.shieldBuffTurns;
 
@@ -417,19 +427,26 @@ export function DungeonCrawlerGame({
     } else {
       const fragileMult = dungeon.debuff?.kind === 'fragile' ? 1.4 : 1;
       const shieldMult = nextShieldTurns > 0 ? 0.5 : 1;
+      const enrageMult =
+        monster.trait === 'enrage' && nextMonsterHp <= monster.maxHp * 0.5 ? 1.35 : 1;
       const monsterDmg = Math.max(
         3,
-        Math.round((monster.atk - dungeon.def) * fragileMult * shieldMult)
+        Math.round((monster.atk * enrageMult - dungeon.def) * fragileMult * shieldMult)
       );
       nextHp -= monsterDmg;
       setHeroHitKey((k) => k + 1);
-      counterLog = `${monster.name}의 반격! HP -${monsterDmg}`;
+      counterLog = `${monster.name}의 ${enrageMult > 1 ? '광폭 ' : ''}반격! HP -${monsterDmg}`;
+      if (monster.trait === 'venom' && Math.random() < 0.35) {
+        nextDebuff = { ...DEBUFF_CATALOG.poison, turnsLeft: 2 };
+        counterLog += ' + [중독]!';
+      }
     }
 
     const nextState = applyTurnTick(
       {
         ...dungeon,
         hp: nextHp,
+        debuff: nextDebuff,
         rooms: updatedRooms,
         shieldBuffTurns: nextShieldTurns,
         logs: [
@@ -580,7 +597,7 @@ export function DungeonCrawlerGame({
             ...dungeon,
             floor: nextFloor,
             roomIndex: 0,
-            rooms: generateFloorRooms(nextFloor),
+            rooms: generateFloorRooms(nextFloor, progressRatio),
             hp: nextHp,
             logs: [
               `지하 ${nextFloor}층(B${nextFloor}F)으로 내려왔습니다!${
@@ -780,6 +797,7 @@ export function DungeonCrawlerGame({
       question: activeQuestion,
       response: val ?? null,
       elapsedSeconds,
+      progressRatio,
     });
     setDungeon(res.nextState);
     setQuizOutcome(res);
@@ -1039,6 +1057,12 @@ export function DungeonCrawlerGame({
                 <Flame className="h-3.5 w-3.5" />
                 연속 정답 {dungeon.streak}회
               </span>
+              <span
+                title="층수와 문제 진행도가 올라갈수록 몬스터가 강해지고 특수 패턴이 등장하며, 보상도 함께 상승합니다!"
+                className={`rounded-full px-2.5 py-1 text-[11px] font-black ${threatTier.badgeStyle}`}
+              >
+                {threatTier.label}
+              </span>
               {dungeon.shieldBuffTurns > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-2.5 py-1 font-bold text-sky-200">
                   <Shield className="h-3.5 w-3.5" />
@@ -1138,6 +1162,11 @@ export function DungeonCrawlerGame({
                     )}
                   </div>
                   <h3 className="font-arcade text-lg text-white">{monster.name}</h3>
+                  {monster.traitLabel && (
+                    <span className="mt-0.5 rounded-full bg-purple-500/30 px-2 py-0.5 text-[10px] font-bold text-purple-200 ring-1 ring-purple-400/60">
+                      특수 패턴: {monster.traitLabel}
+                    </span>
+                  )}
                   <div className="mt-1.5 w-full max-w-[200px]">
                     <div className="flex justify-between font-mono text-[11px] font-black text-rose-200">
                       <span>HP {monster.hp}/{monster.maxHp}</span>

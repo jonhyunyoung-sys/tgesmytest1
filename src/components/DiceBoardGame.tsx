@@ -29,6 +29,7 @@ import {
   computeTotalAssets,
   createInitialDiceBoardState,
   evaluateBoardQuizAnswer,
+  getBoardDangerTier,
   getBoardRankGrade,
   getBoardTileCoords,
   resolveBoardTileLanding,
@@ -201,6 +202,8 @@ export function DiceBoardGame({
   const remainingQuestions = Math.max(0, questions.length - nextQuestionIdx);
   const allQuestionsSolved = remainingQuestions === 0;
   const activeQuestion = questions[nextQuestionIdx] ?? null;
+  const progressRatio = questions.length > 0 ? nextQuestionIdx / questions.length : 0;
+  const dangerTier = getBoardDangerTier(progressRatio, board.laps);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -238,6 +241,7 @@ export function DiceBoardGame({
       question: activeQuestion,
       response: val ?? null,
       elapsedSeconds,
+      progressRatio,
     });
 
     setBoard(result.nextState);
@@ -297,7 +301,12 @@ export function DiceBoardGame({
         window.setTimeout(hop, 155);
       } else {
         window.setTimeout(() => {
-          const event = resolveBoardTileLanding(boardRef.current, cursor, passedStart);
+          const event = resolveBoardTileLanding(
+            boardRef.current,
+            cursor,
+            passedStart,
+            questions.length > 0 ? nextQuestionIdx / questions.length : 0
+          );
           setBoard(event.nextState);
           setLandingEvent(event);
           setIsMoving(false);
@@ -794,6 +803,13 @@ export function DiceBoardGame({
 
                 <span className="rounded-full bg-white/10 px-2.5 py-1 font-bold text-slate-200">
                   완주 {board.laps}바퀴 · 연구소 {ownedLabCount}/9
+                </span>
+
+                <span
+                  title="게임 진행도와 완주 횟수가 높아질수록 함정/페널티 난이도와 보상이 함께 상승합니다!"
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-black ${dangerTier.badgeStyle}`}
+                >
+                  {dangerTier.label}
                 </span>
 
                 {/* 1-Tap Official Textbook Character Token Selector */}

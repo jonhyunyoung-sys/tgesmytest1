@@ -380,12 +380,16 @@ export function buildAdaptiveSetExam(options: AdaptiveSetExamOptions): AdaptiveS
     }
   }
 
-  // Sort cleanly by unit (1 -> 2 -> 3), keeping descriptive at the end of each unit
+  // Progressive difficulty ramp: Easy(하) -> Medium(중) -> Hard(상), with descriptive climax near the end
+  const diffRank = (d?: string) => (d === '하' ? 0 : d === '상' ? 2 : 1);
   picked.sort((a, b) => {
-    if (a.unitNumber !== b.unitNumber) return a.unitNumber - b.unitNumber;
+    const da = diffRank(a.difficulty);
+    const db = diffRank(b.difficulty);
+    if (da !== db) return da - db;
     const aDesc = a.type === 'descriptive' ? 1 : 0;
     const bDesc = b.type === 'descriptive' ? 1 : 0;
     if (aDesc !== bDesc) return aDesc - bDesc;
+    if (a.unitNumber !== b.unitNumber) return a.unitNumber - b.unitNumber;
     return a.standardCode.localeCompare(b.standardCode);
   });
 
