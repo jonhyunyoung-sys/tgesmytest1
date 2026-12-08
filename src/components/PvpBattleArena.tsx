@@ -11,6 +11,7 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Unlock,
   Users,
   Volume2,
   VolumeX,
@@ -52,10 +53,12 @@ import type {
   PvpRoom,
   PvpStance,
   Question,
+  SavedHeroProfile,
   Submission,
 } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
 import { GameVfxBurst, OrnateDivider, OrnateFrameOverlay } from './GameUiChrome';
+import { LoadHeroModal } from './HeroVaultModals';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -104,6 +107,7 @@ function makeInitialPlayerState(params: {
   studentNumber: string;
   displayName: string;
   avatarId: PvpAvatarId;
+  shieldBonus?: number;
 }): PvpPlayerState {
   return {
     studentKey: `${params.className.trim()}-${params.studentNumber.trim()}`,
@@ -113,7 +117,7 @@ function makeInitialPlayerState(params: {
     avatarId: params.avatarId,
     hp: 120,
     maxHp: 120,
-    shield: 0,
+    shield: params.shieldBonus ?? 0,
     energy: 0,
     score: 0,
     streak: 0,
@@ -202,6 +206,8 @@ export function PvpBattleArena({
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizOutcome, setQuizOutcome] = useState<PvpQuizEvalResult | null>(null);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [loadHeroOpen, setLoadHeroOpen] = useState(false);
+  const [loadedHero, setLoadedHero] = useState<SavedHeroProfile | null>(null);
   const [meAnim, setMeAnim] = useState<'idle' | 'lunge' | 'hit'>('idle');
   const [meAnimKey, setMeAnimKey] = useState(0);
   const [oppAnim, setOppAnim] = useState<'idle' | 'lunge' | 'hit'>('idle');
@@ -547,8 +553,11 @@ export function PvpBattleArena({
       makeInitialPlayerState({
         className,
         studentNumber,
-        displayName: maskDisplayName(studentName),
+        displayName: loadedHero?.nickname
+          ? `${loadedHero.nickname} (${maskDisplayName(studentName)})`
+          : maskDisplayName(studentName),
         avatarId,
+        shieldBonus: loadedHero ? 8 : 0,
       })
     );
     setGhostOpp(
@@ -934,7 +943,18 @@ export function PvpBattleArena({
                 친구와 실시간 과학 1:1 대전을 펼쳐 보세요!
               </h1>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  gameSound.playSelect();
+                  setLoadHeroOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-400/15 px-3 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-400/25"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                저장 캐릭터 불러오기
+              </button>
               <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-200">
                 {className} {studentNumber}번 {studentName} · {questions.length}문항
               </span>
@@ -958,9 +978,17 @@ export function PvpBattleArena({
 
           {/* Step 1: Fighter Selection */}
           <div className="rounded-3xl border border-white/15 bg-slate-900/85 p-4 backdrop-blur-md">
-            <p className="mb-2.5 text-xs font-black text-amber-300">
-              1단계 · 출전할 과학 파이터 선택
-            </p>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-black text-amber-300">
+                1단계 · 출전할 과학 파이터 선택
+              </p>
+              {loadedHero && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-500/20 px-3 py-0.5 text-[11px] font-black text-emerald-200">
+                  <Sparkles className="h-3 w-3" />
+                  불러온 영웅: Lv.{loadedHero.level} {loadedHero.nickname || loadedHero.displayName} · 고스트 대전 시작 방어막 +8
+                </span>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
               {PVP_FIGHTER_LIST.map((f) => {
                 const active = avatarId === f.id;
@@ -1264,6 +1292,22 @@ export function PvpBattleArena({
             currentStudentNumber={studentNumber}
             currentLiveRp={totalScore}
             onClose={() => setShowLeaderboard(false)}
+          />
+        )}
+
+        {loadHeroOpen && (
+          <LoadHeroModal
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCode}
+            defaultClassName={className}
+            defaultStudentNumber={studentNumber}
+            onLoaded={(hero: SavedHeroProfile) => {
+              gameSound.playVictory();
+              setLoadedHero(hero);
+              setAvatarId(hero.heroClass);
+              setLoadHeroOpen(false);
+            }}
+            onClose={() => setLoadHeroOpen(false)}
           />
         )}
       </div>

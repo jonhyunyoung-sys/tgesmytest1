@@ -17,6 +17,7 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Unlock,
   Volume2,
   VolumeX,
   X,
@@ -26,19 +27,29 @@ import {
 } from 'lucide-react';
 import { getUnitTitle } from '../data/curriculum';
 import {
+  applyBoonToState,
+  applyDungeonEventChoice,
   applyExpAndLevelUp,
   computeCombatPreview,
   computeDungeonScore,
+  createDungeonStateFromSavedHero,
   createInitialDungeonState,
   DEBUFF_CATALOG,
+  DUNGEON_BOONS,
+  DUNGEON_EVENTS,
   DUNGEON_ITEMS,
   evaluateDungeonQuizAnswer,
   generateFloorRooms,
+  generateNextRoomChoices,
   getDungeonFloorBiome,
   getDungeonRankGrade,
   getDungeonThreatTier,
   HERO_CLASS_LIST,
   HERO_CLASSES,
+  rollBoonDraft,
+  type DungeonBoonDef,
+  type DungeonBoonId,
+  type DungeonDoorOption,
   type DungeonItemId,
   type DungeonQuizResult,
   type DungeonState,
@@ -46,9 +57,16 @@ import {
 } from '../lib/dungeonEngine';
 import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
-import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
+import type {
+  DifficultyMode,
+  ExamConfig,
+  Question,
+  SavedHeroProfile,
+  Submission,
+} from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
 import { GameVfxBurst, OrnateDivider, OrnateFrameOverlay } from './GameUiChrome';
+import { LoadHeroModal, SaveHeroCard } from './HeroVaultModals';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -64,6 +82,12 @@ export interface DungeonCompletionPayload {
   focusRate: number;
   heroClass: HeroClassId;
   rankGrade: 'S' | 'A' | 'B' | 'C';
+  atk?: number;
+  def?: number;
+  maxHp?: number;
+  boons?: DungeonBoonId[];
+  nickname?: string;
+  clearCount?: number;
 }
 
 interface DungeonCrawlerGameProps {
@@ -139,6 +163,9 @@ export function DungeonCrawlerGame({
   const [bagOpen, setBagOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [loadHeroOpen, setLoadHeroOpen] = useState(false);
+  const [doorChoices, setDoorChoices] = useState<DungeonDoorOption[] | null>(null);
+  const [boonDraft, setBoonDraft] = useState<DungeonBoonDef[] | null>(null);
 
   // Combat & RPG Visual Juice
   const [heroAnim, setHeroAnim] = useState<'idle' | 'lunge' | 'hit'>('idle');
@@ -295,7 +322,18 @@ export function DungeonCrawlerGame({
                 영웅의 전당 — 던전에 입장할 직업을 고르세요
               </h1>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  gameSound.playSelect();
+                  setLoadHeroOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-400/15 px-3 py-1.5 text-xs font-black text-amber-200 shadow-sm hover:bg-amber-400/25"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                저장한 캐릭터 불러오기
+              </button>
               <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-200">
                 {className} {studentNumber}번 {studentName} · {questions.length}문항
               </span>
@@ -515,6 +553,22 @@ export function DungeonCrawlerGame({
             </div>
           </div>
         </div>
+
+        {loadHeroOpen && (
+          <LoadHeroModal
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCode}
+            defaultClassName={className}
+            defaultStudentNumber={studentNumber}
+            onLoaded={(hero: SavedHeroProfile) => {
+              gameSound.playVictory();
+              setSelectedClass(hero.heroClass);
+              setDungeon(createDungeonStateFromSavedHero(hero));
+              setLoadHeroOpen(false);
+            }}
+            onClose={() => setLoadHeroOpen(false)}
+          />
+        )}
       </div>
     );
   }
@@ -617,25 +671,38 @@ export function DungeonCrawlerGame({
 
     let dmg = 0;
     let isCrit = false;
+    const hasThermal = dungeon.boons.includes('thermal_overdrive');
+    const hasOptical = dungeon.boons.includes('optical_crit_lens');
+    const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
+    const critMultVal = hasOptical ? 1.85 : 1.55;
+    const critBonus = hasThermal ? 0.08 : 0;
 
     if (useSkill && cls.id === 'ranger') {
       // 2 distinct rapid hits!
-      const hit1Crit = Math.random() < 0.55;
-      const hit2Crit = Math.random() < 0.55;
-      const hit1 = Math.max(6, Math.round(dungeon.atk * weakMult * buffMult * 1.2 * (hit1Crit ? 1.55 : 1)));
-      const hit2 = Math.max(6, Math.round(dungeon.atk * weakMult * buffMult * 1.2 * (hit2Crit ? 1.55 : 1)));
+      const skillBonus = hasTyphoon ? 1.25 : 1;
+      const hit1Crit = Math.random() < 0.55 + critBonus;
+      const hit2Crit = Math.random() < 0.55 + critBonus;
+      const hit1 = Math.max(
+        6,
+        Math.round(dungeon.atk * weakMult * buffMult * 1.2 * skillBonus * (hit1Crit ? critMultVal : 1))
+      );
+      const hit2 = Math.max(
+        6,
+        Math.round(dungeon.atk * weakMult * buffMult * 1.2 * skillBonus * (hit2Crit ? critMultVal : 1))
+      );
       dmg = hit1 + hit2;
       isCrit = hit1Crit || hit2Crit;
       spawnFloat('monster', `${hit1Crit ? 'CRIT ' : ''}-${hit1}`, hit1Crit ? 'crit' : 'dmg');
       spawnFloat('monster', `${hit2Crit ? 'CRIT ' : ''}-${hit2}`, hit2Crit ? 'crit' : 'dmg', 160);
     } else {
-      const critChance = cls.id === 'ranger' ? 0.35 : 0.15;
+      const critChance = (cls.id === 'ranger' ? 0.35 : 0.15) + critBonus;
       isCrit = Math.random() < critChance;
-      const critMult = isCrit ? 1.55 : 1;
+      const critMult = isCrit ? critMultVal : 1;
       let skillMult = 1;
       if (useSkill) {
         if (cls.id === 'knight') skillMult = 2.0;
         else if (cls.id === 'mage') skillMult = 2.5;
+        if (hasTyphoon) skillMult *= 1.25;
       }
       dmg = Math.max(
         8,
@@ -662,8 +729,11 @@ export function DungeonCrawlerGame({
     );
 
     if (nextMonsterHp === 0) {
-      const goldBonusMult = cls.id === 'ranger' ? 1.3 : 1;
+      const goldBonusMult =
+        (cls.id === 'ranger' ? 1.3 : 1) * (dungeon.boons.includes('magnet_looter') ? 1.25 : 1);
       const goldEarned = Math.round(monster.goldReward * goldBonusMult);
+      const autoFilterHeal = dungeon.boons.includes('auto_filter') ? 14 : 0;
+      const healedAfterKill = Math.min(dungeon.maxHp, dungeon.hp + autoFilterHeal);
       const dropPool: DungeonItemId[] = monster.isBoss
         ? ['legend_crown', 'atk_relic', 'armor_relic']
         : ['hp_potion', 'antidote', 'thermal_bomb', 'energy_crystal'];
@@ -681,6 +751,7 @@ export function DungeonCrawlerGame({
 
       const baseState: DungeonState = {
         ...dungeon,
+        hp: healedAfterKill,
         rooms: updatedRooms,
         gold: dungeon.gold + goldEarned,
         monstersDefeated: dungeon.monstersDefeated + 1,
@@ -690,7 +761,7 @@ export function DungeonCrawlerGame({
         logs: [
           `${monster.name} 격파! +${goldEarned}G · +${monster.expReward} EXP${
             dropped ? ` · [${dropped.name}] 드롭!` : ''
-          }`,
+          }${autoFilterHeal > 0 ? ` · 필터 회복 +${autoFilterHeal}` : ''}`,
           ...dungeon.logs,
         ],
       };
@@ -700,9 +771,14 @@ export function DungeonCrawlerGame({
       setDungeon(finalState);
 
       spawnFloat('hero', `+${goldEarned}G`, 'gold', 240);
+      if (autoFilterHeal > 0) spawnFloat('hero', `+${autoFilterHeal} HP`, 'heal', 300);
       if (leveledUp) {
         setLevelUpFlash((k) => k + 1);
         spawnFloat('hero', 'LEVEL UP!', 'level', 380);
+      }
+
+      if (leveledUp || monster.isBoss) {
+        setBoonDraft(rollBoonDraft(finalState.boons));
       }
 
       if (monster.isBoss) gameSound.playBossDefeat();
@@ -882,14 +958,26 @@ export function DungeonCrawlerGame({
     showBanner('캠프 휴식 완료! 체력 회복 & 디버프 해제!', 'heal');
   };
 
-  // ACTION 5: Move Forward / Descend Stairs (⚡1)
+  // ACTION 5: Move Forward / Descend Stairs (⚡1) + Roguelike Branching Doors
   const handleMoveForward = () => {
     if (inActiveCombat) return;
+    if (currentRoom.kind === 'event' && !currentRoom.eventResolved) {
+      showBanner('먼저 과학 돌발 이벤트 선택지를 골라주세요!', 'danger');
+      return;
+    }
     if (!requireEnergy(1)) return;
 
-    gameSound.playTokenHop(dungeon.roomIndex + 1);
     if (dungeon.roomIndex < dungeon.rooms.length - 1) {
       const nextRoomIdx = dungeon.roomIndex + 1;
+      if (nextRoomIdx <= 2) {
+        gameSound.playSelect();
+        setDoorChoices(
+          generateNextRoomChoices(dungeon.floor, nextRoomIdx, progressRatio, dungeon.clearCount)
+        );
+        return;
+      }
+
+      gameSound.playTokenHop(dungeon.roomIndex + 1);
       const nextRoom = dungeon.rooms[nextRoomIdx];
       if (nextRoom.kind === 'boss') {
         gameSound.playBossIntro();
@@ -917,6 +1005,8 @@ export function DungeonCrawlerGame({
       const nextFloor = dungeon.floor + 1;
       const alchemistHeal = cls.id === 'alchemist' ? 15 : 0;
       const nextHp = Math.min(dungeon.maxHp, dungeon.hp + alchemistHeal);
+      const hasCryo = dungeon.boons.includes('cryo_barrier');
+      const nextShield = hasCryo ? Math.max(dungeon.shieldBuffTurns, 2) : dungeon.shieldBuffTurns;
       gameSound.playUnitClear();
       setDungeon(
         applyTurnTick(
@@ -926,10 +1016,11 @@ export function DungeonCrawlerGame({
             roomIndex: 0,
             rooms: generateFloorRooms(nextFloor, progressRatio),
             hp: nextHp,
+            shieldBuffTurns: nextShield,
             logs: [
               `지하 ${nextFloor}층(B${nextFloor}F)으로 내려왔습니다!${
                 alchemistHeal > 0 ? ` (연금 힐러 HP +${alchemistHeal})` : ''
-              }`,
+              }${hasCryo ? ' · [극저온 방어막 2턴]' : ''}`,
               ...dungeon.logs,
             ],
           },
@@ -939,6 +1030,50 @@ export function DungeonCrawlerGame({
       if (alchemistHeal > 0) spawnFloat('hero', `+${alchemistHeal} HP`, 'heal', 180);
       showBanner(`지하 ${nextFloor}층(B${nextFloor}F) 도착!`, 'loot');
     }
+  };
+
+  const handlePickDoor = (door: DungeonDoorOption) => {
+    setDoorChoices(null);
+    const nextRoomIdx = dungeon.roomIndex + 1;
+    const updatedRooms = dungeon.rooms.map((rm, idx) => (idx === nextRoomIdx ? door.room : rm));
+    gameSound.playTokenHop(nextRoomIdx + 1);
+    if (door.room.kind === 'boss') gameSound.playBossIntro();
+    setDungeon(
+      applyTurnTick(
+        {
+          ...dungeon,
+          roomIndex: nextRoomIdx,
+          rooms: updatedRooms,
+          logs: [`[${door.title}] 문으로 진입! (${door.room.label})`, ...dungeon.logs],
+        },
+        1
+      )
+    );
+    showBanner(`${door.title} · [${door.room.label}] 도착!`, door.room.kind === 'event' ? 'loot' : 'hit');
+  };
+
+  const handleEventChoice = (choiceIdx: number) => {
+    if (currentRoom.kind !== 'event' || currentRoom.eventResolved || !currentRoom.eventId) return;
+    const res = applyDungeonEventChoice(dungeon, currentRoom.eventId, choiceIdx);
+    setDungeon(res.nextState);
+    if (res.tone === 'danger') {
+      gameSound.playCurseHit();
+      triggerHeroAnim('hit');
+    } else if (res.tone === 'heal') {
+      gameSound.playShieldActivate();
+    } else {
+      gameSound.playCrateReveal('rare');
+    }
+    showBanner(res.outcomeText, res.tone === 'danger' ? 'danger' : 'loot');
+  };
+
+  const handlePickBoon = (boonId: DungeonBoonId) => {
+    setBoonDraft(null);
+    gameSound.playUpgradeBuy();
+    const def = DUNGEON_BOONS[boonId];
+    setDungeon((prev) => applyBoonToState(prev, boonId));
+    spawnFloat('hero', `✨ ${def.name}`, 'level');
+    showBanner(`로그라이크 축복 획득! [${def.name}]`, 'loot');
   };
 
   // ACTION 6: Use Item (⚡1, Energy Crystal is ⚡0)
@@ -1193,6 +1328,12 @@ export function DungeonCrawlerGame({
         questions.length > 0 ? Math.round((dungeon.focusedCount / questions.length) * 100) : 100,
       heroClass: dungeon.heroClass,
       rankGrade: rank.grade,
+      atk: dungeon.atk,
+      def: dungeon.def,
+      maxHp: dungeon.maxHp,
+      boons: dungeon.boons,
+      nickname: dungeon.nickname,
+      clearCount: dungeon.clearCount,
     });
   };
 
@@ -1320,6 +1461,8 @@ export function DungeonCrawlerGame({
                         <img src="images/kenney/crate_gold.png" alt="" className="h-4 w-4 object-contain" />
                       ) : rm.kind === 'camp' ? (
                         <img src="images/kenney/rpg_campfire.png" alt="" className="h-4 w-4 object-contain" />
+                      ) : rm.kind === 'event' ? (
+                        <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
                       ) : rm.kind === 'boss' ? (
                         <img src="images/kenney/icon_crown.png" alt="" className="h-4 w-4 object-contain" />
                       ) : rm.kind === 'stairs' ? (
@@ -1484,6 +1627,16 @@ export function DungeonCrawlerGame({
                 <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/50 bg-orange-500/25 px-2.5 py-1 font-bold text-orange-100">
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                   공격 강화 ({dungeon.atkBuffTurns}턴)
+                </span>
+              )}
+
+              {dungeon.boons.length > 0 && (
+                <span
+                  title={dungeon.boons.map((id) => DUNGEON_BOONS[id].name).join(', ')}
+                  className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/50 bg-fuchsia-500/20 px-2.5 py-1 font-bold text-fuchsia-200"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
+                  축복 {dungeon.boons.length}개
                 </span>
               )}
 
@@ -1789,6 +1942,35 @@ export function DungeonCrawlerGame({
                     체력 회복·디버프 정화 또는 강화 유물을 구입하세요!
                   </p>
                 </div>
+              ) : currentRoom.kind === 'event' ? (
+                (() => {
+                  const ev =
+                    DUNGEON_EVENTS.find((e) => e.id === currentRoom.eventId) ?? DUNGEON_EVENTS[0];
+                  return (
+                    <div className="flex flex-col items-center text-center">
+                      <div className="relative flex h-36 w-44 items-center justify-center overflow-hidden rounded-3xl border-2 border-fuchsia-300/75 bg-slate-900 shadow-2xl">
+                        <img
+                          src={ev.image}
+                          alt={ev.title}
+                          className="h-full w-full object-cover opacity-85"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                        <span className="absolute top-2 right-2 rounded-full bg-fuchsia-600/90 px-2 py-0.5 text-[10px] font-black text-white">
+                          돌발 이벤트
+                        </span>
+                      </div>
+                      <div className="-mt-1 h-3.5 w-28 rounded-full bg-black/65 blur-[3px]" />
+                      <h3 className="font-arcade mt-2 text-lg text-fuchsia-300 sm:text-xl">
+                        {ev.title}
+                      </h3>
+                      <p className="mt-0.5 max-w-xs text-xs leading-snug text-slate-200">
+                        {currentRoom.eventResolved
+                          ? '선택 완료! 이제 아래 [다음 방 전진]으로 이동하세요.'
+                          : ev.subtitle}
+                      </p>
+                    </div>
+                  );
+                })()
               ) : (
                 <div className="flex flex-col items-center text-center">
                   <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-3xl border-2 border-cyan-300/65 bg-slate-900 shadow-2xl">
@@ -2017,30 +2199,57 @@ export function DungeonCrawlerGame({
                   </>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleMoveForward}
-                  className="arcade-btn-3d flex flex-[1.5] items-center justify-between rounded-xl border-b-4 border-blue-900 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500 px-4 py-2.5 text-left text-white shadow-lg hover:brightness-110"
-                >
-                  <div className="flex items-center gap-2">
-                    {dungeon.roomIndex === dungeon.rooms.length - 1 ? (
-                      <ArrowDownCircle className="h-5 w-5 text-amber-300" />
-                    ) : (
-                      <ArrowRight className="h-5 w-5 text-amber-300" />
-                    )}
-                    <div>
-                      <p className="font-arcade text-base leading-tight">
-                        {dungeon.roomIndex === dungeon.rooms.length - 1
-                          ? `지하 ${dungeon.floor + 1}층 하강!`
-                          : '다음 방 전진'}
-                      </p>
-                      <p className="text-[10px] opacity-90">더 깊은 던전 탐험</p>
+                {currentRoom.kind === 'event' && !currentRoom.eventResolved ? (
+                  (() => {
+                    const ev =
+                      DUNGEON_EVENTS.find((e) => e.id === currentRoom.eventId) ?? DUNGEON_EVENTS[0];
+                    return ev.choices.map((ch, idx) => (
+                      <button
+                        key={ch.label}
+                        type="button"
+                        onClick={() => handleEventChoice(idx)}
+                        className="arcade-btn-3d flex flex-1 flex-col justify-between rounded-xl border-b-4 border-fuchsia-800 bg-fuchsia-600/25 px-3 py-2 text-left text-white hover:bg-fuchsia-600/40"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-arcade text-xs text-fuchsia-200 sm:text-sm">
+                            {ch.label}
+                          </span>
+                          <span className="rounded bg-black/40 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                            {ch.riskTag}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[10px] font-semibold text-slate-200">{ch.hint}</p>
+                      </button>
+                    ));
+                  })()
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleMoveForward}
+                    className="arcade-btn-3d flex flex-[1.5] items-center justify-between rounded-xl border-b-4 border-blue-900 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500 px-4 py-2.5 text-left text-white shadow-lg hover:brightness-110"
+                  >
+                    <div className="flex items-center gap-2">
+                      {dungeon.roomIndex === dungeon.rooms.length - 1 ? (
+                        <ArrowDownCircle className="h-5 w-5 text-amber-300" />
+                      ) : (
+                        <ArrowRight className="h-5 w-5 text-amber-300" />
+                      )}
+                      <div>
+                        <p className="font-arcade text-base leading-tight">
+                          {dungeon.roomIndex === dungeon.rooms.length - 1
+                            ? `지하 ${dungeon.floor + 1}층 하강!`
+                            : '다음 방 전진'}
+                        </p>
+                        <p className="text-[10px] opacity-90">
+                          {dungeon.roomIndex + 1 <= 2 ? '3갈래 문 선택' : '더 깊은 던전 탐험'}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <span className="rounded bg-black/35 px-2 py-0.5 font-mono text-xs font-black text-cyan-200">
-                    ⚡1
-                  </span>
-                </button>
+                    <span className="rounded bg-black/35 px-2 py-0.5 font-mono text-xs font-black text-cyan-200">
+                      ⚡1
+                    </span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -2547,6 +2756,103 @@ export function DungeonCrawlerGame({
         </div>
       )}
 
+      {doorChoices && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl rounded-3xl border-2 border-cyan-300/60 bg-slate-900 p-5 text-white shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-black text-cyan-300">
+                  ROGUELIKE PATH · B{dungeon.floor}F
+                </p>
+                <h3 className="font-arcade text-xl text-white sm:text-2xl">
+                  어느 통로로 이동할까요? (⚡1)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDoorChoices(null)}
+                className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-white/20"
+              >
+                잠시 닫기
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {doorChoices.map((door) => (
+                <button
+                  key={door.id}
+                  type="button"
+                  onClick={() => handlePickDoor(door)}
+                  className="arcade-btn-3d group flex flex-col items-center rounded-2xl border-2 border-white/20 bg-slate-950/90 p-4 text-center transition hover:border-amber-300 hover:bg-slate-800"
+                >
+                  <img
+                    src={door.icon}
+                    alt={door.title}
+                    className="h-14 w-14 object-contain transition group-hover:scale-110"
+                  />
+                  <span className="mt-2 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-0.5 text-[10px] font-black text-cyan-200">
+                    {door.riskBadge}
+                  </span>
+                  <h4 className="font-arcade mt-2 text-base text-amber-300">{door.title}</h4>
+                  <p className="mt-1 text-xs leading-snug text-slate-300">{door.subtitle}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {boonDraft && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl rounded-3xl border-2 border-amber-300/75 bg-slate-900 p-5 text-white shadow-[0_0_50px_rgba(251,191,36,0.3)]">
+            <div className="text-center">
+              <p className="text-xs font-black text-amber-300">
+                SCIENCE ROGUELIKE BLESSING · 축복 1개 선택!
+              </p>
+              <h3 className="font-arcade mt-1 text-2xl text-white">
+                던전 강화 축복을 선택하세요
+              </h3>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {boonDraft.map((boon) => (
+                <button
+                  key={boon.id}
+                  type="button"
+                  onClick={() => handlePickBoon(boon.id)}
+                  className={`arcade-btn-3d group flex flex-col items-center rounded-2xl border-2 p-4 text-center transition hover:scale-[1.02] ${
+                    boon.rarity === 'legendary'
+                      ? 'border-amber-300 bg-gradient-to-b from-amber-500/20 to-slate-950'
+                      : boon.rarity === 'rare'
+                        ? 'border-sky-400 bg-gradient-to-b from-sky-500/20 to-slate-950'
+                        : 'border-emerald-400/70 bg-slate-950/90'
+                  }`}
+                >
+                  <img
+                    src={boon.icon}
+                    alt={boon.name}
+                    className="h-14 w-14 object-contain drop-shadow-lg"
+                  />
+                  <span
+                    className={`mt-2 rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                      boon.rarity === 'legendary'
+                        ? 'bg-amber-400 text-slate-950'
+                        : boon.rarity === 'rare'
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'bg-emerald-400/25 text-emerald-200'
+                    }`}
+                  >
+                    {boon.rarityLabel}
+                  </span>
+                  <h4 className="font-arcade mt-2 text-base text-white">{boon.name}</h4>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                    {boon.description}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {showLeaderboard && (
         <GameLeaderboardModal
           googleScriptUrl={googleScriptUrl}
@@ -2712,6 +3018,26 @@ export function DungeonCompletionView({
                     학생의 평가 답안이 안전하게 제출되었습니다!
                   </p>
                 </div>
+
+                <SaveHeroCard
+                  googleScriptUrl={googleScriptUrl}
+                  accessCode={accessCode}
+                  className={submission.className}
+                  studentNumber={submission.studentNumber}
+                  studentName={submission.studentName}
+                  heroClass={summary.heroClass}
+                  level={summary.level}
+                  maxHp={summary.maxHp ?? cls.maxHp + (summary.level - 1) * 16}
+                  atk={summary.atk ?? cls.baseAtk + (summary.level - 1) * 4}
+                  def={summary.def ?? cls.baseDef + Math.floor((summary.level - 1) / 2)}
+                  gold={summary.gold}
+                  floor={summary.floor}
+                  score={summary.score}
+                  rankGrade={summary.rankGrade}
+                  boons={summary.boons ?? []}
+                  prevClearCount={summary.clearCount ?? 0}
+                  initialNickname={summary.nickname}
+                />
 
                 {errorMessage && (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">

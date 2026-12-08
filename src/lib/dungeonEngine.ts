@@ -1,6 +1,6 @@
 import { gradeDescriptiveByKeywords } from './grading';
 import { detectNonsenseSubjective } from './integrityMonitor';
-import type { Question } from '../types';
+import type { Question, SavedHeroProfile } from '../types';
 
 export type HeroClassId = 'knight' | 'mage' | 'ranger' | 'alchemist';
 
@@ -223,7 +223,104 @@ export const DEBUFF_CATALOG: Record<DebuffKind, Omit<ActiveDebuff, 'turnsLeft'>>
   },
 };
 
-export type DungeonRoomKind = 'entrance' | 'battle' | 'treasure' | 'camp' | 'boss' | 'stairs';
+export type DungeonRoomKind = 'entrance' | 'battle' | 'treasure' | 'camp' | 'event' | 'boss' | 'stairs';
+
+export type DungeonBoonId =
+  | 'thermal_overdrive'
+  | 'multi_insulation'
+  | 'solar_capacitor'
+  | 'magnet_looter'
+  | 'auto_filter'
+  | 'typhoon_mastery'
+  | 'optical_crit_lens'
+  | 'cryo_barrier'
+  | 'fusion_awakening';
+
+export interface DungeonBoonDef {
+  id: DungeonBoonId;
+  name: string;
+  rarity: 'common' | 'rare' | 'legendary';
+  rarityLabel: string;
+  description: string;
+  icon: string;
+}
+
+export const DUNGEON_BOONS: Record<DungeonBoonId, DungeonBoonDef> = {
+  thermal_overdrive: {
+    id: 'thermal_overdrive',
+    name: '열전도 과부하',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '영구 공격력 +6 · 모든 공격 치명타 확률 +8%',
+    icon: 'images/kenney/rpg_fire.png',
+  },
+  multi_insulation: {
+    id: 'multi_insulation',
+    name: '다중 단열 장갑',
+    rarity: 'common',
+    rarityLabel: '일반',
+    description: '최대 HP +25 · 방어력 +2 · 즉시 HP +25 회복',
+    icon: 'images/kenney/icon_shield.png',
+  },
+  solar_capacitor: {
+    id: 'solar_capacitor',
+    name: '태양광 축전기',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '문제 정답 시 에너지 +1 추가 충전 · 즉시 ⚡+3',
+    icon: 'images/kenney/diamond_cyan.png',
+  },
+  magnet_looter: {
+    id: 'magnet_looter',
+    name: '자석 약탈자',
+    rarity: 'common',
+    rarityLabel: '일반',
+    description: '전투/이벤트 골드 획득 +25% · 즉시 +100G',
+    icon: 'images/kenney/coin_gold.png',
+  },
+  auto_filter: {
+    id: 'auto_filter',
+    name: '자동 정화 필터',
+    rarity: 'common',
+    rarityLabel: '일반',
+    description: '몬스터 처치할 때마다 HP +14 자동 회복',
+    icon: 'images/kenney/icon_flask.png',
+  },
+  typhoon_mastery: {
+    id: 'typhoon_mastery',
+    name: '태풍 스킬 증폭',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '직업 필살 스킬 피해량 +25% 증가!',
+    icon: 'images/kenney/rpg_sword.png',
+  },
+  optical_crit_lens: {
+    id: 'optical_crit_lens',
+    name: '광학 치명타 렌즈',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '치명타 피해 배율이 ×1.55에서 ×1.85로 상승!',
+    icon: 'images/kenney/diamond_purple.png',
+  },
+  cryo_barrier: {
+    id: 'cryo_barrier',
+    name: '절대영도 방벽',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '새로운 층에 진입할 때마다 단열 방어막 2턴 자동 발동',
+    icon: 'images/kenney/gem_blue.png',
+  },
+  fusion_awakening: {
+    id: 'fusion_awakening',
+    name: '융합 과학 각성',
+    rarity: 'legendary',
+    rarityLabel: '전설',
+    description: '영구 ATK +8 · DEF +3 · 최대 HP +30 · HP 전체 회복!',
+    icon: 'images/kenney/icon_crown.png',
+  },
+};
+
+export const DUNGEON_BOON_LIST: DungeonBoonDef[] = Object.values(DUNGEON_BOONS);
 
 export type MonsterTraitId = 'armored' | 'enrage' | 'venom';
 
@@ -306,6 +403,8 @@ export interface DungeonRoom {
   monster?: DungeonMonster;
   chestOpened?: boolean;
   campUsed?: boolean;
+  eventId?: string;
+  eventResolved?: boolean;
 }
 
 export interface DungeonInventoryItem {
@@ -315,6 +414,9 @@ export interface DungeonInventoryItem {
 
 export interface DungeonState {
   heroClass: HeroClassId;
+  nickname: string;
+  clearCount: number;
+  boons: DungeonBoonId[];
   floor: number; // B1F, B2F, ...
   roomIndex: number; // 0..4
   rooms: DungeonRoom[];
@@ -555,6 +657,9 @@ export function createInitialDungeonState(heroClass: HeroClassId): DungeonState 
   const cls = HERO_CLASSES[heroClass];
   return {
     heroClass,
+    nickname: cls.name,
+    clearCount: 0,
+    boons: [],
     floor: 1,
     roomIndex: 0,
     rooms: generateFloorRooms(1),
@@ -691,9 +796,11 @@ export function evaluateDungeonQuizAnswer(params: {
   if (isCorrect) {
     const newStreak = state.streak + 1;
     const mageBonus = cls.id === 'mage' ? 1 : 0;
+    const boonEnergyBonus = state.boons.includes('solar_capacitor') ? 1 : 0;
     const energyGain =
       (newStreak === 1 ? 3 : newStreak === 2 ? 4 : newStreak === 3 ? 5 : newStreak === 4 ? 6 : 7) +
-      mageBonus;
+      mageBonus +
+      boonEnergyBonus;
     const goldGain = Math.round(
       ((newStreak === 1
         ? 45
@@ -868,11 +975,15 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
   const armorMult = isArmored ? 0.75 : 1;
 
   const normalMinDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult));
-  const normalCritDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult * 1.55));
+  const critMult = state.boons.includes('optical_crit_lens') ? 1.85 : 1.55;
+  const normalCritDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult * critMult));
+  const skillMasteryMult = state.boons.includes('typhoon_mastery') ? 1.25 : 1;
   const skillMult =
     cls.id === 'knight' ? 2.0 : cls.id === 'mage' ? 2.5 : cls.id === 'ranger' ? 2.4 : 0;
   const skillDmg =
-    cls.id === 'alchemist' ? 0 : Math.max(8, Math.round(state.atk * weakMult * buffMult * skillMult));
+    cls.id === 'alchemist'
+      ? 0
+      : Math.max(8, Math.round(state.atk * weakMult * buffMult * skillMult * skillMasteryMult));
   const skillHeal = cls.id === 'alchemist' ? 38 : 0;
   const isEnraged = Boolean(
     monster && monster.trait === 'enrage' && monster.hp <= monster.maxHp * 0.5
@@ -908,5 +1019,476 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
     isEnraged,
     isArmored,
     hasVenomRisk: monster.trait === 'venom',
+  };
+}
+
+/* ============================
+ * ROGUELIKE BOON DRAFTS, EVENTS & BRANCHING DOORS
+ * ============================ */
+
+export function rollBoonDraft(owned: DungeonBoonId[]): DungeonBoonDef[] {
+  const unowned = DUNGEON_BOON_LIST.filter((b) => !owned.includes(b.id));
+  const pool = unowned.length >= 3 ? [...unowned] : [...DUNGEON_BOON_LIST];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+
+export function applyBoonToState(state: DungeonState, boonId: DungeonBoonId): DungeonState {
+  const def = DUNGEON_BOONS[boonId];
+  const nextBoons = state.boons.includes(boonId) ? state.boons : [...state.boons, boonId];
+  let next: DungeonState = {
+    ...state,
+    boons: nextBoons,
+    logs: [`[축복 획득: ${def.name}] ${def.description}`, ...state.logs].slice(0, 8),
+  };
+  if (boonId === 'thermal_overdrive') {
+    next = { ...next, atk: next.atk + 6 };
+  } else if (boonId === 'multi_insulation') {
+    const mhp = next.maxHp + 25;
+    next = { ...next, maxHp: mhp, hp: Math.min(mhp, next.hp + 25), def: next.def + 2 };
+  } else if (boonId === 'solar_capacitor') {
+    next = { ...next, energy: next.energy + 3 };
+  } else if (boonId === 'magnet_looter') {
+    next = { ...next, gold: next.gold + 100 };
+  } else if (boonId === 'fusion_awakening') {
+    const mhp = next.maxHp + 30;
+    next = { ...next, atk: next.atk + 8, def: next.def + 3, maxHp: mhp, hp: mhp };
+  }
+  return next;
+}
+
+export interface DungeonEventChoice {
+  label: string;
+  hint: string;
+  riskTag: string;
+}
+
+export interface DungeonEventDef {
+  id: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  choices: DungeonEventChoice[];
+}
+
+export const DUNGEON_EVENTS: DungeonEventDef[] = [
+  {
+    id: 'alchemy_altar',
+    title: '고대 연금술 제단',
+    subtitle: '붉게 빛나는 실험 제단이 체력을 바치면 영구 공격력을 부여하겠다고 속삭입니다.',
+    image: 'images/textbook/u1_saltern.webp',
+    choices: [
+      { label: '체력을 바쳐 힘 각성', hint: 'HP -15 → 영구 ATK +7', riskTag: '하이리스크' },
+      { label: '정화수로 안전 휴식', hint: 'HP +25 안전 회복', riskTag: '안전' },
+    ],
+  },
+  {
+    id: 'thermal_vault',
+    title: '미지의 열화상 금고',
+    subtitle: '잠긴 단열 금고 안에서 강력한 유물 신호가 감지됩니다. 함정이 있을 수도 있습니다.',
+    image: 'images/textbook/u3_thermal_camera.webp',
+    choices: [
+      { label: '금고 강제 해체 시도', hint: '55% 레어/전설 유물 · 45% 함정 -16 HP', riskTag: '도박' },
+      { label: '주변 보석만 챙기기', hint: '안전하게 +85G 획득', riskTag: '안전' },
+    ],
+  },
+  {
+    id: 'overloaded_generator',
+    title: '과부하 태양열 발전기',
+    subtitle: '불꽃이 튀는 복사열 발전기에서 넘치는 에너지를 흡수할 수 있습니다.',
+    image: 'images/textbook/u3_rad_sun_plate.webp',
+    choices: [
+      { label: '최대 출력 에너지 흡수', hint: '⚡+5 충전 · 40% [중독] 위험', riskTag: '위험' },
+      { label: '안정 전압만 충전', hint: '안전하게 ⚡+2 충전', riskTag: '안전' },
+    ],
+  },
+  {
+    id: 'wandering_merchant',
+    title: '수상한 떠돌이 상인',
+    subtitle: '지하 상인이 65G만 내면 비밀 유물 주머니를 하나 열어보라고 제안합니다.',
+    image: 'images/textbook/u1_mineral_ore.webp',
+    choices: [
+      { label: '65G로 비밀 유물 뽑기', hint: '65G 소모 → 랜덤 유물/포션 획득', riskTag: '거래' },
+      { label: '정중히 거절하고 탐구', hint: '골드 소모 없이 +20 EXP 획득', riskTag: '무료' },
+    ],
+  },
+  {
+    id: 'insulation_vein',
+    title: '단열 결정 광맥',
+    subtitle: '반짝이는 융합 단열 결정들이 동굴 벽면에 박혀 있습니다.',
+    image: 'images/textbook/u3_fusion_insulator.webp',
+    choices: [
+      { label: '단열 갑옷 보강하기', hint: '영구 DEF +2 · 최대 HP +15', riskTag: '방어' },
+      { label: '결정 채굴해 판매하기', hint: '즉시 +120G 획득', riskTag: '재화' },
+    ],
+  },
+  {
+    id: 'typhoon_shrine',
+    title: '태풍의 눈 제단',
+    subtitle: '고요한 소용돌이 중심에서 기상 에너지가 회오리치고 있습니다.',
+    image: 'images/textbook/u2_sat_mixed.webp',
+    choices: [
+      { label: '기상 방벽 축복 받기', hint: '디버프 정화 + 단열 방어막 2턴', riskTag: '정화' },
+      { label: '기상 데이터 기록하기', hint: '즉시 +45 EXP 획득', riskTag: '성장' },
+    ],
+  },
+];
+
+export function pickRandomDungeonEvent(floor: number): DungeonEventDef {
+  const offset = (floor + Math.floor(Math.random() * DUNGEON_EVENTS.length)) % DUNGEON_EVENTS.length;
+  return DUNGEON_EVENTS[offset];
+}
+
+export function applyDungeonEventChoice(
+  state: DungeonState,
+  eventId: string,
+  choiceIndex: number
+): { nextState: DungeonState; outcomeText: string; tone: 'loot' | 'heal' | 'danger' } {
+  const updatedRooms = state.rooms.map((r, idx) =>
+    idx === state.roomIndex ? { ...r, cleared: true, eventResolved: true } : r
+  );
+  const base: DungeonState = { ...state, rooms: updatedRooms };
+
+  if (eventId === 'alchemy_altar') {
+    if (choiceIndex === 0) {
+      const nextHp = Math.max(1, base.hp - 15);
+      const next: DungeonState = {
+        ...base,
+        hp: nextHp,
+        atk: base.atk + 7,
+        logs: ['[연금술 제단] HP -15 바치고 영구 ATK +7 각성!', ...base.logs].slice(0, 8),
+      };
+      return { nextState: next, outcomeText: '연금술 각성! 영구 ATK +7 (HP -15)', tone: 'loot' };
+    }
+    const nextHp = Math.min(base.maxHp, base.hp + 25);
+    return {
+      nextState: {
+        ...base,
+        hp: nextHp,
+        logs: ['[연금술 제단] 정화수로 HP +25 안전 회복!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '정화수로 HP +25 회복!',
+      tone: 'heal',
+    };
+  }
+
+  if (eventId === 'thermal_vault') {
+    if (choiceIndex === 0) {
+      if (Math.random() < 0.55) {
+        const pool: DungeonItemId[] = ['thermal_bomb', 'atk_relic', 'armor_relic', 'legend_crown'];
+        const item = DUNGEON_ITEMS[pool[Math.floor(Math.random() * pool.length)]];
+        return {
+          nextState: {
+            ...base,
+            inventory: [
+              ...base.inventory,
+              { uid: `ev-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: item.id },
+            ],
+            logs: [`[열화상 금고] 성공! [${item.name}] 획득!`, ...base.logs].slice(0, 8),
+          },
+          outcomeText: `금고 해제 성공! [${item.name}] 획득!`,
+          tone: 'loot',
+        };
+      }
+      const nextHp = Math.max(1, base.hp - 16);
+      return {
+        nextState: {
+          ...base,
+          hp: nextHp,
+          logs: ['[열화상 금고] 함정 작동! HP -16 피해!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '금고 함정 발동! HP -16 피해!',
+        tone: 'danger',
+      };
+    }
+    const goldGain = Math.round(85 * (base.boons.includes('magnet_looter') ? 1.25 : 1));
+    return {
+      nextState: {
+        ...base,
+        gold: base.gold + goldGain,
+        logs: [`[열화상 금고] 안전하게 +${goldGain}G 획득!`, ...base.logs].slice(0, 8),
+      },
+      outcomeText: `안전 채굴! +${goldGain}G 획득!`,
+      tone: 'loot',
+    };
+  }
+
+  if (eventId === 'overloaded_generator') {
+    if (choiceIndex === 0) {
+      const poisoned = Math.random() < 0.4;
+      return {
+        nextState: {
+          ...base,
+          energy: base.energy + 5,
+          debuff: poisoned ? { ...DEBUFF_CATALOG.poison, turnsLeft: 2 } : base.debuff,
+          logs: [
+            `[발전기] ⚡+5 대량 충전!${poisoned ? ' (과부하 중독 발동!)' : ''}`,
+            ...base.logs,
+          ].slice(0, 8),
+        },
+        outcomeText: poisoned ? '⚡+5 충전! (단, 중독 디버프 2턴!)' : '최대 출력 ⚡+5 완벽 충전!',
+        tone: poisoned ? 'danger' : 'loot',
+      };
+    }
+    return {
+      nextState: {
+        ...base,
+        energy: base.energy + 2,
+        logs: ['[발전기] 안정 전압으로 ⚡+2 충전!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '안정적으로 ⚡+2 충전!',
+      tone: 'heal',
+    };
+  }
+
+  if (eventId === 'wandering_merchant') {
+    if (choiceIndex === 0) {
+      if (base.gold < 65) {
+        return {
+          nextState: {
+            ...base,
+            logs: ['[떠돌이 상인] 골드가 부족해 그냥 지나쳤습니다.', ...base.logs].slice(0, 8),
+          },
+          outcomeText: '골드 부족(65G 필요) — 빈손으로 통과',
+          tone: 'danger',
+        };
+      }
+      const pool: DungeonItemId[] = ['energy_crystal', 'thermal_bomb', 'atk_relic', 'armor_relic'];
+      const item = DUNGEON_ITEMS[pool[Math.floor(Math.random() * pool.length)]];
+      return {
+        nextState: {
+          ...base,
+          gold: base.gold - 65,
+          inventory: [
+            ...base.inventory,
+            { uid: `merch-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: item.id },
+          ],
+          logs: [`[떠돌이 상인] 65G로 [${item.name}] 획득!`, ...base.logs].slice(0, 8),
+        },
+        outcomeText: `비밀 주머니에서 [${item.name}] 획득!`,
+        tone: 'loot',
+      };
+    }
+    const { next } = applyExpAndLevelUp(base, 20);
+    return {
+      nextState: {
+        ...next,
+        logs: ['[떠돌이 상인] 대화로 +20 EXP 획득!', ...next.logs].slice(0, 8),
+      },
+      outcomeText: '+20 EXP 획득!',
+      tone: 'heal',
+    };
+  }
+
+  if (eventId === 'insulation_vein') {
+    if (choiceIndex === 0) {
+      const mhp = base.maxHp + 15;
+      return {
+        nextState: {
+          ...base,
+          def: base.def + 2,
+          maxHp: mhp,
+          hp: Math.min(mhp, base.hp + 15),
+          logs: ['[단열 광맥] 영구 DEF +2 · 최대 HP +15 보강!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '영구 DEF +2 · 최대 HP +15!',
+        tone: 'loot',
+      };
+    }
+    const goldGain = Math.round(120 * (base.boons.includes('magnet_looter') ? 1.25 : 1));
+    return {
+      nextState: {
+        ...base,
+        gold: base.gold + goldGain,
+        logs: [`[단열 광맥] 보석 채굴로 +${goldGain}G 획득!`, ...base.logs].slice(0, 8),
+      },
+      outcomeText: `+${goldGain}G 채굴 성공!`,
+      tone: 'loot',
+    };
+  }
+
+  // typhoon_shrine
+  if (choiceIndex === 0) {
+    return {
+      nextState: {
+        ...base,
+        debuff: null,
+        shieldBuffTurns: Math.max(base.shieldBuffTurns, 2),
+        logs: ['[태풍의 눈 제단] 디버프 정화 + 단열 방어막 2턴 발동!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '디버프 완전 정화 + 방어막 2턴!',
+      tone: 'heal',
+    };
+  }
+  const { next } = applyExpAndLevelUp(base, 45);
+  return {
+    nextState: {
+      ...next,
+      logs: ['[태풍의 눈 제단] 기상 탐구로 +45 EXP 획득!', ...next.logs].slice(0, 8),
+    },
+    outcomeText: '+45 EXP 대폭 성장!',
+    tone: 'loot',
+  };
+}
+
+export interface DungeonDoorOption {
+  id: string;
+  kind: 'battle' | 'treasure' | 'camp' | 'event';
+  title: string;
+  subtitle: string;
+  riskBadge: string;
+  icon: string;
+  room: DungeonRoom;
+}
+
+export function generateNextRoomChoices(
+  floor: number,
+  nextRoomIndex: number,
+  progressRatio: number,
+  ngPlusLevel = 0
+): DungeonDoorOption[] {
+  const ngScale = 1 + Math.max(0, ngPlusLevel) * 0.22;
+  const eliteMon = createMonster(floor, false, Math.min(1, progressRatio + 0.18));
+  const scaledElite: DungeonMonster = {
+    ...eliteMon,
+    name: `정예 ${eliteMon.name}`,
+    hp: Math.round(eliteMon.hp * 1.15 * ngScale),
+    maxHp: Math.round(eliteMon.maxHp * 1.15 * ngScale),
+    atk: Math.round(eliteMon.atk * ngScale),
+    goldReward: Math.round(eliteMon.goldReward * 1.4),
+    expReward: Math.round(eliteMon.expReward * 1.35),
+  };
+
+  const ev = pickRandomDungeonEvent(floor + nextRoomIndex);
+
+  const battleDoor: DungeonDoorOption = {
+    id: 'door-elite',
+    kind: 'battle',
+    title: '정예 몬스터 방',
+    subtitle: `${scaledElite.name} 조우 · 골드/EXP 1.4배`,
+    riskBadge: '전투 · 고보상',
+    icon: 'images/kenney/rpg_sword.png',
+    room: {
+      roomIndex: nextRoomIndex,
+      kind: 'battle',
+      label: '정예 전투',
+      cleared: false,
+      monster: scaledElite,
+    },
+  };
+
+  const eventDoor: DungeonDoorOption = {
+    id: 'door-event',
+    kind: 'event',
+    title: '미지의 과학 사건방',
+    subtitle: `${ev.title} — 위험과 보상의 선택지!`,
+    riskBadge: '로그라이크 이벤트',
+    icon: 'images/kenney/rpg_book.png',
+    room: {
+      roomIndex: nextRoomIndex,
+      kind: 'event',
+      label: '과학 사건',
+      cleared: false,
+      eventId: ev.id,
+      eventResolved: false,
+    },
+  };
+
+  const thirdIsCamp = nextRoomIndex >= 2;
+  const safeDoor: DungeonDoorOption = thirdIsCamp
+    ? {
+        id: 'door-camp',
+        kind: 'camp',
+        title: '모닥불 캠프 · 상점',
+        subtitle: 'HP +45 회복 & 디버프 정화 또는 강화 유물 구입',
+        riskBadge: '안전 · 정비',
+        icon: 'images/kenney/rpg_campfire.png',
+        room: {
+          roomIndex: nextRoomIndex,
+          kind: 'camp',
+          label: '캠프 · 상점',
+          cleared: true,
+          campUsed: false,
+        },
+      }
+    : {
+        id: 'door-treasure',
+        kind: 'treasure',
+        title: '황금 보물상자 방',
+        subtitle: '즉시 보물상자를 열어 골드 + 랜덤 과학 유물 획득',
+        riskBadge: '보물 확정',
+        icon: 'images/kenney/crate_gold.png',
+        room: {
+          roomIndex: nextRoomIndex,
+          kind: 'treasure',
+          label: '보물 방',
+          cleared: false,
+          chestOpened: false,
+        },
+      };
+
+  return [battleDoor, eventDoor, safeDoor];
+}
+
+export function createDungeonStateFromSavedHero(saved: SavedHeroProfile): DungeonState {
+  const validClass: HeroClassId = HERO_CLASSES[saved.heroClass] ? saved.heroClass : 'knight';
+  const cls = HERO_CLASSES[validClass];
+  const validBoons = (Array.isArray(saved.boons) ? saved.boons : []).filter(
+    (b): b is DungeonBoonId => b in DUNGEON_BOONS
+  );
+  const ngScale = 1 + Math.max(1, saved.clearCount || 1) * 0.22;
+  const rooms = generateFloorRooms(1).map((rm) =>
+    rm.monster
+      ? {
+          ...rm,
+          monster: {
+            ...rm.monster,
+            hp: Math.round(rm.monster.hp * ngScale),
+            maxHp: Math.round(rm.monster.maxHp * ngScale),
+            atk: Math.round(rm.monster.atk * Math.min(1.5, 1 + (saved.clearCount || 1) * 0.1)),
+          },
+        }
+      : rm
+  );
+
+  const safeMaxHp = Math.max(cls.maxHp, saved.maxHp || cls.maxHp);
+  return {
+    heroClass: validClass,
+    nickname: saved.nickname || cls.name,
+    clearCount: saved.clearCount || 1,
+    boons: validBoons,
+    floor: 1,
+    roomIndex: 0,
+    rooms,
+    level: Math.max(1, saved.level || 1),
+    exp: 0,
+    expToNext: Math.round(50 * Math.pow(1.25, Math.max(0, (saved.level || 1) - 1))),
+    hp: safeMaxHp,
+    maxHp: safeMaxHp,
+    atk: Math.max(cls.baseAtk, saved.atk || cls.baseAtk),
+    def: Math.max(cls.baseDef, saved.def || cls.baseDef),
+    energy: cls.startEnergy + (validBoons.includes('solar_capacitor') ? 1 : 0),
+    gold: Math.min(250, 80 + Math.round((saved.gold || 0) * 0.25)),
+    streak: 0,
+    maxStreak: 0,
+    correctCount: 0,
+    wrongCount: 0,
+    focusedCount: 0,
+    monstersDefeated: 0,
+    bossesDefeated: 0,
+    chestsOpened: 0,
+    inventory: [
+      { uid: 'init-potion', itemId: 'hp_potion' },
+      { uid: 'init-antidote', itemId: 'antidote' },
+    ],
+    debuff: null,
+    shieldBuffTurns: validBoons.includes('cryo_barrier') ? 2 : 0,
+    atkBuffTurns: 0,
+    logs: [
+      `저장된 영웅 [Lv.${saved.level} ${saved.nickname || cls.name}] (${saved.clearCount}회 클리어) 불러오기 완료!`,
+    ],
   };
 }

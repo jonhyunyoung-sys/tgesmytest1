@@ -281,6 +281,27 @@ export interface PvpRoom {
   events: PvpBattleEvent[];
 }
 
+export interface SavedHeroProfile {
+  characterKey: string; // e.g. "5-3-12"
+  grade: number;
+  classNumber: number;
+  studentNumber: number;
+  displayName: string;
+  nickname: string;
+  heroClass: PvpAvatarId;
+  level: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  gold: number;
+  maxFloor: number;
+  clearCount: number;
+  bestScore: number;
+  rankGrade: 'S' | 'A' | 'B' | 'C';
+  boons: string[];
+  savedAt: string;
+}
+
 export interface SubmissionSetInfo {
   setNumber: number;
   totalSets: number;

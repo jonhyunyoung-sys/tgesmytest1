@@ -1,5 +1,5 @@
 /**
- * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v3.0)
+ * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v3.1)
  *
  * 역할:
  * 1. 학생 시험 제출 저장 (POST action: "submit") + 게임 모드 시 리더보드 자동 기록
@@ -11,6 +11,7 @@
  * 7. [v2.0] 비공개 문항은행 시트 업로드/청크 분할 저장 (POST action: "upload_bank", teacherPin 필요)
  * 8. [v3.0] 실시간 라이브 리더보드 (GET "leaderboard", POST "live_heartbeat")
  * 9. [v3.0] 학생 1:1 실시간 PvP 대전 (GET "pvp_list" / "pvp_state", POST "pvp_create" / "pvp_join" / "pvp_action")
+ * 10. [v3.1] 클리어 캐릭터 저장/불러오기 (POST "save_character" / "load_character" · 학년+반+번호+4자리 비밀번호)
  *
  * 보안 설정:
  * 아래 TEACHER_PIN 값을 교사 대시보드 연동 설정의 '교사 PIN'과 동일하게 맞춘 뒤 배포하세요.
@@ -25,6 +26,7 @@ const SHEET_RECORDS = '교과학습발달사항';
 const SHEET_SETTINGS = '설정';
 const SHEET_BANK = '문항은행';
 const SHEET_LEADERBOARD = '리더보드';
+const SHEET_CHARACTERS = '캐릭터저장소';
 
 const CACHE_TTL_SECONDS = 21600; // 6시간
 const LIVE_PRUNE_MS = 900000; // 15분 미활동 시 캐시 정리
@@ -108,6 +110,31 @@ function getSettingsSheet() {
 
 function getBankSheet() {
   return getOrCreateSheet(SHEET_BANK, ['청크번호', '데이터JSON', '업데이트시각']);
+}
+
+function getCharactersSheet() {
+  return getOrCreateSheet(SHEET_CHARACTERS, [
+    '캐릭터키',
+    '업데이트시각',
+    '학반',
+    '번호',
+    '표시이름',
+    '비밀번호해시',
+    '캐릭터JSON',
+  ]);
+}
+
+function hashCharacterPin(charKey, pin4) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    'SCI52_HERO_' + String(charKey || '').trim() + '_' + String(pin4 || '').trim()
+  );
+  let hex = '';
+  for (let i = 0; i < digest.length; i++) {
+    const b = (digest[i] + 256) % 256;
+    hex += ('0' + b.toString(16)).slice(-2);
+  }
+  return hex;
 }
 
 function getLeaderboardSheet() {
@@ -507,13 +534,14 @@ function doGet(e) {
       const bank = readPrivateBankFromSheet();
       return jsonResponse({
         ok: true,
-        version: '3.0',
+        version: '3.1',
         accessCodeEnabled: true,
         hasPrivateBank: Boolean(bank),
         leaderboardEnabled: true,
         realtimeEnabled: true,
         pvpEnabled: true,
-        message: 'Science 5-2 Exam API v3.0 is running.',
+        characterSaveEnabled: true,
+        message: 'Science 5-2 Exam API v3.1 is running.',
       });
     }
 
@@ -979,6 +1007,83 @@ function doPost(e) {
       } finally {
         lock.releaseLock();
       }
+    }
+
+    if (action === 'save_character') {
+      if (!verifyStudentAccessCode(body.accessCode)) {
+        return jsonResponse({ ok: false, invalidCode: true, error: '입장 코드가 올바르지 않습니다.' });
+      }
+      const charKey = String(body.characterKey || '').trim();
+      const pin4 = String(body.pin || '').trim();
+      if (!charKey) {
+        return jsonResponse({ ok: false, error: '캐릭터 식별 키(학년-반-번호)가 필요합니다.' });
+      }
+      if (!/^\d{4}$/.test(pin4)) {
+        return jsonResponse({ ok: false, error: '비밀번호는 숫자 4자리로 입력해 주세요.' });
+      }
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3000);
+      try {
+        const sheet = getCharactersSheet();
+        const rows = sheet.getDataRange().getValues();
+        const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+        const pinHash = hashCharacterPin(charKey, pin4);
+        const charObj = body.character || {};
+        const clsStr = String((charObj.grade || 5) + '-' + (charObj.classNumber || 1));
+        const numStr = String(charObj.studentNumber || '');
+        const masked = maskDisplayName(charObj.displayName || charObj.nickname || '탐구대원');
+        charObj.savedAt = now;
+        const jsonStr = JSON.stringify(charObj);
+
+        for (let i = 1; i < rows.length; i++) {
+          if (String(rows[i][0]).trim() === charKey) {
+            sheet.getRange(i + 1, 1, 1, 7).setValues([
+              [charKey, now, clsStr, numStr, masked, pinHash, jsonStr],
+            ]);
+            return jsonResponse({ ok: true, savedAt: now, characterKey: charKey });
+          }
+        }
+        sheet.appendRow([charKey, now, clsStr, numStr, masked, pinHash, jsonStr]);
+        return jsonResponse({ ok: true, savedAt: now, characterKey: charKey });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    if (action === 'load_character') {
+      if (!verifyStudentAccessCode(body.accessCode)) {
+        return jsonResponse({ ok: false, invalidCode: true, error: '입장 코드가 올바르지 않습니다.' });
+      }
+      const charKey = String(body.characterKey || '').trim();
+      const pin4 = String(body.pin || '').trim();
+      if (!charKey || !/^\d{4}$/.test(pin4)) {
+        return jsonResponse({ ok: false, error: '학년·반·번호와 비밀번호 4자리를 정확히 입력해 주세요.' });
+      }
+      const sheet = getCharactersSheet();
+      const rows = sheet.getDataRange().getValues();
+      const pinHash = hashCharacterPin(charKey, pin4);
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]).trim() === charKey) {
+          if (String(rows[i][5]).trim() !== pinHash) {
+            return jsonResponse({
+              ok: false,
+              invalidPin: true,
+              error: '비밀번호 4자리가 일치하지 않습니다.',
+            });
+          }
+          try {
+            const parsed = JSON.parse(String(rows[i][6] || '{}'));
+            return jsonResponse({ ok: true, character: parsed });
+          } catch (err) {
+            return jsonResponse({ ok: false, error: '저장된 캐릭터 데이터를 읽지 못했습니다.' });
+          }
+        }
+      }
+      return jsonResponse({
+        ok: false,
+        notFound: true,
+        error: '저장된 캐릭터가 없습니다. 먼저 게임을 클리어하고 캐릭터를 저장해 보세요!',
+      });
     }
 
     if (action === 'set_access_code') {

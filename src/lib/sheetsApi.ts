@@ -6,6 +6,7 @@ import type {
   PvpBattleEvent,
   PvpRoom,
   QuestionBankData,
+  SavedHeroProfile,
   SavedRecord,
   StandardSummaryItem,
   Submission,
@@ -780,4 +781,190 @@ export async function sendPvpAction(
   } catch (err) {
     return { ok: false, error: String(err) };
   }
+}
+
+const LOCAL_SAVED_HEROES_KEY = 'science_5_2_saved_heroes_v1';
+
+export function buildCharacterKey(grade: number, classNumber: number, studentNumber: number): string {
+  return `${Math.round(grade)}-${Math.round(classNumber)}-${Math.round(studentNumber)}`;
+}
+
+export function parseClassToGradeAndRoom(className: string): { grade: number; classNumber: number } {
+  const m = String(className || '').match(/(\d+)\D+(\d+)/);
+  if (m) {
+    return {
+      grade: Math.max(1, Math.min(6, Number(m[1]) || 5)),
+      classNumber: Math.max(1, Math.min(20, Number(m[2]) || 1)),
+    };
+  }
+  return { grade: 5, classNumber: 1 };
+}
+
+function hashPinLocal(charKey: string, pin4: string): string {
+  const input = `SCI52_HERO_${charKey.trim()}_${pin4.trim()}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
+}
+
+interface LocalHeroRecord {
+  pinHash: string;
+  profile: SavedHeroProfile;
+}
+
+function loadLocalHeroMap(): Record<string, LocalHeroRecord> {
+  try {
+    const raw = localStorage.getItem(LOCAL_SAVED_HEROES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, LocalHeroRecord>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveHeroCharacter(
+  scriptUrl: string,
+  accessCode: string,
+  pin4: string,
+  profile: SavedHeroProfile
+): Promise<{
+  ok: boolean;
+  source: 'sheets' | 'local';
+  savedAt?: string;
+  unsupported?: boolean;
+  error?: string;
+}> {
+  if (!/^\d{4}$/.test(pin4.trim())) {
+    return { ok: false, source: 'local', error: '비밀번호는 숫자 4자리로 입력해 주세요.' };
+  }
+
+  const savedAt = new Date().toLocaleString('ko-KR');
+  const nextProfile: SavedHeroProfile = {
+    ...profile,
+    displayName: maskDisplayName(profile.displayName),
+    savedAt,
+  };
+
+  try {
+    const map = loadLocalHeroMap();
+    map[profile.characterKey] = {
+      pinHash: hashPinLocal(profile.characterKey, pin4),
+      profile: nextProfile,
+    };
+    localStorage.setItem(LOCAL_SAVED_HEROES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: true, source: 'local', savedAt };
+  }
+
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'save_character',
+        accessCode: accessCode.trim(),
+        characterKey: profile.characterKey,
+        pin: pin4.trim(),
+        character: nextProfile,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      savedAt?: string;
+      error?: string;
+    };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: true, source: 'local', savedAt, unsupported: true };
+    }
+    if (!data.ok) {
+      return { ok: true, source: 'local', savedAt, error: data.error };
+    }
+    return { ok: true, source: 'sheets', savedAt: data.savedAt || savedAt };
+  } catch {
+    return { ok: true, source: 'local', savedAt };
+  }
+}
+
+export async function loadHeroCharacter(
+  scriptUrl: string,
+  accessCode: string,
+  params: { grade: number; classNumber: number; studentNumber: number; pin4: string }
+): Promise<{
+  ok: boolean;
+  character?: SavedHeroProfile;
+  source?: 'sheets' | 'local';
+  invalidPin?: boolean;
+  notFound?: boolean;
+  error?: string;
+}> {
+  if (!/^\d{4}$/.test(params.pin4.trim())) {
+    return { ok: false, error: '비밀번호 4자리 숫자를 입력해 주세요.' };
+  }
+  const charKey = buildCharacterKey(params.grade, params.classNumber, params.studentNumber);
+
+  if (scriptUrl.trim() && accessCode.trim()) {
+    try {
+      const res = await fetch(scriptUrl.trim(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'load_character',
+          accessCode: accessCode.trim(),
+          characterKey: charKey,
+          pin: params.pin4.trim(),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok: boolean;
+        character?: SavedHeroProfile;
+        invalidPin?: boolean;
+        notFound?: boolean;
+        error?: string;
+      };
+      if (data.ok && data.character) {
+        return { ok: true, character: data.character, source: 'sheets' };
+      }
+      if (data.invalidPin) {
+        return {
+          ok: false,
+          invalidPin: true,
+          error: data.error || '비밀번호 4자리가 일치하지 않습니다.',
+        };
+      }
+      if (data.error && !isUnsupportedError(data.error) && !data.notFound) {
+        return { ok: false, error: data.error };
+      }
+    } catch {
+      // fall back to localStorage
+    }
+  }
+
+  const localMap = loadLocalHeroMap();
+  const entry = localMap[charKey];
+  if (!entry) {
+    return {
+      ok: false,
+      notFound: true,
+      error: '저장된 캐릭터가 없습니다. 먼저 게임을 클리어하고 캐릭터를 저장해 보세요!',
+    };
+  }
+  if (entry.pinHash !== hashPinLocal(charKey, params.pin4)) {
+    return {
+      ok: false,
+      invalidPin: true,
+      error: '비밀번호 4자리가 일치하지 않습니다.',
+    };
+  }
+  return { ok: true, character: entry.profile, source: 'local' };
 }
