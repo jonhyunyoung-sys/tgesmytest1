@@ -32,6 +32,7 @@ import {
   applyExpAndLevelUp,
   computeCombatPreview,
   computeDungeonScore,
+  computeDynamicDifficultyScale,
   createDungeonStateFromSavedHero,
   createInitialDungeonState,
   DEBUFF_CATALOG,
@@ -44,6 +45,7 @@ import {
   getDungeonFloorBiome,
   getDungeonRankGrade,
   getDungeonThreatTier,
+  getHeroPowerSnapshot,
   HERO_CLASS_LIST,
   HERO_CLASSES,
   rollBoonDraft,
@@ -582,6 +584,11 @@ export function DungeonCrawlerGame({
   const allQuestionsSolved = remainingQuestions === 0;
   const activeQuestion = questions[nextQuestionIdx] ?? null;
   const threatTier = getDungeonThreatTier(dungeon.floor, progressRatio);
+  const difficultyScale = computeDynamicDifficultyScale(
+    dungeon.floor,
+    progressRatio,
+    getHeroPowerSnapshot(dungeon)
+  );
 
   // Helper: consume energy & tick poison/buffs & handle emergency revive if HP <= 0
   const applyTurnTick = (draft: DungeonState, energySpent: number): DungeonState => {
@@ -668,6 +675,12 @@ export function DungeonCrawlerGame({
     const weakMult = dungeon.debuff?.kind === 'weak' ? 0.7 : 1;
     const buffMult = dungeon.atkBuffTurns > 0 ? 1.35 : 1;
     const armorTraitMult = !useSkill && monster.trait === 'armored' ? 0.75 : 1;
+    const overwhelmBonusMult =
+      monster.masteryMode === 'conquered_overwhelm'
+        ? 1.35
+        : monster.masteryMode === 'hero_advantage'
+          ? 1.15
+          : 1;
 
     let dmg = 0;
     let isCrit = false;
@@ -684,11 +697,27 @@ export function DungeonCrawlerGame({
       const hit2Crit = Math.random() < 0.55 + critBonus;
       const hit1 = Math.max(
         6,
-        Math.round(dungeon.atk * weakMult * buffMult * 1.2 * skillBonus * (hit1Crit ? critMultVal : 1))
+        Math.round(
+          dungeon.atk *
+            weakMult *
+            buffMult *
+            1.2 *
+            skillBonus *
+            overwhelmBonusMult *
+            (hit1Crit ? critMultVal : 1)
+        )
       );
       const hit2 = Math.max(
         6,
-        Math.round(dungeon.atk * weakMult * buffMult * 1.2 * skillBonus * (hit2Crit ? critMultVal : 1))
+        Math.round(
+          dungeon.atk *
+            weakMult *
+            buffMult *
+            1.2 *
+            skillBonus *
+            overwhelmBonusMult *
+            (hit2Crit ? critMultVal : 1)
+        )
       );
       dmg = hit1 + hit2;
       isCrit = hit1Crit || hit2Crit;
@@ -706,7 +735,15 @@ export function DungeonCrawlerGame({
       }
       dmg = Math.max(
         8,
-        Math.round(dungeon.atk * weakMult * buffMult * skillMult * critMult * armorTraitMult)
+        Math.round(
+          dungeon.atk *
+            weakMult *
+            buffMult *
+            skillMult *
+            critMult *
+            armorTraitMult *
+            overwhelmBonusMult
+        )
       );
       spawnFloat('monster', `${isCrit ? 'CRIT! ' : ''}-${dmg}`, isCrit ? 'crit' : 'dmg');
     }
@@ -729,67 +766,7 @@ export function DungeonCrawlerGame({
     );
 
     if (nextMonsterHp === 0) {
-      const goldBonusMult =
-        (cls.id === 'ranger' ? 1.3 : 1) * (dungeon.boons.includes('magnet_looter') ? 1.25 : 1);
-      const goldEarned = Math.round(monster.goldReward * goldBonusMult);
-      const autoFilterHeal = dungeon.boons.includes('auto_filter') ? 14 : 0;
-      const healedAfterKill = Math.min(dungeon.maxHp, dungeon.hp + autoFilterHeal);
-      const dropPool: DungeonItemId[] = monster.isBoss
-        ? ['legend_crown', 'atk_relic', 'armor_relic']
-        : ['hp_potion', 'antidote', 'thermal_bomb', 'energy_crystal'];
-      const dropped =
-        monster.isBoss || Math.random() < 0.45
-          ? DUNGEON_ITEMS[dropPool[Math.floor(Math.random() * dropPool.length)]]
-          : null;
-
-      const nextInv = dropped
-        ? [
-            ...dungeon.inventory,
-            { uid: `drop-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: dropped.id },
-          ]
-        : dungeon.inventory;
-
-      const baseState: DungeonState = {
-        ...dungeon,
-        hp: healedAfterKill,
-        rooms: updatedRooms,
-        gold: dungeon.gold + goldEarned,
-        monstersDefeated: dungeon.monstersDefeated + 1,
-        bossesDefeated: dungeon.bossesDefeated + (monster.isBoss ? 1 : 0),
-        shieldBuffTurns: useSkill && cls.id === 'knight' ? 2 : dungeon.shieldBuffTurns,
-        inventory: nextInv,
-        logs: [
-          `${monster.name} 격파! +${goldEarned}G · +${monster.expReward} EXP${
-            dropped ? ` · [${dropped.name}] 드롭!` : ''
-          }${autoFilterHeal > 0 ? ` · 필터 회복 +${autoFilterHeal}` : ''}`,
-          ...dungeon.logs,
-        ],
-      };
-
-      const { next: leveled, leveledUp } = applyExpAndLevelUp(baseState, monster.expReward);
-      const finalState = applyTurnTick(leveled, cost);
-      setDungeon(finalState);
-
-      spawnFloat('hero', `+${goldEarned}G`, 'gold', 240);
-      if (autoFilterHeal > 0) spawnFloat('hero', `+${autoFilterHeal} HP`, 'heal', 300);
-      if (leveledUp) {
-        setLevelUpFlash((k) => k + 1);
-        spawnFloat('hero', 'LEVEL UP!', 'level', 380);
-      }
-
-      if (leveledUp || monster.isBoss) {
-        setBoonDraft(rollBoonDraft(finalState.boons));
-      }
-
-      if (monster.isBoss) gameSound.playBossDefeat();
-      else if (leveledUp) gameSound.playUpgradeBuy();
-
-      showBanner(
-        `${leveledUp ? 'LEVEL UP! ' : ''}${monster.name} 격파! (+${goldEarned}G${
-          dropped ? ` · ${dropped.name}` : ''
-        })`,
-        'loot'
-      );
+      resolveMonsterDefeat(monster, updatedRooms, cost, useSkill && cls.id === 'knight');
       return;
     }
 
@@ -807,9 +784,12 @@ export function DungeonCrawlerGame({
       const shieldMult = nextShieldTurns > 0 ? 0.5 : 1;
       const enrageMult =
         monster.trait === 'enrage' && nextMonsterHp <= monster.maxHp * 0.5 ? 1.35 : 1;
+      const overwhelmDefMult = monster.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
       const monsterDmg = Math.max(
-        3,
-        Math.round((monster.atk * enrageMult - dungeon.def) * fragileMult * shieldMult)
+        monster.masteryMode === 'conquered_overwhelm' ? 2 : 3,
+        Math.round(
+          (monster.atk * enrageMult - dungeon.def) * fragileMult * shieldMult * overwhelmDefMult
+        )
       );
       nextHp -= monsterDmg;
       scheduleTimeout(() => {
@@ -843,6 +823,102 @@ export function DungeonCrawlerGame({
     showBanner(
       `${useSkill ? cls.skillName : '공격'} -${dmg} HP! ${isCrit ? 'CRITICAL!' : ''}`,
       useSkill ? 'skill' : 'hit'
+    );
+  };
+
+  // Shared kill reward handler (normal kill & overwhelm crush)
+  const resolveMonsterDefeat = (
+    defeated: NonNullable<typeof monster>,
+    updatedRooms: DungeonState['rooms'],
+    cost: number,
+    grantKnightShield: boolean,
+    crushPrefix = ''
+  ) => {
+    const goldBonusMult =
+      (cls.id === 'ranger' ? 1.3 : 1) * (dungeon.boons.includes('magnet_looter') ? 1.25 : 1);
+    const goldEarned = Math.round(defeated.goldReward * goldBonusMult);
+    const autoFilterHeal = dungeon.boons.includes('auto_filter') ? 14 : 0;
+    const healedAfterKill = Math.min(dungeon.maxHp, dungeon.hp + autoFilterHeal);
+    const dropPool: DungeonItemId[] = defeated.isBoss
+      ? ['legend_crown', 'atk_relic', 'armor_relic']
+      : ['hp_potion', 'antidote', 'thermal_bomb', 'energy_crystal'];
+    const dropped =
+      defeated.isBoss || Math.random() < 0.45
+        ? DUNGEON_ITEMS[dropPool[Math.floor(Math.random() * dropPool.length)]]
+        : null;
+
+    const nextInv = dropped
+      ? [
+          ...dungeon.inventory,
+          { uid: `drop-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: dropped.id },
+        ]
+      : dungeon.inventory;
+
+    const baseState: DungeonState = {
+      ...dungeon,
+      hp: healedAfterKill,
+      rooms: updatedRooms,
+      gold: dungeon.gold + goldEarned,
+      monstersDefeated: dungeon.monstersDefeated + 1,
+      bossesDefeated: dungeon.bossesDefeated + (defeated.isBoss ? 1 : 0),
+      shieldBuffTurns: grantKnightShield ? 2 : dungeon.shieldBuffTurns,
+      inventory: nextInv,
+      logs: [
+        `${crushPrefix}${defeated.name} 격파! +${goldEarned}G · +${defeated.expReward} EXP${
+          dropped ? ` · [${dropped.name}] 드롭!` : ''
+        }${autoFilterHeal > 0 ? ` · 필터 회복 +${autoFilterHeal}` : ''}`,
+        ...dungeon.logs,
+      ],
+    };
+
+    const { next: leveled, leveledUp } = applyExpAndLevelUp(baseState, defeated.expReward);
+    const finalState = applyTurnTick(leveled, cost);
+    setDungeon(finalState);
+
+    spawnFloat('hero', `+${goldEarned}G`, 'gold', 240);
+    if (autoFilterHeal > 0) spawnFloat('hero', `+${autoFilterHeal} HP`, 'heal', 300);
+    if (leveledUp) {
+      setLevelUpFlash((k) => k + 1);
+      spawnFloat('hero', 'LEVEL UP!', 'level', 380);
+    }
+
+    if (leveledUp || defeated.isBoss) {
+      setBoonDraft(rollBoonDraft(finalState.boons));
+    }
+
+    if (defeated.isBoss) gameSound.playBossDefeat();
+    else if (leveledUp) gameSound.playUpgradeBuy();
+
+    showBanner(
+      `${crushPrefix || (leveledUp ? 'LEVEL UP! ' : '')}${defeated.name} 격파! (+${goldEarned}G${
+        dropped ? ` · ${dropped.name}` : ''
+      })`,
+      'loot'
+    );
+  };
+
+  // ACTION 1B: Instant Overwhelm Breakthrough on previously conquered monsters/bosses (⚡1)
+  const handleOverwhelmCrush = () => {
+    if (!inActiveCombat || !monster || monster.masteryMode !== 'conquered_overwhelm') return;
+    if (!requireEnergy(1)) return;
+
+    triggerHeroAnim('lunge');
+    triggerMonsterAnim('hit');
+    triggerSlash('skill');
+    gameSound.playCriticalHit();
+    spawnFloat('monster', `압도 돌파! -${monster.hp}`, 'crit');
+
+    const updatedRooms = dungeon.rooms.map((r, idx) =>
+      idx === dungeon.roomIndex
+        ? { ...r, cleared: true, monster: { ...monster, hp: 0 } }
+        : r
+    );
+    resolveMonsterDefeat(
+      monster,
+      updatedRooms,
+      1,
+      false,
+      `⚡ 압도 돌파! ${monster.isBoss ? '기존 보스 ' : ''}`
     );
   };
 
@@ -972,7 +1048,12 @@ export function DungeonCrawlerGame({
       if (nextRoomIdx <= 2) {
         gameSound.playSelect();
         setDoorChoices(
-          generateNextRoomChoices(dungeon.floor, nextRoomIdx, progressRatio, dungeon.clearCount)
+          generateNextRoomChoices(
+            dungeon.floor,
+            nextRoomIdx,
+            progressRatio,
+            getHeroPowerSnapshot(dungeon)
+          )
         );
         return;
       }
@@ -1007,6 +1088,9 @@ export function DungeonCrawlerGame({
       const nextHp = Math.min(dungeon.maxHp, dungeon.hp + alchemistHeal);
       const hasCryo = dungeon.boons.includes('cryo_barrier');
       const nextShield = hasCryo ? Math.max(dungeon.shieldBuffTurns, 2) : dungeon.shieldBuffTurns;
+      const heroSnap = getHeroPowerSnapshot(dungeon);
+      const crossedFrontier =
+        dungeon.previousBestFloor > 0 && nextFloor === dungeon.previousBestFloor + 1;
       gameSound.playUnitClear();
       setDungeon(
         applyTurnTick(
@@ -1014,13 +1098,15 @@ export function DungeonCrawlerGame({
             ...dungeon,
             floor: nextFloor,
             roomIndex: 0,
-            rooms: generateFloorRooms(nextFloor, progressRatio),
+            rooms: generateFloorRooms(nextFloor, progressRatio, heroSnap),
             hp: nextHp,
             shieldBuffTurns: nextShield,
             logs: [
               `지하 ${nextFloor}층(B${nextFloor}F)으로 내려왔습니다!${
                 alchemistHeal > 0 ? ` (연금 힐러 HP +${alchemistHeal})` : ''
-              }${hasCryo ? ' · [극저온 방어막 2턴]' : ''}`,
+              }${hasCryo ? ' · [극저온 방어막 2턴]' : ''}${
+                crossedFrontier ? ' · 🔥 새로운 한계 돌파! 전투력 맞춤 스케일링 적용' : ''
+              }`,
               ...dungeon.logs,
             ],
           },
@@ -1028,7 +1114,12 @@ export function DungeonCrawlerGame({
         )
       );
       if (alchemistHeal > 0) spawnFloat('hero', `+${alchemistHeal} HP`, 'heal', 180);
-      showBanner(`지하 ${nextFloor}층(B${nextFloor}F) 도착!`, 'loot');
+      showBanner(
+        crossedFrontier
+          ? `🔥 새로운 한계 돌파! B${nextFloor}F부터 캐릭터 전투력 맞춤 스케일링 시작!`
+          : `지하 ${nextFloor}층(B${nextFloor}F) 도착!`,
+        crossedFrontier ? 'skill' : 'loot'
+      );
     }
   };
 
@@ -1640,6 +1731,19 @@ export function DungeonCrawlerGame({
                 </span>
               )}
 
+              {dungeon.previousBestFloor > 0 && dungeon.floor <= dungeon.previousBestFloor ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/60 bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200">
+                  <Crown className="h-3.5 w-3.5 text-amber-300" />
+                  정복 구역 (B1F~B{dungeon.previousBestFloor}F) · 압도 가능
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-bold text-cyan-200">
+                  <Swords className="h-3.5 w-3.5 text-cyan-300" />
+                  {difficultyScale.label}
+                  {difficultyScale.scalingFactor > 1.05 ? ` (×${difficultyScale.scalingFactor})` : ''}
+                </span>
+              )}
+
               {dungeon.debuff && (
                 <span
                   title={dungeon.debuff.description}
@@ -1748,6 +1852,10 @@ export function DungeonCrawlerGame({
                   <img src="images/kenney/icon_shield.png" alt="" className="h-3.5 w-3.5 object-contain" />
                   DEF {dungeon.def}
                 </span>
+                <span className="text-slate-600">|</span>
+                <span className="inline-flex items-center gap-1 text-emerald-300">
+                  CP {combatPreview.heroPower}
+                </span>
               </div>
             </div>
 
@@ -1814,6 +1922,21 @@ export function DungeonCrawlerGame({
                     {combatPreview.isEnraged && (
                       <span className="animate-pulse rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-black text-white">
                         🔥 광폭화 발동!
+                      </span>
+                    )}
+                    {monster.masteryMode === 'conquered_overwhelm' && (
+                      <span className="rounded-full border border-emerald-300/70 bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                        ⚡ 기존 정복 적 · 피해 +35%
+                      </span>
+                    )}
+                    {monster.masteryMode === 'hero_advantage' && (
+                      <span className="rounded-full border border-amber-300/60 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                        🔥 성장 우위 · 피해 +15%
+                      </span>
+                    )}
+                    {monster.masteryMode === 'power_scaled' && (monster.scalingFactor ?? 1) > 1.05 && (
+                      <span className="rounded-full border border-cyan-300/60 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-black text-cyan-200">
+                        ⚔️ 맞춤 ×{monster.scalingFactor}
                       </span>
                     )}
                   </div>
@@ -2129,22 +2252,43 @@ export function DungeonCrawlerGame({
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleFlee}
-                  className="arcade-btn-3d flex flex-col justify-between rounded-xl border-b-4 border-slate-950 bg-slate-700 px-3 py-2.5 text-left text-slate-100 hover:bg-slate-600"
-                >
-                  <div className="flex items-center justify-between">
-                    <Footprints className="h-4 w-4" />
-                    <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-200">
-                      ⚡1
-                    </span>
-                  </div>
-                  <div className="mt-1.5">
-                    <p className="font-arcade text-sm leading-tight">도망치기</p>
-                    <p className="text-[10px] opacity-85">성공률 78%</p>
-                  </div>
-                </button>
+                {combatPreview.canOverwhelmSkip ? (
+                  <button
+                    type="button"
+                    onClick={handleOverwhelmCrush}
+                    className="arcade-btn-3d flex flex-col justify-between rounded-xl border-b-4 border-emerald-900 bg-gradient-to-br from-emerald-500 via-teal-500 to-amber-400 px-3 py-2.5 text-left text-slate-950 shadow-lg hover:brightness-110"
+                  >
+                    <div className="flex items-center justify-between">
+                      <Zap className="h-4 w-4 fill-slate-950 text-slate-950" />
+                      <span className="rounded bg-black/25 px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                        ⚡1
+                      </span>
+                    </div>
+                    <div className="mt-1.5">
+                      <p className="font-arcade text-sm leading-tight">압도 돌파!</p>
+                      <p className="truncate text-[10px] font-bold opacity-90">
+                        기존 {monster?.isBoss ? '보스 ' : ''}즉결 돌파
+                      </p>
+                    </div>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleFlee}
+                    className="arcade-btn-3d flex flex-col justify-between rounded-xl border-b-4 border-slate-950 bg-slate-700 px-3 py-2.5 text-left text-slate-100 hover:bg-slate-600"
+                  >
+                    <div className="flex items-center justify-between">
+                      <Footprints className="h-4 w-4" />
+                      <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-200">
+                        ⚡1
+                      </span>
+                    </div>
+                    <div className="mt-1.5">
+                      <p className="font-arcade text-sm leading-tight">도망치기</p>
+                      <p className="text-[10px] opacity-85">성공률 78%</p>
+                    </div>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="flex flex-wrap items-stretch gap-2">

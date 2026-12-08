@@ -323,6 +323,125 @@ export const DUNGEON_BOONS: Record<DungeonBoonId, DungeonBoonDef> = {
 export const DUNGEON_BOON_LIST: DungeonBoonDef[] = Object.values(DUNGEON_BOONS);
 
 export type MonsterTraitId = 'armored' | 'enrage' | 'venom';
+export type MonsterMasteryMode =
+  | 'conquered_overwhelm'
+  | 'hero_advantage'
+  | 'power_scaled'
+  | 'balanced';
+
+export interface HeroPowerSnapshot {
+  level: number;
+  atk: number;
+  def: number;
+  maxHp: number;
+  boonCount: number;
+  previousBestFloor: number;
+}
+
+export interface DifficultyScaleResult {
+  hpMult: number;
+  atkMult: number;
+  rewardMult: number;
+  heroPower: number;
+  dominanceRatio: number;
+  masteryMode: MonsterMasteryMode;
+  label: string;
+  scalingFactor: number;
+}
+
+export const BASE_HERO_POWER = 205;
+
+export function computeHeroPower(hero: Pick<HeroPowerSnapshot, 'level' | 'atk' | 'def' | 'maxHp' | 'boonCount'>): number {
+  return Math.max(
+    100,
+    Math.round(
+      hero.atk * 5 +
+        hero.def * 7 +
+        hero.maxHp * 0.65 +
+        hero.boonCount * 32 +
+        Math.max(0, hero.level - 1) * 14
+    )
+  );
+}
+
+export function getHeroPowerSnapshot(state: DungeonState): HeroPowerSnapshot {
+  return {
+    level: state.level,
+    atk: state.atk,
+    def: state.def,
+    maxHp: state.maxHp,
+    boonCount: state.boons.length,
+    previousBestFloor: state.previousBestFloor,
+  };
+}
+
+export function computeDynamicDifficultyScale(
+  floor: number,
+  progressRatio = 0,
+  hero?: HeroPowerSnapshot
+): DifficultyScaleResult {
+  const heroPower = hero ? computeHeroPower(hero) : BASE_HERO_POWER;
+  const expectedFloorPower = BASE_HERO_POWER * (1 + (floor - 1) * 0.38);
+  const dominanceRatio = heroPower / expectedFloorPower;
+  const classicScale = 1 + (floor - 1) * 0.34 + progressRatio * 0.42;
+
+  const isConqueredFloor = Boolean(hero && hero.previousBestFloor > 0 && floor <= hero.previousBestFloor);
+  if (isConqueredFloor) {
+    const hpMult = classicScale * (dominanceRatio > 1.25 ? 0.92 : 1.0);
+    const atkMult = classicScale * 0.9;
+    const masteryMode: MonsterMasteryMode =
+      dominanceRatio >= 1.2 ? 'conquered_overwhelm' : 'hero_advantage';
+    return {
+      hpMult,
+      atkMult,
+      rewardMult: 1.0,
+      heroPower,
+      dominanceRatio,
+      masteryMode,
+      label: masteryMode === 'conquered_overwhelm' ? '정복 구역 · 압도 돌파' : '정복 구역 · 성장 우위',
+      scalingFactor: Number((hpMult / classicScale).toFixed(2)),
+    };
+  }
+
+  let hpMult = classicScale;
+  let atkMult = classicScale;
+  let rewardMult = 1.0;
+  let masteryMode: MonsterMasteryMode = 'balanced';
+  let label = '표준 탐험 밸런스';
+
+  if (dominanceRatio > 1.05) {
+    const excess = dominanceRatio - 1.0;
+    const hpPowerBoost = 1 + Math.pow(excess, 0.72) * 0.45;
+    const atkPowerBoost = Math.min(2.1, 1 + Math.pow(excess, 0.68) * 0.28);
+    hpMult = classicScale * hpPowerBoost;
+    atkMult = classicScale * atkPowerBoost;
+    rewardMult = 1 + Math.pow(excess, 0.7) * 0.35;
+    if (dominanceRatio >= 1.45) {
+      masteryMode = 'hero_advantage';
+      label = '성장 우위 · 고보상';
+    } else {
+      masteryMode = 'power_scaled';
+      label = '전투력 맞춤 강화';
+    }
+  } else if (dominanceRatio < 0.95) {
+    const deficit = Math.max(0.84, dominanceRatio);
+    hpMult = classicScale * deficit;
+    atkMult = classicScale * Math.max(0.86, deficit);
+    masteryMode = 'balanced';
+    label = '성장 배려 완화';
+  }
+
+  return {
+    hpMult,
+    atkMult,
+    rewardMult,
+    heroPower,
+    dominanceRatio,
+    masteryMode,
+    label,
+    scalingFactor: Number((hpMult / classicScale).toFixed(2)),
+  };
+}
 
 export interface DungeonThreatTier {
   level: 1 | 2 | 3 | 4;
@@ -393,6 +512,8 @@ export interface DungeonMonster {
   stunnedTurns: number;
   trait?: MonsterTraitId;
   traitLabel?: string;
+  masteryMode?: MonsterMasteryMode;
+  scalingFactor?: number;
 }
 
 export interface DungeonRoom {
@@ -416,6 +537,7 @@ export interface DungeonState {
   heroClass: HeroClassId;
   nickname: string;
   clearCount: number;
+  previousBestFloor: number;
   boons: DungeonBoonId[];
   floor: number; // B1F, B2F, ...
   roomIndex: number; // 0..4
@@ -560,52 +682,67 @@ const TRAIT_META: Record<MonsterTraitId, string> = {
   venom: '맹독 송곳니 (반격 시 중독)',
 };
 
-function createMonster(floor: number, isBoss: boolean, progressRatio = 0): DungeonMonster {
+function createMonster(
+  floor: number,
+  isBoss: boolean,
+  progressRatio = 0,
+  hero?: HeroPowerSnapshot
+): DungeonMonster {
   const threat = getDungeonThreatTier(floor, progressRatio);
-  const scale = 1 + (floor - 1) * 0.36 + progressRatio * 0.55;
+  const diff = computeDynamicDifficultyScale(floor, progressRatio, hero);
   const assignTrait =
-    isBoss || threat.level >= 3 || (threat.level === 2 && Math.random() < 0.55);
+    diff.masteryMode === 'conquered_overwhelm' && !isBoss
+      ? false
+      : isBoss || threat.level >= 3 || (threat.level === 2 && Math.random() < 0.55);
   const trait: MonsterTraitId | undefined = assignTrait
     ? (['armored', 'enrage', 'venom'] as MonsterTraitId[])[Math.floor(Math.random() * 3)]
     : undefined;
 
   if (isBoss) {
     const tmpl = BOSS_TEMPLATES[(floor - 1) % BOSS_TEMPLATES.length];
-    const maxHp = Math.round(96 * scale);
+    const maxHp = Math.round(96 * diff.hpMult);
     return {
       name: tmpl.name,
       title: `B${floor}F · ${tmpl.title}`,
       image: tmpl.image,
       hp: maxHp,
       maxHp,
-      atk: Math.round(16 * scale),
-      expReward: Math.round(58 * scale),
-      goldReward: Math.round(165 * threat.rewardMult),
+      atk: Math.round(16 * diff.atkMult),
+      expReward: Math.round(58 * diff.hpMult),
+      goldReward: Math.round(165 * threat.rewardMult * diff.rewardMult),
       isBoss: true,
       stunnedTurns: 0,
       trait,
       traitLabel: trait ? TRAIT_META[trait] : undefined,
+      masteryMode: diff.masteryMode,
+      scalingFactor: diff.scalingFactor,
     };
   }
   const tmpl = MONSTER_TEMPLATES[Math.floor(Math.random() * MONSTER_TEMPLATES.length)];
-  const maxHp = Math.round(tmpl.baseHp * scale);
+  const maxHp = Math.round(tmpl.baseHp * diff.hpMult);
   return {
     name: tmpl.name,
     title: `B${floor}F · ${tmpl.title}`,
     image: tmpl.image,
     hp: maxHp,
     maxHp,
-    atk: Math.round(tmpl.baseAtk * scale),
-    expReward: Math.round(28 * scale),
-    goldReward: Math.round(68 * threat.rewardMult),
+    atk: Math.round(tmpl.baseAtk * diff.atkMult),
+    expReward: Math.round(28 * diff.hpMult),
+    goldReward: Math.round(68 * threat.rewardMult * diff.rewardMult),
     isBoss: false,
     stunnedTurns: 0,
     trait,
     traitLabel: trait ? TRAIT_META[trait] : undefined,
+    masteryMode: diff.masteryMode,
+    scalingFactor: diff.scalingFactor,
   };
 }
 
-export function generateFloorRooms(floor: number, progressRatio = 0): DungeonRoom[] {
+export function generateFloorRooms(
+  floor: number,
+  progressRatio = 0,
+  hero?: HeroPowerSnapshot
+): DungeonRoom[] {
   const isBossFloor = floor % 2 === 0; // Boss every 2nd floor so students meet bosses frequently!
   return [
     {
@@ -613,7 +750,7 @@ export function generateFloorRooms(floor: number, progressRatio = 0): DungeonRoo
       kind: 'battle',
       label: '몬스터 방',
       cleared: false,
-      monster: createMonster(floor, false, progressRatio),
+      monster: createMonster(floor, false, progressRatio, hero),
     },
     {
       roomIndex: 1,
@@ -627,7 +764,7 @@ export function generateFloorRooms(floor: number, progressRatio = 0): DungeonRoo
       kind: 'battle',
       label: '정예 전투',
       cleared: false,
-      monster: createMonster(floor, false, Math.min(1, progressRatio + 0.15)),
+      monster: createMonster(floor, false, Math.min(1, progressRatio + 0.15), hero),
     },
     {
       roomIndex: 3,
@@ -642,7 +779,7 @@ export function generateFloorRooms(floor: number, progressRatio = 0): DungeonRoo
           kind: 'boss',
           label: '보스방',
           cleared: false,
-          monster: createMonster(floor, true, Math.min(1, progressRatio + 0.2)),
+          monster: createMonster(floor, true, Math.min(1, progressRatio + 0.2), hero),
         }
       : {
           roomIndex: 4,
@@ -655,14 +792,23 @@ export function generateFloorRooms(floor: number, progressRatio = 0): DungeonRoo
 
 export function createInitialDungeonState(heroClass: HeroClassId): DungeonState {
   const cls = HERO_CLASSES[heroClass];
+  const initialHero: HeroPowerSnapshot = {
+    level: 1,
+    atk: cls.baseAtk,
+    def: cls.baseDef,
+    maxHp: cls.maxHp,
+    boonCount: 0,
+    previousBestFloor: 0,
+  };
   return {
     heroClass,
     nickname: cls.name,
     clearCount: 0,
+    previousBestFloor: 0,
     boons: [],
     floor: 1,
     roomIndex: 0,
-    rooms: generateFloorRooms(1),
+    rooms: generateFloorRooms(1, 0, initialHero),
     level: 1,
     exp: 0,
     expToNext: 50,
@@ -962,28 +1108,51 @@ export interface CombatPreview {
   isEnraged: boolean;
   isArmored: boolean;
   hasVenomRisk: boolean;
+  heroPower: number;
+  overwhelmBonusPct: number;
+  canOverwhelmSkip: boolean;
 }
 
 export function computeCombatPreview(state: DungeonState): CombatPreview {
   const cls = HERO_CLASSES[state.heroClass];
   const room = state.rooms[state.roomIndex];
   const monster = room?.monster;
+  const heroPower = computeHeroPower(getHeroPowerSnapshot(state));
 
   const weakMult = state.debuff?.kind === 'weak' ? 0.7 : 1;
   const buffMult = state.atkBuffTurns > 0 ? 1.35 : 1;
   const isArmored = Boolean(monster?.trait === 'armored');
   const armorMult = isArmored ? 0.75 : 1;
+  const overwhelmBonusMult =
+    monster?.masteryMode === 'conquered_overwhelm'
+      ? 1.35
+      : monster?.masteryMode === 'hero_advantage'
+        ? 1.15
+        : 1;
+  const overwhelmBonusPct = Math.round((overwhelmBonusMult - 1) * 100);
+  const canOverwhelmSkip = Boolean(
+    monster && monster.hp > 0 && !room?.cleared && monster.masteryMode === 'conquered_overwhelm'
+  );
 
-  const normalMinDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult));
+  const normalMinDmg = Math.max(
+    8,
+    Math.round(state.atk * weakMult * buffMult * armorMult * overwhelmBonusMult)
+  );
   const critMult = state.boons.includes('optical_crit_lens') ? 1.85 : 1.55;
-  const normalCritDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult * critMult));
+  const normalCritDmg = Math.max(
+    8,
+    Math.round(state.atk * weakMult * buffMult * armorMult * critMult * overwhelmBonusMult)
+  );
   const skillMasteryMult = state.boons.includes('typhoon_mastery') ? 1.25 : 1;
   const skillMult =
     cls.id === 'knight' ? 2.0 : cls.id === 'mage' ? 2.5 : cls.id === 'ranger' ? 2.4 : 0;
   const skillDmg =
     cls.id === 'alchemist'
       ? 0
-      : Math.max(8, Math.round(state.atk * weakMult * buffMult * skillMult * skillMasteryMult));
+      : Math.max(
+          8,
+          Math.round(state.atk * weakMult * buffMult * skillMult * skillMasteryMult * overwhelmBonusMult)
+        );
   const skillHeal = cls.id === 'alchemist' ? 38 : 0;
   const isEnraged = Boolean(
     monster && monster.trait === 'enrage' && monster.hp <= monster.maxHp * 0.5
@@ -999,15 +1168,19 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
       isEnraged,
       isArmored,
       hasVenomRisk: false,
+      heroPower,
+      overwhelmBonusPct,
+      canOverwhelmSkip,
     };
   }
 
   const fragileMult = state.debuff?.kind === 'fragile' ? 1.4 : 1;
   const shieldMult = state.shieldBuffTurns > 0 ? 0.5 : 1;
   const enrageMult = isEnraged ? 1.35 : 1;
+  const overwhelmDefMult = monster.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
   const expectedCounterDmg = Math.max(
-    3,
-    Math.round((monster.atk * enrageMult - state.def) * fragileMult * shieldMult)
+    monster.masteryMode === 'conquered_overwhelm' ? 2 : 3,
+    Math.round((monster.atk * enrageMult - state.def) * fragileMult * shieldMult * overwhelmDefMult)
   );
 
   return {
@@ -1019,6 +1192,9 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
     isEnraged,
     isArmored,
     hasVenomRisk: monster.trait === 'venom',
+    heroPower,
+    overwhelmBonusPct,
+    canOverwhelmSkip,
   };
 }
 
@@ -1348,16 +1524,15 @@ export function generateNextRoomChoices(
   floor: number,
   nextRoomIndex: number,
   progressRatio: number,
-  ngPlusLevel = 0
+  hero?: HeroPowerSnapshot
 ): DungeonDoorOption[] {
-  const ngScale = 1 + Math.max(0, ngPlusLevel) * 0.22;
-  const eliteMon = createMonster(floor, false, Math.min(1, progressRatio + 0.18));
+  const eliteMon = createMonster(floor, false, Math.min(1, progressRatio + 0.18), hero);
   const scaledElite: DungeonMonster = {
     ...eliteMon,
     name: `정예 ${eliteMon.name}`,
-    hp: Math.round(eliteMon.hp * 1.15 * ngScale),
-    maxHp: Math.round(eliteMon.maxHp * 1.15 * ngScale),
-    atk: Math.round(eliteMon.atk * ngScale),
+    hp: Math.round(eliteMon.hp * 1.15),
+    maxHp: Math.round(eliteMon.maxHp * 1.15),
+    atk: eliteMon.atk,
     goldReward: Math.round(eliteMon.goldReward * 1.4),
     expReward: Math.round(eliteMon.expReward * 1.35),
   };
@@ -1439,37 +1614,38 @@ export function createDungeonStateFromSavedHero(saved: SavedHeroProfile): Dungeo
   const validBoons = (Array.isArray(saved.boons) ? saved.boons : []).filter(
     (b): b is DungeonBoonId => b in DUNGEON_BOONS
   );
-  const ngScale = 1 + Math.max(1, saved.clearCount || 1) * 0.22;
-  const rooms = generateFloorRooms(1).map((rm) =>
-    rm.monster
-      ? {
-          ...rm,
-          monster: {
-            ...rm.monster,
-            hp: Math.round(rm.monster.hp * ngScale),
-            maxHp: Math.round(rm.monster.maxHp * ngScale),
-            atk: Math.round(rm.monster.atk * Math.min(1.5, 1 + (saved.clearCount || 1) * 0.1)),
-          },
-        }
-      : rm
-  );
-
+  const previousBestFloor = Math.max(1, saved.maxFloor || 1);
+  const safeLevel = Math.max(1, saved.level || 1);
   const safeMaxHp = Math.max(cls.maxHp, saved.maxHp || cls.maxHp);
+  const safeAtk = Math.max(cls.baseAtk, saved.atk || cls.baseAtk);
+  const safeDef = Math.max(cls.baseDef, saved.def || cls.baseDef);
+
+  const heroSnap: HeroPowerSnapshot = {
+    level: safeLevel,
+    atk: safeAtk,
+    def: safeDef,
+    maxHp: safeMaxHp,
+    boonCount: validBoons.length,
+    previousBestFloor,
+  };
+  const rooms = generateFloorRooms(1, 0, heroSnap);
+
   return {
     heroClass: validClass,
     nickname: saved.nickname || cls.name,
     clearCount: saved.clearCount || 1,
+    previousBestFloor,
     boons: validBoons,
     floor: 1,
     roomIndex: 0,
     rooms,
-    level: Math.max(1, saved.level || 1),
+    level: safeLevel,
     exp: 0,
-    expToNext: Math.round(50 * Math.pow(1.25, Math.max(0, (saved.level || 1) - 1))),
+    expToNext: Math.round(50 * Math.pow(1.25, Math.max(0, safeLevel - 1))),
     hp: safeMaxHp,
     maxHp: safeMaxHp,
-    atk: Math.max(cls.baseAtk, saved.atk || cls.baseAtk),
-    def: Math.max(cls.baseDef, saved.def || cls.baseDef),
+    atk: safeAtk,
+    def: safeDef,
     energy: cls.startEnergy + (validBoons.includes('solar_capacitor') ? 1 : 0),
     gold: Math.min(250, 80 + Math.round((saved.gold || 0) * 0.25)),
     streak: 0,
@@ -1488,7 +1664,7 @@ export function createDungeonStateFromSavedHero(saved: SavedHeroProfile): Dungeo
     shieldBuffTurns: validBoons.includes('cryo_barrier') ? 2 : 0,
     atkBuffTurns: 0,
     logs: [
-      `저장된 영웅 [Lv.${saved.level} ${saved.nickname || cls.name}] (${saved.clearCount}회 클리어) 불러오기 완료!`,
+      `저장된 영웅 [Lv.${safeLevel} ${saved.nickname || cls.name}] 불러오기! (B1F~B${previousBestFloor}F 압도 돌파 가능 · B${previousBestFloor + 1}F부터 전투력 맞춤 스케일링)`,
     ],
   };
 }
