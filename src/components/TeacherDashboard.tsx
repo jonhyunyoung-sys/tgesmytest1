@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshCw,
   Settings,
@@ -28,8 +28,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
+  ListChecks,
   MoreHorizontal,
   X,
+  XCircle,
   FileEdit,
   Eye,
 } from 'lucide-react';
@@ -38,6 +41,7 @@ import {
   getQuestionById,
   getRecommendedCommentsForStudent,
 } from '../data/assessmentBank';
+import { getUnitTitle } from '../data/curriculum';
 import { gradeDescriptiveByKeywords, summarizeGradedAnswers } from '../lib/grading';
 import {
   auditCrossStudentIntegrity,
@@ -64,7 +68,7 @@ import {
   auditGlobalUniqueness,
   generateUniqueRecordsForAll,
 } from '../lib/uniqueRecordEngine';
-import type { Submission, TeacherSettings } from '../types';
+import type { GradedAnswer, Question, Submission, TeacherSettings } from '../types';
 
 interface TeacherDashboardProps {
   submissions: Submission[];
@@ -112,6 +116,62 @@ function compareStudentOrder(a: Submission, b: Submission): number {
   return a.studentName.localeCompare(b.studentName, 'ko');
 }
 
+const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤'];
+
+function isWrongOrPartialAnswer(ans: GradedAnswer): boolean {
+  return ans.type === 'descriptive' ? ans.earnedPoints < ans.maxPoints : ans.isCorrect === false;
+}
+
+function formatStudentAnswerDisplay(ans: GradedAnswer, q?: Question): string {
+  if (
+    ans.studentResponse === null ||
+    ans.studentResponse === undefined ||
+    String(ans.studentResponse).trim() === ''
+  ) {
+    return '미응답';
+  }
+  if (q && (q.type === 'multiple_choice' || q.type === 'true_false')) {
+    const idx =
+      typeof ans.studentResponse === 'number' ? ans.studentResponse : Number(ans.studentResponse);
+    if (Number.isInteger(idx) && q.choices && q.choices[idx] !== undefined) {
+      return q.type === 'multiple_choice'
+        ? `${CIRCLED_NUMS[idx] ?? `${idx + 1}번`} ${q.choices[idx]}`
+        : q.choices[idx];
+    }
+  }
+  return String(ans.studentResponse).trim();
+}
+
+function formatCorrectAnswerDisplay(q?: Question): string {
+  if (!q) return '-';
+  if (q.type === 'multiple_choice' && typeof q.answer === 'number' && q.choices?.[q.answer]) {
+    return `${CIRCLED_NUMS[q.answer] ?? `${q.answer + 1}번`} ${q.choices[q.answer]}`;
+  }
+  if (q.type === 'true_false' && typeof q.answer === 'number' && q.choices?.[q.answer]) {
+    return q.choices[q.answer];
+  }
+  if (q.type === 'short_answer' && q.acceptedAnswers?.length) {
+    return q.acceptedAnswers.length > 1
+      ? `${q.acceptedAnswers[0]} 외 ${q.acceptedAnswers.length - 1}개`
+      : q.acceptedAnswers[0];
+  }
+  if (q.type === 'descriptive') {
+    return (
+      q.rubric?.sampleAnswer ||
+      (q.rubric?.keywords?.length ? `핵심어: ${q.rubric.keywords.join(', ')}` : '교사 확인')
+    );
+  }
+  return '-';
+}
+
+function formatCompactSubmittedAt(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '-';
+  const m = s.match(/^\d{4}-(\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+  if (m) return `${m[1]} ${m[2]}`;
+  return s.slice(0, 16);
+}
+
 export function TeacherDashboard({
   submissions,
   setSubmissions,
@@ -123,6 +183,9 @@ export function TeacherDashboard({
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedId, setSelectedId] = useState<string>(submissions[0]?.submissionId ?? '');
   const [detailTab, setDetailTab] = useState<DetailTab>('record');
+  const [viewMode, setViewMode] = useState<'class_scores' | 'student_workspace'>('class_scores');
+  const [expandedWrongIds, setExpandedWrongIds] = useState<Record<string, boolean>>({});
+  const [answerViewFilter, setAnswerViewFilter] = useState<'wrong' | 'all'>('wrong');
   const [filterMode, setFilterMode] = useState<StudentFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [showBatchCopyDrawer, setShowBatchCopyDrawer] = useState<boolean>(false);
@@ -277,6 +340,50 @@ export function TeacherDashboard({
       return true;
     });
   }, [scopedSubmissions, filterMode, searchQuery, combinedFlagsBySub, recordDrafts]);
+
+  const groupedVisibleByClass = useMemo(() => {
+    const map = new Map<string, Submission[]>();
+    for (const s of visibleSubmissions) {
+      const cls = (s.className || '미지정').trim();
+      const arr = map.get(cls) ?? [];
+      arr.push(s);
+      map.set(cls, arr);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => compareClassName(a, b))
+      .map(([clsName, list]) => {
+        const sortedStudents = [...list].sort(compareStudentOrder);
+        const avgPct =
+          sortedStudents.length > 0
+            ? Math.round(
+                sortedStudents.reduce((acc, s) => acc + s.percentage, 0) / sortedStudents.length
+              )
+            : 0;
+        const wrongTotal = sortedStudents.reduce(
+          (acc, s) => acc + s.answers.filter(isWrongOrPartialAnswer).length,
+          0
+        );
+        return { className: clsName, students: sortedStudents, avgPct, wrongTotal };
+      });
+  }, [visibleSubmissions]);
+
+  const toggleWrongRow = (submissionId: string) => {
+    setExpandedWrongIds((prev) => ({ ...prev, [submissionId]: !prev[submissionId] }));
+  };
+
+  const toggleAllWrongRowsForClass = (students: Submission[], open: boolean) => {
+    setExpandedWrongIds((prev) => {
+      const next = { ...prev };
+      for (const s of students) next[s.submissionId] = open;
+      return next;
+    });
+  };
+
+  const openStudentWorkspace = (submissionId: string, tab: DetailTab = 'record') => {
+    setSelectedId(submissionId);
+    setDetailTab(tab);
+    setViewMode('student_workspace');
+  };
 
   const selected =
     visibleSubmissions.find((s) => s.submissionId === selectedId) ??
@@ -1207,8 +1314,316 @@ export function TeacherDashboard({
             )}
           </div>
 
-          {/* 3. 메인 2단 작업 공간 (좌: 학생 목록 / 우: 탭형 집중 작업 공간) */}
-          <div className="grid gap-4 lg:grid-cols-12">
+          {/* 2.5 메인 보기 전환 + 빠른 검색 바 */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('class_scores')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
+                  viewMode === 'class_scores'
+                    ? 'bg-white text-blue-700 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ListChecks className="h-4 w-4 text-blue-600" />
+                반별 성적 · 오답 일람표
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('student_workspace')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
+                  viewMode === 'student_workspace'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileEdit className="h-4 w-4 text-emerald-600" />
+                학생별 평어 · 개별 채점
+              </button>
+            </div>
+
+            {viewMode === 'class_scores' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-56">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="반, 번호 또는 이름 검색..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pr-7 pl-8 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  학반 · 번호 오름차순 · 제출 시각은 맨 오른쪽
+                </span>
+              </div>
+            )}
+          </div>
+
+          {viewMode === 'class_scores' ? (
+            <div className="space-y-4">
+              {groupedVisibleByClass.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-xs text-slate-500">
+                  조건에 맞는 학생 성적이 없습니다.
+                </div>
+              ) : (
+                groupedVisibleByClass.map((group) => {
+                  const anyExpanded = group.students.some((s) => expandedWrongIds[s.submissionId]);
+                  return (
+                    <div
+                      key={group.className}
+                      className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-extrabold text-white">
+                            {formatClassDisplay(group.className)}
+                          </span>
+                          <span className="text-xs font-bold text-slate-700">
+                            {group.students.length}명 · 평균 {group.avgPct}%
+                          </span>
+                          <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                            반 누적 오답 {group.wrongTotal}문항
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleAllWrongRowsForClass(group.students, !anyExpanded)
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          {anyExpanded ? (
+                            <>
+                              <ChevronUp className="h-3.5 w-3.5" />
+                              오답 모두 접기
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="h-3.5 w-3.5" />
+                              오답 모두 펼치기
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50/60 text-[11px] font-bold text-slate-600">
+                              <th className="px-3 py-2.5">학반</th>
+                              <th className="px-3 py-2.5">번호</th>
+                              <th className="px-3 py-2.5">이름</th>
+                              <th className="px-3 py-2.5">점수 / 정답률</th>
+                              <th className="px-3 py-2.5">성취수준</th>
+                              <th className="px-3 py-2.5">단원별 점수</th>
+                              <th className="px-3 py-2.5">틀린 문제 · 체크한 답</th>
+                              <th className="px-3 py-2.5">평어 / 채점</th>
+                              <th className="px-3 py-2.5 text-right">제출 시각</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {group.students.map((sub) => {
+                              const wrongList = sub.answers
+                                .map((ans, idx) => ({
+                                  ans,
+                                  idx,
+                                  q: getQuestionById(ans.questionId),
+                                }))
+                                .filter(({ ans }) => isWrongOrPartialAnswer(ans));
+                              const isExpanded = Boolean(expandedWrongIds[sub.submissionId]);
+                              const integrityInfo = combinedFlagsBySub[sub.submissionId];
+
+                              return (
+                                <Fragment key={sub.submissionId}>
+                                  <tr
+                                    className={`transition hover:bg-slate-50/90 ${
+                                      isExpanded ? 'bg-rose-50/35' : ''
+                                    }`}
+                                  >
+                                    <td className="px-3 py-2.5 font-mono font-bold text-slate-700">
+                                      {formatClassShort(sub.className)}반
+                                    </td>
+                                    <td className="px-3 py-2.5 font-mono font-bold text-slate-800">
+                                      {sub.studentNumber}번
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-extrabold text-slate-900">
+                                          {sub.studentName}
+                                        </span>
+                                        {integrityInfo && integrityInfo.risk !== 'normal' && (
+                                          <span
+                                            className={`h-2 w-2 rounded-full ${
+                                              integrityInfo.risk === 'high'
+                                                ? 'bg-red-500'
+                                                : 'bg-amber-400'
+                                            }`}
+                                            title={`성실도 확인 ${integrityInfo.flags.length}건`}
+                                          />
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="px-3 py-2.5 font-mono font-extrabold text-slate-900">
+                                      {sub.totalScore}/{sub.maxScore}점{' '}
+                                      <span className="text-blue-700">({sub.percentage}%)</span>
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      <span
+                                        className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                          sub.achievementLevel === '잘함'
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : sub.achievementLevel === '보통'
+                                              ? 'bg-blue-100 text-blue-800'
+                                              : 'bg-amber-100 text-amber-800'
+                                        }`}
+                                      >
+                                        {sub.achievementLevel}
+                                      </span>
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      <div className="flex items-center gap-1 text-[11px] font-semibold">
+                                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">
+                                          1:{sub.unitScores[1] ?? '-'}
+                                        </span>
+                                        <span className="rounded bg-cyan-50 px-1.5 py-0.5 text-cyan-700">
+                                          2:{sub.unitScores[2] ?? '-'}
+                                        </span>
+                                        <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-700">
+                                          3:{sub.unitScores[3] ?? '-'}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      {wrongList.length === 0 ? (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                                          <CheckCircle2 className="h-3.5 w-3.5" />
+                                          만점 (오답 없음)
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleWrongRow(sub.submissionId)}
+                                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                                            isExpanded
+                                              ? 'border-rose-400 bg-rose-600 text-white'
+                                              : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                          }`}
+                                        >
+                                          <XCircle className="h-3.5 w-3.5" />
+                                          오답 {wrongList.length}문항 {isExpanded ? '접기 ▴' : '확인 ▾'}
+                                        </button>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => openStudentWorkspace(sub.submissionId, 'record')}
+                                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-blue-400 hover:text-blue-700"
+                                      >
+                                        평어·채점 →
+                                      </button>
+                                    </td>
+                                    <td
+                                      className="px-3 py-2.5 text-right font-mono text-[11px] text-slate-400"
+                                      title={sub.submittedAt}
+                                    >
+                                      {formatCompactSubmittedAt(sub.submittedAt)}
+                                    </td>
+                                  </tr>
+
+                                  {isExpanded && wrongList.length > 0 && (
+                                    <tr className="bg-slate-50/90">
+                                      <td colSpan={9} className="px-4 py-3">
+                                        <div className="space-y-2">
+                                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                            <span>
+                                              {formatClassShort(sub.className)}반 {sub.studentNumber}번{' '}
+                                              {sub.studentName} · 틀린/부분점수 {wrongList.length}문항 상세
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                openStudentWorkspace(sub.submissionId, 'integrity')
+                                              }
+                                              className="text-blue-600 hover:underline"
+                                            >
+                                              전체 답안·해설 보기 →
+                                            </button>
+                                          </div>
+                                          <div className="grid gap-2 md:grid-cols-2">
+                                            {wrongList.map(({ ans, idx, q }) => (
+                                              <div
+                                                key={ans.questionId}
+                                                className="rounded-xl border border-rose-200/80 bg-white p-3 shadow-2xs"
+                                              >
+                                                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                                  <span className="font-extrabold text-rose-700">
+                                                    문항 #{idx + 1} ({ans.questionId}) ·{' '}
+                                                    {q ? getUnitTitle(q.unitNumber) : `${ans.unitNumber}단원`}
+                                                  </span>
+                                                  <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono font-bold text-rose-800">
+                                                    {ans.earnedPoints}/{ans.maxPoints}점
+                                                  </span>
+                                                </div>
+                                                <p className="mt-1.5 text-xs font-bold leading-snug text-slate-900">
+                                                  {q?.prompt ?? `문항 ${ans.questionId}`}
+                                                </p>
+                                                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                                                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5">
+                                                    <p className="text-[10px] font-bold text-rose-600">
+                                                      학생이 체크·입력한 답
+                                                    </p>
+                                                    <p className="mt-0.5 text-xs font-extrabold text-rose-900">
+                                                      {formatStudentAnswerDisplay(ans, q)}
+                                                    </p>
+                                                  </div>
+                                                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5">
+                                                    <p className="text-[10px] font-bold text-emerald-700">
+                                                      정답 / 모범답안
+                                                    </p>
+                                                    <p className="mt-0.5 text-xs font-extrabold text-emerald-900">
+                                                      {formatCorrectAnswerDisplay(q)}
+                                                    </p>
+                                                  </div>
+                                                </div>
+                                                {q?.explanation && (
+                                                  <p className="mt-1.5 text-[11px] text-slate-500">
+                                                    해설: {q.explanation}
+                                                  </p>
+                                                )}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+                                </Fragment>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            /* 3. 메인 2단 작업 공간 (좌: 학생 목록 / 우: 탭형 집중 작업 공간) */
+            <div className="grid gap-4 lg:grid-cols-12">
             {/* 왼쪽: 검색 + 3단 필터 + 학생 명단 */}
             <aside className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs lg:col-span-4">
               {/* 빠른 검색 */}
@@ -1332,27 +1747,36 @@ export function TeacherDashboard({
 
                         <div className="mt-1 flex items-center justify-between text-[11px]">
                           <span className="text-slate-500">
-                            {sub.totalScore}/{sub.maxScore}점 · {sub.achievementLevel}
+                            {sub.totalScore}/{sub.maxScore}점 · 오답{' '}
+                            {sub.answers.filter(isWrongOrPartialAnswer).length}문항
                           </span>
-                          <span
-                            className={`font-semibold ${
-                              isDup
-                                ? 'text-amber-600'
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`font-semibold ${
+                                isDup
+                                  ? 'text-amber-600'
+                                  : !text
+                                    ? 'text-slate-400'
+                                    : review === 'approved'
+                                      ? 'text-emerald-600'
+                                      : 'text-blue-600'
+                              }`}
+                            >
+                              {isDup
+                                ? '중복확인'
                                 : !text
-                                  ? 'text-slate-400'
+                                  ? '미작성'
                                   : review === 'approved'
-                                    ? 'text-emerald-600'
-                                    : 'text-blue-600'
-                            }`}
-                          >
-                            {isDup
-                              ? '중복확인'
-                              : !text
-                                ? '미작성'
-                                : review === 'approved'
-                                  ? '검토완료'
-                                  : '초안'}
-                          </span>
+                                    ? '검토완료'
+                                    : '초안'}
+                            </span>
+                            <span
+                              className="font-mono text-[10px] text-slate-400"
+                              title={sub.submittedAt}
+                            >
+                              {formatCompactSubmittedAt(sub.submittedAt)}
+                            </span>
+                          </div>
                         </div>
                       </button>
                     );
@@ -1401,6 +1825,17 @@ export function TeacherDashboard({
                         </span>
                         <button
                           type="button"
+                          onClick={() => {
+                            setDetailTab('integrity');
+                            setAnswerViewFilter('wrong');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 font-bold text-rose-700 hover:bg-rose-100"
+                        >
+                          <XCircle className="h-3 w-3" />
+                          오답 {selected.answers.filter(isWrongOrPartialAnswer).length}문항
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setDetailTab('integrity')}
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold transition ${
                             selectedIntegrityInfo?.risk === 'high'
@@ -1417,6 +1852,9 @@ export function TeacherDashboard({
                               ? `주의 (${selectedIntegrityInfo.flags.length}건)`
                               : '정상 응시'}
                         </button>
+                        <span className="text-[11px] text-slate-400">
+                          · 제출 {formatCompactSubmittedAt(selected.submittedAt)}
+                        </span>
                       </div>
                     </div>
 
@@ -2042,45 +2480,131 @@ export function TeacherDashboard({
                       )}
                     </div>
 
-                    {/* 전체 문항 정오표 */}
+                    {/* 문항별 정오표 & 틀린 문제·체크한 답 즉시 확인 */}
                     <div>
-                      <h3 className="mb-2.5 text-xs font-extrabold text-slate-800">
-                        제출 답안 전체 확인 ({selected.answers.length}문항)
-                      </h3>
-                      <div className="grid gap-1.5 sm:grid-cols-2">
-                        {selected.answers.map((ans, idx) => (
-                          <div
-                            key={ans.questionId}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs font-extrabold text-slate-800">
+                          문제 및 학생 체크 답안 확인 ({selected.answers.length}문항)
+                        </h3>
+                        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setAnswerViewFilter('wrong')}
+                            className={`rounded-md px-2.5 py-1 transition ${
+                              answerViewFilter === 'wrong'
+                                ? 'bg-white text-rose-700 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
                           >
-                            <div className="min-w-0">
-                              <span className="font-bold text-slate-700">
-                                {idx + 1}. {ans.questionId}
-                              </span>{' '}
-                              <span className="text-[11px] text-slate-400">
-                                ({ans.standardCode})
-                              </span>
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                                ans.isCorrect === true
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : ans.isCorrect === false
-                                    ? 'bg-rose-100 text-rose-700'
-                                    : 'bg-slate-200 text-slate-700'
-                              }`}
-                            >
-                              {ans.earnedPoints}/{ans.maxPoints}점
-                            </span>
-                          </div>
-                        ))}
+                            틀린 문제만 ({selected.answers.filter(isWrongOrPartialAnswer).length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAnswerViewFilter('all')}
+                            className={`rounded-md px-2.5 py-1 transition ${
+                              answerViewFilter === 'all'
+                                ? 'bg-white text-slate-900 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            전체 ({selected.answers.length})
+                          </button>
+                        </div>
                       </div>
+
+                      {(() => {
+                        const rows = selected.answers
+                          .map((ans, idx) => ({
+                            ans,
+                            idx,
+                            q: getQuestionById(ans.questionId),
+                            isWrong: isWrongOrPartialAnswer(ans),
+                          }))
+                          .filter((item) => answerViewFilter === 'all' || item.isWrong);
+
+                        if (rows.length === 0) {
+                          return (
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800">
+                              틀린 문제가 없습니다! 모든 문항을 맞혔습니다.
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div className="space-y-2.5">
+                            {rows.map(({ ans, idx, q, isWrong }) => (
+                              <div
+                                key={ans.questionId}
+                                className={`rounded-xl border p-3.5 text-xs shadow-2xs ${
+                                  isWrong
+                                    ? 'border-rose-200 bg-rose-50/40'
+                                    : 'border-slate-200 bg-white'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-extrabold text-slate-800">
+                                    문항 #{idx + 1} · {ans.questionId} ({ans.standardCode})
+                                    {q ? ` · ${getUnitTitle(q.unitNumber)}` : ''}
+                                  </span>
+                                  <span
+                                    className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${
+                                      !isWrong
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-rose-100 text-rose-700'
+                                    }`}
+                                  >
+                                    {ans.earnedPoints}/{ans.maxPoints}점
+                                  </span>
+                                </div>
+                                <p className="mt-1.5 font-bold leading-snug text-slate-900">
+                                  {q?.prompt ?? `문항 ${ans.questionId}`}
+                                </p>
+                                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                                  <div
+                                    className={`rounded-lg border px-2.5 py-1.5 ${
+                                      isWrong
+                                        ? 'border-rose-200 bg-white'
+                                        : 'border-emerald-200 bg-emerald-50/60'
+                                    }`}
+                                  >
+                                    <p
+                                      className={`text-[10px] font-bold ${
+                                        isWrong ? 'text-rose-600' : 'text-emerald-700'
+                                      }`}
+                                    >
+                                      학생이 체크·입력한 답
+                                    </p>
+                                    <p className="mt-0.5 font-extrabold text-slate-900">
+                                      {formatStudentAnswerDisplay(ans, q)}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5">
+                                    <p className="text-[10px] font-bold text-emerald-700">
+                                      정답 / 모범답안
+                                    </p>
+                                    <p className="mt-0.5 font-extrabold text-emerald-950">
+                                      {formatCorrectAnswerDisplay(q)}
+                                    </p>
+                                  </div>
+                                </div>
+                                {(ans.autoGradedReason || q?.explanation) && (
+                                  <p className="mt-1.5 text-[11px] text-slate-500">
+                                    {ans.autoGradedReason ? `[자동채점] ${ans.autoGradedReason} · ` : ''}
+                                    {q?.explanation}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 )}
               </section>
             )}
           </div>
+          )}
         </>
       )}
     </div>

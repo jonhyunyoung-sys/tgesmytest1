@@ -1,11 +1,11 @@
 import * as XLSX from 'xlsx';
-import { getRecommendedCommentsForStudent } from '../data/assessmentBank';
+import { getQuestionById, getRecommendedCommentsForStudent } from '../data/assessmentBank';
 import {
   CHATBOT_INSTRUCTIONS_RAW,
   CHATBOT_KNOWLEDGE_SUMMARY_RAW,
 } from '../data/chatbotKnowledge';
 import { getUnitTitle } from '../data/curriculum';
-import type { AiProvider, Submission, TeacherSettings } from '../types';
+import type { AiProvider, GradedAnswer, Question, Submission, TeacherSettings } from '../types';
 
 export function formatStudentCode(className: string, studentNumber: string): string {
   const cleanClass = className.trim().replace(/\s+/g, '');
@@ -461,6 +461,90 @@ function sanitizeExcelFormula(value: string): string {
   return value;
 }
 
+const EXPORT_CIRCLED = ['①', '②', '③', '④', '⑤'];
+
+function compareByClassAndNumber(a: Submission, b: Submission): number {
+  const parseCls = (cls: string): [number, number] => {
+    const m = String(cls || '').match(/(\d+)\D+(\d+)/);
+    if (m) return [Number(m[1]), Number(m[2])];
+    const n = Number(String(cls || '').replace(/\D/g, ''));
+    return [5, Number.isFinite(n) ? n : 999];
+  };
+  const [ga, ca] = parseCls(a.className);
+  const [gb, cb] = parseCls(b.className);
+  if (ga !== gb) return ga - gb;
+  if (ca !== cb) return ca - cb;
+  const na = Number(a.studentNumber) || 999;
+  const nb = Number(b.studentNumber) || 999;
+  if (na !== nb) return na - nb;
+  return a.studentName.localeCompare(b.studentName, 'ko');
+}
+
+function formatAnswerForExport(ans: GradedAnswer, q?: Question): string {
+  if (
+    ans.studentResponse === null ||
+    ans.studentResponse === undefined ||
+    String(ans.studentResponse).trim() === ''
+  ) {
+    return '미응답';
+  }
+  if (q && (q.type === 'multiple_choice' || q.type === 'true_false')) {
+    const idx =
+      typeof ans.studentResponse === 'number' ? ans.studentResponse : Number(ans.studentResponse);
+    if (Number.isInteger(idx) && q.choices && q.choices[idx] !== undefined) {
+      return q.type === 'multiple_choice'
+        ? `${EXPORT_CIRCLED[idx] ?? `${idx + 1}번`} ${q.choices[idx]}`
+        : q.choices[idx];
+    }
+  }
+  return String(ans.studentResponse).trim();
+}
+
+function formatCorrectForExport(q?: Question): string {
+  if (!q) return '-';
+  if (q.type === 'multiple_choice' && typeof q.answer === 'number' && q.choices?.[q.answer]) {
+    return `${EXPORT_CIRCLED[q.answer] ?? `${q.answer + 1}번`} ${q.choices[q.answer]}`;
+  }
+  if (q.type === 'true_false' && typeof q.answer === 'number' && q.choices?.[q.answer]) {
+    return q.choices[q.answer];
+  }
+  if (q.type === 'short_answer' && q.acceptedAnswers?.length) {
+    return q.acceptedAnswers[0];
+  }
+  if (q.type === 'descriptive') {
+    return q.rubric?.sampleAnswer || (q.rubric?.keywords ?? []).join(', ') || '교사확인';
+  }
+  return '-';
+}
+
+function buildWrongExportInfo(sub: Submission) {
+  const wrongItems = sub.answers
+    .map((ans, idx) => ({
+      ans,
+      idx,
+      q: getQuestionById(ans.questionId),
+    }))
+    .filter(({ ans }) =>
+      ans.type === 'descriptive' ? ans.earnedPoints < ans.maxPoints : ans.isCorrect === false
+    );
+
+  const summary =
+    wrongItems.length === 0
+      ? '없음 (만점)'
+      : wrongItems
+          .map(({ ans, q }) => {
+            const promptShort = (q?.prompt ?? ans.questionId).replace(/\s+/g, ' ').slice(0, 26);
+            return `${ans.questionId}[${promptShort}…] (학생:${formatAnswerForExport(ans, q)} / 정답:${formatCorrectForExport(q)})`;
+          })
+          .join(' | ');
+
+  return {
+    wrongCount: wrongItems.length,
+    summary,
+    wrongItems,
+  };
+}
+
 export function exportRecordsToXlsx(
   submissions: Submission[],
   drafts: Record<string, string>,
@@ -469,8 +553,83 @@ export function exportRecordsToXlsx(
 ): void {
   const wb = XLSX.utils.book_new();
   const today = new Date().toISOString().slice(0, 10);
+  const sorted = [...submissions].sort(compareByClassAndNumber);
 
-  const summaryRows = submissions.map((s) => {
+  const classGradeRows = sorted.map((s) => {
+    const wrong = buildWrongExportInfo(s);
+    return {
+      '학반': s.className,
+      '번호': String(s.studentNumber),
+      '이름': s.studentName || '',
+      '총점': s.totalScore,
+      '만점': s.maxScore,
+      '정답률(%)': s.percentage,
+      '성취수준': s.achievementLevel,
+      '1단원': s.unitScores[1] ?? '-',
+      '2단원': s.unitScores[2] ?? '-',
+      '3단원': s.unitScores[3] ?? '-',
+      '틀린문항수': wrong.wrongCount,
+      '틀린문제·학생답안': sanitizeExcelFormula(wrong.summary),
+      '채점상태': s.gradingStatus,
+      '제출시각': s.submittedAt,
+    };
+  });
+
+  const wsGrades = XLSX.utils.json_to_sheet(classGradeRows);
+  wsGrades['!cols'] = [
+    { wch: 8 },
+    { wch: 7 },
+    { wch: 12 },
+    { wch: 8 },
+    { wch: 8 },
+    { wch: 11 },
+    { wch: 10 },
+    { wch: 9 },
+    { wch: 9 },
+    { wch: 9 },
+    { wch: 11 },
+    { wch: 68 },
+    { wch: 16 },
+    { wch: 20 },
+  ];
+
+  const wrongDetailRows: Record<string, string | number>[] = [];
+  for (const s of sorted) {
+    const wrong = buildWrongExportInfo(s);
+    for (const { ans, q } of wrong.wrongItems) {
+      wrongDetailRows.push({
+        '학반': s.className,
+        '번호': String(s.studentNumber),
+        '이름': s.studentName || '',
+        '문항ID': ans.questionId,
+        '단원': q ? getUnitTitle(q.unitNumber) : `${ans.unitNumber}단원`,
+        '문제': sanitizeExcelFormula(q?.prompt ?? ans.questionId),
+        '학생이 체크한 답': sanitizeExcelFormula(formatAnswerForExport(ans, q)),
+        '정답 / 모범답안': sanitizeExcelFormula(formatCorrectForExport(q)),
+        '배점': `${ans.earnedPoints}/${ans.maxPoints}`,
+        '제출시각': s.submittedAt,
+      });
+    }
+  }
+  const wsWrong = XLSX.utils.json_to_sheet(
+    wrongDetailRows.length > 0
+      ? wrongDetailRows
+      : [{ '안내': '오답 문항이 없습니다.' }]
+  );
+  wsWrong['!cols'] = [
+    { wch: 8 },
+    { wch: 7 },
+    { wch: 12 },
+    { wch: 10 },
+    { wch: 14 },
+    { wch: 52 },
+    { wch: 28 },
+    { wch: 28 },
+    { wch: 10 },
+    { wch: 20 },
+  ];
+
+  const summaryRows = sorted.map((s) => {
     const code = getStudentCode(s);
     const text = (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim();
     const reviewLabel =
@@ -585,6 +744,8 @@ export function exportRecordsToXlsx(
   const wsInfo = XLSX.utils.json_to_sheet(infoRows);
   wsInfo['!cols'] = [{ wch: 22 }, { wch: 90 }];
 
+  XLSX.utils.book_append_sheet(wb, wsGrades, '반별성적표');
+  XLSX.utils.book_append_sheet(wb, wsWrong, '오답상세');
   XLSX.utils.book_append_sheet(wb, wsSummary, '학생별정리');
   XLSX.utils.book_append_sheet(wb, wsDetail, '작성내역');
   XLSX.utils.book_append_sheet(wb, wsInfo, '내보내기안내');
@@ -598,11 +759,12 @@ export function exportRecordsToCsv(
   drafts: Record<string, string>,
   classLabel?: string
 ): void {
+  const sorted = [...submissions].sort(compareByClassAndNumber);
   const headers = [
-    '학생코드',
     '학반',
     '번호',
     '이름(교사확인용)',
+    '학생코드',
     '총점',
     '만점',
     '정답률(%)',
@@ -610,11 +772,14 @@ export function exportRecordsToCsv(
     '1단원',
     '2단원',
     '3단원',
+    '틀린문항수',
+    '틀린문제·학생답안',
     '교과학습발달상황',
     '문장수',
     '글자수',
     '나이스바이트',
     '검토상태',
+    '제출시각',
   ];
 
   const escapeCsv = (val: string | number) => {
@@ -622,8 +787,9 @@ export function exportRecordsToCsv(
     return `"${str.replace(/"/g, '""')}"`;
   };
 
-  const rows = submissions.map((s) => {
+  const rows = sorted.map((s) => {
     const text = (drafts[s.submissionId] ?? s.record?.recordText ?? '').trim();
+    const wrong = buildWrongExportInfo(s);
     const review =
       !text
         ? '미작성'
@@ -631,10 +797,10 @@ export function exportRecordsToCsv(
           ? '교사검토완료'
           : '초안(검토필요)';
     return [
-      getStudentCode(s),
       s.className,
       s.studentNumber,
       s.studentName,
+      getStudentCode(s),
       s.totalScore,
       s.maxScore,
       s.percentage,
@@ -642,11 +808,14 @@ export function exportRecordsToCsv(
       s.unitScores[1] ?? '-',
       s.unitScores[2] ?? '-',
       s.unitScores[3] ?? '-',
+      wrong.wrongCount,
+      wrong.summary,
       text,
       countSentences(text),
       text.length,
       countNeisBytes(text),
       review,
+      s.submittedAt,
     ]
       .map(escapeCsv)
       .join(',');

@@ -1,5 +1,5 @@
 /**
- * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v3.1)
+ * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v3.2)
  *
  * 역할:
  * 1. 학생 시험 제출 저장 (POST action: "submit") + 게임 모드 시 리더보드 자동 기록
@@ -122,6 +122,210 @@ function getCharactersSheet() {
     '비밀번호해시',
     '캐릭터JSON',
   ]);
+}
+
+function parseClassSortKey(cls) {
+  const s = String(cls || '').trim();
+  const m = s.match(/(\d+)\D+(\d+)/);
+  if (m) return [Number(m[1]), Number(m[2])];
+  const n = Number(s.replace(/\D/g, ''));
+  return [5, isNaN(n) || n <= 0 ? 999 : n];
+}
+
+function compareSubmissionRows(a, b) {
+  const ka = parseClassSortKey(a.className);
+  const kb = parseClassSortKey(b.className);
+  if (ka[0] !== kb[0]) return ka[0] - kb[0];
+  if (ka[1] !== kb[1]) return ka[1] - kb[1];
+  const clsCmp = String(a.className || '').localeCompare(String(b.className || ''));
+  if (clsCmp !== 0) return clsCmp;
+  const na = Number(a.studentNumber) || 999;
+  const nb = Number(b.studentNumber) || 999;
+  if (na !== nb) return na - nb;
+  return String(a.studentName || '').localeCompare(String(b.studentName || ''));
+}
+
+function buildBankQuestionMap() {
+  const map = {};
+  try {
+    const bank = readPrivateBankFromSheet();
+    if (bank && Array.isArray(bank.questions)) {
+      for (let i = 0; i < bank.questions.length; i++) {
+        const q = bank.questions[i];
+        if (q && q.id) map[q.id] = q;
+      }
+    }
+  } catch (err) {}
+  return map;
+}
+
+function formatWrongSummaryFromAnswers(answers, bankMap) {
+  const circled = ['①', '②', '③', '④', '⑤'];
+  const wrongParts = [];
+  for (let i = 0; i < answers.length; i++) {
+    const ans = answers[i];
+    if (!ans) continue;
+    const isWrong =
+      ans.type === 'descriptive'
+        ? Number(ans.earnedPoints || 0) < Number(ans.maxPoints || 0)
+        : ans.isCorrect === false;
+    if (!isWrong) continue;
+
+    const q = bankMap[ans.questionId];
+    let studentTxt = '미응답';
+    const rawResp = ans.studentResponse;
+    if (
+      q &&
+      (q.type === 'multiple_choice' || q.type === 'true_false') &&
+      rawResp !== null &&
+      rawResp !== undefined &&
+      rawResp !== ''
+    ) {
+      const cIdx = Number(rawResp);
+      if (!isNaN(cIdx) && q.choices && q.choices[cIdx] !== undefined) {
+        studentTxt =
+          q.type === 'multiple_choice'
+            ? (circled[cIdx] || cIdx + 1 + '번') + ' ' + q.choices[cIdx]
+            : q.choices[cIdx];
+      } else {
+        studentTxt = String(rawResp);
+      }
+    } else if (rawResp !== null && rawResp !== undefined && String(rawResp).trim() !== '') {
+      studentTxt = String(rawResp).trim();
+    }
+
+    let correctTxt = '';
+    if (q) {
+      if (q.type === 'multiple_choice' && typeof q.answer === 'number' && q.choices && q.choices[q.answer]) {
+        correctTxt = (circled[q.answer] || q.answer + 1 + '번') + ' ' + q.choices[q.answer];
+      } else if (q.type === 'true_false' && typeof q.answer === 'number' && q.choices && q.choices[q.answer]) {
+        correctTxt = q.choices[q.answer];
+      } else if (q.type === 'short_answer' && q.acceptedAnswers && q.acceptedAnswers.length > 0) {
+        correctTxt = q.acceptedAnswers[0];
+      } else if (q.rubric && q.rubric.keywords && q.rubric.keywords.length > 0) {
+        correctTxt = q.rubric.keywords.join(', ');
+      }
+    }
+
+    const promptHead = q && q.prompt ? '[' + String(q.prompt).replace(/\s+/g, ' ').slice(0, 24) + '…] ' : '';
+    wrongParts.push(
+      ans.questionId +
+        ' ' +
+        promptHead +
+        '(학생:' +
+        studentTxt +
+        (correctTxt ? ' / 정답:' + correctTxt : '') +
+        ')'
+    );
+  }
+  return {
+    wrongCount: wrongParts.length,
+    summaryText: wrongParts.length === 0 ? '없음(만점)' : wrongParts.join(' | '),
+  };
+}
+
+function sanitizeSheetTabName(raw) {
+  return String(raw || '미지정')
+    .replace(/[\[\]\*\?\/\\:]/g, '_')
+    .trim()
+    .slice(0, 30);
+}
+
+function writeSortedGradeSheet(sheetName, headers, rowValues) {
+  const sheet = getOrCreateSheet(sheetName, headers);
+  sheet.clearContents();
+  sheet.appendRow(headers);
+  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  if (rowValues.length > 0) {
+    sheet.getRange(2, 1, rowValues.length, headers.length).setValues(rowValues);
+  }
+}
+
+function rebuildClassGradeSheets() {
+  const subSheet = getSubmissionsSheet();
+  const rawRows = subSheet.getDataRange().getValues();
+  if (rawRows.length <= 1) return;
+
+  const bankMap = buildBankQuestionMap();
+  const parsed = [];
+  for (let i = 1; i < rawRows.length; i++) {
+    const r = rawRows[i];
+    if (!r[0]) continue;
+    let answers = [];
+    try {
+      answers = JSON.parse(r[13] || '[]');
+    } catch (err) {}
+    const wrong = formatWrongSummaryFromAnswers(answers, bankMap);
+    parsed.push({
+      className: String(r[2] || '미지정').trim(),
+      studentNumber: String(r[3] || ''),
+      studentName: String(r[4] || ''),
+      totalScore: Number(r[5] || 0),
+      maxScore: Number(r[6] || 0),
+      percentage: Number(r[7] || 0),
+      achievementLevel: String(r[8] || ''),
+      u1: r[9] || '-',
+      u2: r[10] || '-',
+      u3: r[11] || '-',
+      wrongCount: wrong.wrongCount,
+      wrongSummary: wrong.summaryText,
+      gradingStatus: String(r[14] || '자동채점완료'),
+      submittedAt: String(r[1] || ''),
+    });
+  }
+
+  parsed.sort(compareSubmissionRows);
+  const headers = [
+    '학반',
+    '번호',
+    '이름',
+    '총점',
+    '만점',
+    '정답률(%)',
+    '성취수준',
+    '1단원점수',
+    '2단원점수',
+    '3단원점수',
+    '틀린문항수',
+    '틀린문제·학생답안',
+    '채점상태',
+    '제출시각',
+  ];
+
+  const toRow = function (item) {
+    return [
+      item.className,
+      item.studentNumber,
+      item.studentName,
+      item.totalScore,
+      item.maxScore,
+      item.percentage,
+      item.achievementLevel,
+      item.u1,
+      item.u2,
+      item.u3,
+      item.wrongCount,
+      item.wrongSummary,
+      item.gradingStatus,
+      item.submittedAt,
+    ];
+  };
+
+  writeSortedGradeSheet('반별성적표', headers, parsed.map(toRow));
+
+  const byClass = {};
+  for (let i = 0; i < parsed.length; i++) {
+    const item = parsed[i];
+    const cls = item.className || '미지정';
+    if (!byClass[cls]) byClass[cls] = [];
+    byClass[cls].push(toRow(item));
+  }
+  const classKeys = Object.keys(byClass);
+  for (let c = 0; c < classKeys.length; c++) {
+    const cls = classKeys[c];
+    writeSortedGradeSheet('성적_' + sanitizeSheetTabName(cls), headers, byClass[cls]);
+  }
 }
 
 function hashCharacterPin(charKey, pin4) {
@@ -534,14 +738,15 @@ function doGet(e) {
       const bank = readPrivateBankFromSheet();
       return jsonResponse({
         ok: true,
-        version: '3.1',
+        version: '3.2',
         accessCodeEnabled: true,
         hasPrivateBank: Boolean(bank),
         leaderboardEnabled: true,
         realtimeEnabled: true,
         pvpEnabled: true,
         characterSaveEnabled: true,
-        message: 'Science 5-2 Exam API v3.1 is running.',
+        classGradeSheetsEnabled: true,
+        message: 'Science 5-2 Exam API v3.2 is running.',
       });
     }
 
@@ -731,6 +936,10 @@ function doPost(e) {
           );
         } catch (err) {}
       }
+
+      try {
+        rebuildClassGradeSheets();
+      } catch (err) {}
 
       return jsonResponse({ ok: true, submissionId: submissionId, submittedAt: now });
     }
@@ -1187,10 +1396,21 @@ function doPost(e) {
               body.gradingStatus || '교사채점완료',
             ],
           ]);
+          try {
+            rebuildClassGradeSheets();
+          } catch (err) {}
           return jsonResponse({ ok: true });
         }
       }
       return jsonResponse({ ok: false, error: '해당 제출 ID를 찾을 수 없습니다.' });
+    }
+
+    if (action === 'rebuild_class_sheets') {
+      if (!isValidTeacherPin(body.teacherPin)) {
+        return jsonResponse({ ok: false, error: '교사 비밀번호가 올바르지 않습니다.' });
+      }
+      rebuildClassGradeSheets();
+      return jsonResponse({ ok: true, message: '반별성적표 및 학급별 성적 시트를 재정렬했습니다.' });
     }
 
     return jsonResponse({ ok: false, error: '알 수 없는 요청입니다.' });
