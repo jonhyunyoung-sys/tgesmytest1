@@ -206,9 +206,9 @@ export function LoadHeroModal({
           <div className="animate-game-pop relative z-10 mt-4 rounded-2xl border-2 border-emerald-400/70 bg-slate-950/90 p-4">
             <div className="flex items-center gap-3">
               <div
-                className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${cls.accentGradient} p-1`}
+                className={`pixel-sprite-box flex h-16 w-16 shrink-0 items-center justify-center bg-gradient-to-br ${cls.accentGradient} p-1`}
               >
-                <img src={cls.image} alt={cls.name} className="h-14 w-auto object-contain" />
+                <img src={cls.image} alt={cls.name} className="pixel-art h-14 w-auto object-contain" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">

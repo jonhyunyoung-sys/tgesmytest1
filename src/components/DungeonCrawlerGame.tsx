@@ -195,6 +195,11 @@ export function DungeonCrawlerGame({
     key: number;
     style: 'slash' | 'skill' | 'bomb' | 'heal';
   } | null>(null);
+  const [arenaShaking, setArenaShaking] = useState(false);
+  const [screenFlash, setScreenFlash] = useState<{
+    key: number;
+    tone: 'crit' | 'skill' | 'danger' | 'heal';
+  } | null>(null);
   const [floatingNums, setFloatingNums] = useState<FloatingNumber[]>([]);
   const [levelUpFlash, setLevelUpFlash] = useState(0);
   const [battleBanner, setBattleBanner] = useState<{
@@ -237,6 +242,18 @@ export function DungeonCrawlerGame({
     const t = window.setTimeout(() => setSlashVfx(null), 480);
     return () => window.clearTimeout(t);
   }, [slashVfx]);
+
+  useEffect(() => {
+    if (!arenaShaking) return;
+    const t = window.setTimeout(() => setArenaShaking(false), 280);
+    return () => window.clearTimeout(t);
+  }, [arenaShaking]);
+
+  useEffect(() => {
+    if (!screenFlash) return;
+    const t = window.setTimeout(() => setScreenFlash(null), 280);
+    return () => window.clearTimeout(t);
+  }, [screenFlash]);
 
   const progressRatio = questions.length > 0 ? nextQuestionIdx / questions.length : 0;
   const dungeonScore = useMemo(() => computeDungeonScore(dungeon), [dungeon]);
@@ -296,6 +313,14 @@ export function DungeonCrawlerGame({
     setSlashVfx({ key: Date.now() + Math.random(), style });
   };
 
+  const triggerImpactJuice = (
+    tone: 'crit' | 'skill' | 'danger' | 'heal',
+    shake = true
+  ) => {
+    if (shake) setArenaShaking(true);
+    setScreenFlash({ key: Date.now() + Math.random(), tone });
+  };
+
   const showBanner = (
     text: string,
     tone: 'hit' | 'skill' | 'heal' | 'danger' | 'loot' = 'hit'
@@ -322,22 +347,23 @@ export function DungeonCrawlerGame({
       <div className="fixed inset-0 z-30 flex flex-col overflow-y-auto bg-slate-950 p-3 text-white select-none sm:p-5">
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <img
-            src="images/game/bg_unit3_fire.webp"
+            src="images/dungeon/bg_lava_pixel.png"
             alt=""
-            className="h-full w-full scale-105 object-cover opacity-28 blur-[2px]"
+            className="pixel-art h-full w-full object-cover opacity-38"
           />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_68%_45%,rgba(245,158,11,0.18),transparent_48%),linear-gradient(135deg,rgba(2,6,23,0.95),rgba(30,27,75,0.88),rgba(69,10,10,0.88))]" />
+          <div className="pixel-scanlines absolute inset-0 opacity-60" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_68%_45%,rgba(245,158,11,0.16),transparent_48%),linear-gradient(135deg,rgba(2,6,23,0.92),rgba(30,27,75,0.85),rgba(69,10,10,0.84))]" />
         </div>
 
         <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center">
           {/* Top Banner */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/15 px-3 py-0.5 text-[11px] font-black text-amber-200">
+              <span className="inline-flex items-center gap-1.5 rounded border border-amber-300/60 bg-amber-400/15 px-3 py-0.5 text-[11px] font-black text-amber-200">
                 <Swords className="h-3.5 w-3.5" />
-                GAME #2 · 사이언스 던전크롤 RPG
+                GAME #2 · 16-BIT PIXEL DUNGEON RPG
               </span>
-              <h1 className="font-arcade mt-1 text-2xl tracking-wide text-white sm:text-3xl">
+              <h1 className="font-pixel pixel-text-shadow mt-1 text-2xl tracking-wide text-white sm:text-3xl">
                 영웅의 전당 — 던전에 입장할 직업을 고르세요
               </h1>
             </div>
@@ -380,24 +406,24 @@ export function DungeonCrawlerGame({
                       gameSound.playSelect();
                       setPreviewClass(cls.id);
                     }}
-                    className={`arcade-btn-3d group relative flex items-center gap-3 overflow-hidden rounded-2xl border-2 p-2.5 text-left transition sm:p-3 ${
+                    className={`arcade-btn-3d pixel-panel group relative flex items-center gap-3 overflow-hidden border-2 p-2.5 text-left transition sm:p-3 ${
                       isSelected
-                        ? 'border-amber-300 bg-slate-900/95 shadow-[0_0_24px_rgba(251,191,36,0.3)] ring-2 ring-amber-400/50'
-                        : 'border-white/15 bg-slate-900/70 opacity-80 hover:border-white/35 hover:opacity-100'
+                        ? 'border-amber-300 bg-slate-900/95 ring-2 ring-amber-400/50'
+                        : 'border-white/20 bg-slate-900/75 opacity-85 hover:border-white/45 hover:opacity-100'
                     }`}
                   >
                     <div
-                      className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-300/35 bg-[#0b1020] shadow-inner`}
+                      className={`pixel-sprite-box relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-amber-300/55 bg-[#090d1a]`}
                     >
                       <img
                         src={cls.image}
                         alt={cls.name}
-                        className="h-full w-full object-cover transition group-hover:scale-105"
+                        className="pixel-art h-full w-full object-cover transition group-hover:scale-105"
                       />
                       <img
                         src={cls.badgeIcon}
                         alt=""
-                        className="absolute right-0.5 bottom-0.5 h-5 w-5 rounded-full bg-slate-950/90 p-0.5 object-contain"
+                        className="pixel-art absolute right-0.5 bottom-0.5 h-5 w-5 border border-black bg-slate-950/95 p-0.5 object-contain"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -427,13 +453,13 @@ export function DungeonCrawlerGame({
             </div>
 
             {/* RIGHT: Live Hero Spotlight Card */}
-            <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-amber-300/45 bg-slate-900/90 p-5 shadow-2xl backdrop-blur-md lg:col-span-7">
-              <OrnateFrameOverlay opacityClass="opacity-35" />
+            <div className="pixel-panel relative flex flex-col justify-between overflow-hidden border-2 border-amber-300/60 bg-slate-900/92 p-5 backdrop-blur-md lg:col-span-7">
+              <OrnateFrameOverlay opacityClass="opacity-85" />
 
               <div className="relative z-10 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
                 {/* Pedestal Illustration */}
                 <div
-                  className={`relative flex h-56 flex-col items-center justify-center overflow-hidden rounded-2xl border border-amber-300/40 bg-[#0b1020] p-3 shadow-xl sm:col-span-5 sm:h-64`}
+                  className={`pixel-sprite-box relative flex h-56 flex-col items-center justify-center overflow-hidden border-2 border-amber-300/60 bg-[#090d1a] p-3 sm:col-span-5 sm:h-64`}
                 >
                   <div
                     className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-25 ${spotlight.accentGradient}`}
@@ -441,12 +467,12 @@ export function DungeonCrawlerGame({
                   <img
                     src={spotlight.badgeIcon}
                     alt=""
-                    className="absolute top-3 left-3 z-20 h-9 w-9 rounded-xl border border-white/20 bg-slate-950/85 p-1 object-contain shadow"
+                    className="pixel-art absolute top-3 left-3 z-20 h-9 w-9 border border-white/30 bg-slate-950/90 p-1 object-contain"
                   />
                   <img
                     src={spotlight.image}
                     alt={spotlight.name}
-                    className="animate-arcade-bob relative z-10 h-44 w-44 rounded-2xl object-cover drop-shadow-[0_18px_22px_rgba(0,0,0,0.75)] sm:h-48 sm:w-48"
+                    className="animate-pixel-bob pixel-art relative z-10 h-44 w-44 object-cover drop-shadow-[4px_6px_0_rgba(0,0,0,0.85)] sm:h-48 sm:w-48"
                   />
                 </div>
 
@@ -520,7 +546,7 @@ export function DungeonCrawlerGame({
                         <img
                           src={spotlight.skillIcon}
                           alt={spotlight.skillName}
-                          className="h-14 w-14 shrink-0 rounded-xl border-2 border-amber-300/75 object-cover shadow-lg"
+                          className="pixel-art h-14 w-14 shrink-0 border-2 border-amber-300/85 bg-slate-950 object-cover shadow-[3px_3px_0_#000]"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -555,7 +581,7 @@ export function DungeonCrawlerGame({
                             <img
                               src={spotlight.secondarySkill.icon}
                               alt={spotlight.secondarySkill.name}
-                              className="h-6 w-6 rounded-md object-contain"
+                              className="pixel-art h-6 w-6 object-contain"
                             />
                             <p className="text-[11px] font-black text-cyan-200">
                               2스킬 · {spotlight.secondarySkill.name}
@@ -833,6 +859,7 @@ export function DungeonCrawlerGame({
       scheduleTimeout(() => {
         triggerMonsterAnim('lunge');
         triggerHeroAnim('hit');
+        triggerImpactJuice('danger');
         spawnFloat('hero', `-${totalCounterDmg}`, 'dmg');
       }, 220);
       counterLog = `${remainingAlive.length > 1 ? `생존 적 ${remainingAlive.length}체 협공 반격` : `${remainingAlive[0].name} 반격`}! HP -${totalCounterDmg}`;
@@ -885,6 +912,7 @@ export function DungeonCrawlerGame({
     if (useSkill && cls.id === 'alchemist') {
       gameSound.playShieldActivate();
       triggerSlash('heal');
+      triggerImpactJuice('heal', false);
       const alchHeal = 38 + (promoDef?.healBonus ?? 0);
       const healedHp = Math.min(dungeon.maxHp, dungeon.hp + alchHeal);
       const next = applyTurnTick(
@@ -1020,8 +1048,13 @@ export function DungeonCrawlerGame({
       spawnFloat('monster', `${isCrit ? 'CRIT! ' : ''}-${hit.val}`, isCrit ? 'crit' : 'dmg');
     }
 
-    if (useSkill) gameSound.playCriticalHit();
-    else gameSound.playThemeActionSuccess('rocket', isCrit ? 4 : 2);
+    if (useSkill) {
+      gameSound.playCriticalHit();
+      triggerImpactJuice('skill');
+    } else {
+      gameSound.playThemeActionSuccess('rocket', isCrit ? 4 : 2);
+      if (isCrit) triggerImpactJuice('crit');
+    }
 
     finalizeCombatExchange(
       nextMonsters,
@@ -1045,6 +1078,7 @@ export function DungeonCrawlerGame({
     triggerHeroAnim('lunge');
     triggerMonsterAnim('hit');
     triggerSlash(cls.id === 'alchemist' ? 'heal' : 'skill');
+    triggerImpactJuice('skill');
     gameSound.playCriticalHit();
 
     const weakMult = dungeon.debuff?.kind === 'weak' ? 0.7 : 1;
@@ -1266,6 +1300,7 @@ export function DungeonCrawlerGame({
     triggerHeroAnim('lunge');
     triggerMonsterAnim('hit');
     triggerSlash('skill');
+    triggerImpactJuice('crit');
     gameSound.playCriticalHit();
     spawnFloat('monster', '전원 압도 돌파!', 'crit');
 
@@ -1800,6 +1835,7 @@ export function DungeonCrawlerGame({
       gameSound.playCriticalHit();
       triggerMonsterAnim('hit');
       triggerSlash('bomb');
+      triggerImpactJuice('crit');
       spawnFloat('monster', cEff.floatText, 'crit');
       const nextMonsters = roomMonsters.map((m) => {
         if (m.hp <= 0) return m;
@@ -1959,13 +1995,14 @@ export function DungeonCrawlerGame({
       className="fixed inset-0 z-30 flex h-dvh w-screen flex-col overflow-hidden bg-slate-950 text-white select-none"
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* === LAYERED BIOME BACKDROP === */}
+      {/* === LAYERED 16-BIT PIXEL BIOME BACKDROP === */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <img
           src={biome.backdropImage}
           alt={biome.name}
-          className="animate-parallax-drift h-full w-full object-cover opacity-32 blur-[1.5px]"
+          className="pixel-art h-full w-full object-cover opacity-38"
         />
+        <div className="pixel-scanlines absolute inset-0 opacity-65" />
         <div
           className={`absolute inset-0 bg-gradient-to-br transition-all duration-700 ${biome.gradientOverlay}`}
         />
@@ -1992,21 +2029,21 @@ export function DungeonCrawlerGame({
       {/* === A. LARGE TOP RPG HUD BAR === */}
       <header className="relative z-20 shrink-0 border-b-2 border-amber-300/20 bg-slate-950/95 px-4 py-2.5 shadow-lg backdrop-blur-md md:px-6 sm:py-3">
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3">
-          {/* Left: Larger Hero Portrait Medallion + Thicker HP & EXP */}
+          {/* Left: Larger Pixel Hero Portrait Medallion + Segmented HP & EXP */}
           <div className="flex items-center gap-3">
             <div
               onClick={onSecretLogoTap}
-              className={`relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-300 bg-[#0b1020] shadow-xl sm:h-16 sm:w-16`}
+              className={`pixel-sprite-box relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-amber-300 bg-[#090d1a] sm:h-16 sm:w-16`}
             >
-              <img src={cls.image} alt={cls.name} className="h-full w-full object-cover" />
-              <span className="absolute right-0.5 bottom-0.5 rounded-lg border border-amber-200 bg-amber-400 px-1.5 py-0 font-mono text-[11px] font-black text-slate-950 shadow">
+              <img src={cls.image} alt={cls.name} className="pixel-art h-full w-full object-cover" />
+              <span className="font-pixel absolute right-0.5 bottom-0.5 border border-black bg-amber-400 px-1.5 py-0 text-[10px] font-black text-slate-950">
                 Lv.{dungeon.level}
               </span>
             </div>
 
             <div className="w-44 sm:w-56">
               <div className="flex items-center justify-between gap-1 text-xs font-black sm:text-sm">
-                <span className="truncate text-white">{effectiveClassTitle}</span>
+                <span className="font-pixel truncate text-white">{effectiveClassTitle}</span>
                 <span
                   className={`shrink-0 font-mono ${
                     hpPct <= 30 ? 'animate-pulse text-rose-400' : 'text-rose-200'
@@ -2015,9 +2052,9 @@ export function DungeonCrawlerGame({
                   {dungeon.hp}/{dungeon.maxHp}
                 </span>
               </div>
-              <div className="game-hp-track mt-1 h-3.5 rounded-full">
+              <div className="pixel-hp-track mt-1 h-4">
                 <div
-                  className={`game-hp-fill h-full rounded-full transition-all duration-300 ${
+                  className={`pixel-hp-fill h-full transition-all duration-300 ${
                     hpPct <= 30
                       ? 'animate-pulse bg-gradient-to-r from-red-600 to-rose-400'
                       : 'bg-gradient-to-r from-rose-500 to-pink-400'
@@ -2026,9 +2063,9 @@ export function DungeonCrawlerGame({
                 />
               </div>
               <div className="mt-1 flex items-center gap-2">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+                <div className="pixel-hp-track h-2.5 flex-1">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
+                    className="pixel-hp-fill h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
                     style={{ width: `${expPct}%` }}
                   />
                 </div>
@@ -2192,26 +2229,45 @@ export function DungeonCrawlerGame({
       {/* === B. FULL-WIDTH CINEMATIC DUNGEON ARENA === */}
       <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-2.5 p-2.5 md:p-3.5">
         <section
-          className={`relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden rounded-3xl border-2 bg-slate-950/80 shadow-2xl backdrop-blur-sm ${
+          className={`pixel-panel relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden border-2 bg-slate-950/85 ${
+            arenaShaking ? 'animate-pixel-shake' : ''
+          } ${
             isBossCombat
-              ? 'animate-boss-pulse border-rose-400/80'
+              ? 'animate-boss-pulse border-rose-400/90'
               : isFever
-                ? 'animate-fever-rim border-amber-300/75'
-                : 'border-amber-300/30'
+                ? 'animate-fever-rim border-amber-300/85'
+                : 'border-amber-300/50'
           }`}
         >
-          {/* Biome Atmosphere + Flickering Torch Glows + Ornate Kenney Border */}
+          {/* Biome Pixel Backdrop + Scanlines + Stepped Torches + Pixel Corner Frame */}
           <img
             src={biome.backdropImage}
             alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+            className="pixel-art pointer-events-none absolute inset-0 h-full w-full object-cover opacity-32"
           />
-          <div className="animate-dungeon-torch-flicker pointer-events-none absolute -top-10 -left-10 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(251,146,60,0.28),transparent_70%)]" />
-          <div className="animate-dungeon-torch-flicker pointer-events-none absolute -top-10 -right-10 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.24),transparent_70%)]" />
-          <OrnateFrameOverlay opacityClass="opacity-35" />
+          <div className="pixel-scanlines pointer-events-none absolute inset-0 opacity-50" />
+          <div className="animate-pixel-torch pointer-events-none absolute top-4 left-4 h-24 w-24 border-2 border-amber-400/20 bg-amber-500/15" />
+          <div className="animate-pixel-torch pointer-events-none absolute top-4 right-4 h-24 w-24 border-2 border-orange-400/20 bg-orange-500/15" />
+          <OrnateFrameOverlay opacityClass="opacity-85" />
 
-          {/* Perspective Stone Dungeon Floor Strip */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(to_bottom,transparent,rgba(2,6,23,0.92)),repeating-linear-gradient(90deg,rgba(255,255,255,0.04)_0_48px,rgba(0,0,0,0.25)_48px_96px)]" />
+          {/* Screen Hit/Skill/Danger Pixel Flash Overlay */}
+          {screenFlash && (
+            <div
+              key={screenFlash.key}
+              className={`animate-pixel-flash pointer-events-none absolute inset-0 z-40 ${
+                screenFlash.tone === 'danger'
+                  ? 'bg-rose-600/45'
+                  : screenFlash.tone === 'heal'
+                    ? 'bg-emerald-400/30'
+                    : screenFlash.tone === 'skill'
+                      ? 'bg-cyan-300/30'
+                      : 'bg-white/40'
+              }`}
+            />
+          )}
+
+          {/* Perspective Pixel Dungeon Tile Floor */}
+          <div className="pixel-floor-tiles pointer-events-none absolute inset-x-0 bottom-0 h-28" />
 
           {/* Top Arena Status Pills & Boss Ribbon */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
@@ -2292,33 +2348,26 @@ export function DungeonCrawlerGame({
 
           {/* === ARENA DUEL / ROOM STAGE === */}
           <div className="relative z-10 grid flex-1 grid-cols-12 items-center gap-2 px-4 py-2 sm:px-8">
-            {/* LEFT (4 cols): COOL FRAMED RPG HERO */}
+            {/* LEFT (4 cols): PIXEL RPG HERO */}
             <div className="relative col-span-4 flex flex-col items-center justify-end">
-              {/* Level Up Ring + Kenney Particle Burst */}
+              {/* Pixel Level Up Burst */}
               {levelUpFlash > 0 && (
-                <div key={`lvl-${levelUpFlash}`} className="pointer-events-none absolute top-1/2 left-1/2 z-30">
-                  <div className="animate-dungeon-levelup-ring h-40 w-40 rounded-full border-4 border-amber-300/80 shadow-[0_0_30px_rgba(251,191,36,0.7)]" />
-                  <img
-                    src="images/kenney/v2/vfx_light.png"
-                    alt=""
-                    className="vfx-screen animate-vfx-burst absolute top-0 left-0 h-44 w-44 object-contain"
-                  />
-                  <img
-                    src="images/kenney/v2/vfx_star.png"
-                    alt=""
-                    className="vfx-screen animate-vfx-burst absolute top-0 left-0 h-32 w-32 object-contain"
-                  />
+                <div
+                  key={`lvl-${levelUpFlash}`}
+                  className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2"
+                >
+                  <GameVfxBurst kind="loot" />
                 </div>
               )}
 
-              {/* Floating Numbers over Hero */}
+              {/* Floating Pixel Numbers over Hero */}
               <div className="pointer-events-none absolute -top-4 left-1/2 z-30">
                 {floatingNums
                   .filter((f) => f.target === 'hero')
                   .map((f) => (
                     <span
                       key={f.id}
-                      className={`animate-dungeon-dmg-float font-arcade absolute left-0 whitespace-nowrap text-xl drop-shadow-[0_3px_6px_rgba(0,0,0,0.95)] sm:text-2xl ${
+                      className={`animate-pixel-dmg-float font-pixel pixel-text-shadow absolute left-0 whitespace-nowrap text-xl sm:text-2xl ${
                         f.tone === 'heal'
                           ? 'text-emerald-300'
                           : f.tone === 'gold'
@@ -2339,43 +2388,36 @@ export function DungeonCrawlerGame({
                 key={`hero-wrap-${heroAnimKey}`}
                 className={`relative flex flex-col items-center ${
                   heroAnim === 'lunge'
-                    ? 'animate-dungeon-hero-lunge'
+                    ? 'animate-pixel-hero-lunge'
                     : heroAnim === 'hit'
-                      ? 'animate-game-shake'
+                      ? 'animate-pixel-hit'
                       : ''
                 }`}
               >
                 {dungeon.shieldBuffTurns > 0 && (
-                  <div className="pointer-events-none absolute -inset-3 rounded-full border-2 border-cyan-300/65 bg-cyan-400/10 shadow-[0_0_24px_rgba(56,189,248,0.35)]" />
+                  <div className="pointer-events-none absolute -inset-2 border-4 border-cyan-300/80 bg-cyan-400/10 shadow-[0_0_0_2px_#000]" />
                 )}
-                {heroAnim === 'hit' && (
-                  <div className="animate-hit-flash pointer-events-none absolute inset-0 rounded-full bg-rose-500/45" />
-                )}
-                <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/75 bg-[#0b1020] shadow-[0_20px_40px_rgba(0,0,0,0.85)]">
-                  <div
-                    className={`pointer-events-none absolute -inset-2 rounded-full bg-gradient-to-br opacity-25 blur-md ${cls.accentGradient}`}
-                  />
+                <div className="pixel-sprite-box relative overflow-hidden border-2 border-amber-300 bg-[#090d1a]">
                   <img
                     src={cls.image}
                     alt={cls.name}
-                    className="animate-arcade-bob relative z-10 h-32 w-32 object-cover sm:h-40 sm:w-40 lg:h-48 lg:w-48"
+                    className="animate-pixel-bob pixel-art relative z-10 h-32 w-32 object-cover sm:h-40 sm:w-40 lg:h-48 lg:w-48"
                   />
-                  <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_24px_rgba(2,6,23,0.8)]" />
                 </div>
               </div>
 
-              {/* Ground Elliptical Shadow */}
-              <div className="-mt-2 h-4 w-32 rounded-full bg-black/70 blur-[4px] sm:w-40" />
+              {/* Ground Pixel Shadow */}
+              <div className="-mt-1 h-3 w-28 bg-black/80 sm:w-36" />
 
               {/* Underfoot Hero Stat Plate */}
-              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/15 bg-slate-900/90 px-3 py-1 font-mono text-xs font-black shadow-lg">
+              <div className="pixel-panel mt-1.5 flex items-center gap-2 border border-white/25 bg-slate-950/95 px-3 py-1 font-mono text-xs font-black">
                 <span className="inline-flex items-center gap-1 text-amber-300">
-                  <img src="images/kenney/rpg_sword.png" alt="" className="h-3.5 w-3.5 object-contain" />
+                  <img src="images/kenney/rpg_sword.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
                   ATK {dungeon.atk}
                 </span>
                 <span className="text-slate-600">|</span>
                 <span className="inline-flex items-center gap-1 text-sky-300">
-                  <img src="images/kenney/icon_shield.png" alt="" className="h-3.5 w-3.5 object-contain" />
+                  <img src="images/kenney/icon_shield.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
                   DEF {dungeon.def}
                 </span>
                 <span className="text-slate-600">|</span>
@@ -2406,14 +2448,14 @@ export function DungeonCrawlerGame({
 
             {/* RIGHT (7 cols): SINGLE OR MULTI-ENEMY OR ROOM ENCOUNTER */}
             <div className="relative col-span-7 flex flex-col items-center justify-end">
-              {/* Floating Numbers over Monster */}
+              {/* Floating Pixel Numbers over Monster */}
               <div className="pointer-events-none absolute -top-2 left-1/2 z-30">
                 {floatingNums
                   .filter((f) => f.target === 'monster')
                   .map((f) => (
                     <span
                       key={f.id}
-                      className={`animate-dungeon-dmg-float font-arcade absolute left-0 whitespace-nowrap drop-shadow-[0_3px_6px_rgba(0,0,0,0.95)] ${
+                      className={`animate-pixel-dmg-float font-pixel pixel-text-shadow absolute left-0 whitespace-nowrap ${
                         f.tone === 'crit'
                           ? 'text-2xl text-amber-300 sm:text-3xl'
                           : f.tone === 'gold'
@@ -2457,53 +2499,53 @@ export function DungeonCrawlerGame({
                           type="button"
                           disabled={!alive}
                           onClick={() => alive && setTargetIdx(i)}
-                          className={`group relative flex flex-col items-center rounded-2xl border-2 p-2 text-center transition ${
+                          className={`pixel-panel group relative flex flex-col items-center border-2 p-2 text-center transition ${
                             !alive
-                              ? 'border-white/10 bg-slate-950/40 opacity-40 grayscale'
+                              ? 'border-white/15 bg-slate-950/50 opacity-40 grayscale'
                               : isTarget
-                                ? 'scale-[1.03] border-amber-300 bg-slate-900/95 shadow-[0_0_24px_rgba(251,191,36,0.35)] ring-2 ring-amber-400/50'
-                                : 'border-rose-400/40 bg-slate-950/80 hover:border-amber-200/75 hover:bg-slate-900/90'
+                                ? 'scale-[1.03] border-amber-300 bg-slate-900/95 ring-2 ring-amber-400/60'
+                                : 'border-rose-400/50 bg-slate-950/85 hover:border-amber-200/80 hover:bg-slate-900/90'
                           }`}
                         >
                           {isTarget && (
-                            <span className="absolute -top-2.5 z-20 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 shadow">
+                            <span className="font-pixel absolute -top-2.5 z-20 border border-black bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
                               🎯 타겟
                             </span>
                           )}
                           {!alive && (
-                            <span className="absolute top-1/2 z-20 -translate-y-1/2 rounded-full bg-slate-950/90 px-2.5 py-1 text-xs font-black text-slate-300">
+                            <span className="font-pixel absolute top-1/2 z-20 -translate-y-1/2 border border-white/20 bg-slate-950/95 px-2.5 py-1 text-xs font-black text-slate-300">
                               💀 격파
                             </span>
                           )}
                           {m.stunnedTurns > 0 && alive && (
-                            <span className="absolute top-1.5 right-1.5 z-20 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                            <span className="font-pixel absolute top-1.5 right-1.5 z-20 border border-black bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
                               💫 기절
                             </span>
                           )}
                           <div
                             key={isTarget ? `mon-${monsterAnimKey}` : `idle-${i}`}
-                            className={`relative mt-1 overflow-hidden rounded-2xl border bg-[#0b1020] ${
+                            className={`pixel-sprite-box relative mt-1 overflow-hidden border bg-[#090d1a] ${
                               isTarget && monsterAnim === 'hit'
-                                ? 'animate-dungeon-enemy-hit'
+                                ? 'animate-pixel-hit'
                                 : isTarget && monsterAnim === 'lunge'
-                                  ? 'animate-dungeon-enemy-lunge'
+                                  ? 'animate-pixel-enemy-lunge'
                                   : alive
-                                    ? 'animate-arcade-bob'
+                                    ? 'animate-pixel-bob'
                                     : ''
                             } ${
                               roomMonsters.length === 3
                                 ? 'h-24 w-24 sm:h-28 sm:w-28'
                                 : 'h-28 w-28 sm:h-36 sm:w-36'
-                            } ${isTarget ? 'border-amber-300/80' : 'border-white/15'}`}
+                            } ${isTarget ? 'border-amber-300' : 'border-white/25'}`}
                           >
-                            <img src={m.image} alt={m.name} className="h-full w-full object-cover" />
+                            <img src={m.image} alt={m.name} className="pixel-art h-full w-full object-cover" />
                           </div>
-                          <p className="font-arcade mt-1.5 w-full truncate text-xs text-white sm:text-sm">
+                          <p className="font-pixel mt-1.5 w-full truncate text-xs text-white sm:text-sm">
                             {m.name}
                           </p>
-                          <div className="game-hp-track mt-1 h-2 w-full rounded-full">
+                          <div className="pixel-hp-track mt-1 h-2.5 w-full">
                             <div
-                              className="game-hp-fill h-full rounded-full bg-gradient-to-r from-rose-600 to-orange-400 transition-all duration-300"
+                              className="pixel-hp-fill h-full bg-gradient-to-r from-rose-600 to-orange-400 transition-all duration-300"
                               style={{ width: `${mHpPct}%` }}
                             />
                           </div>
@@ -2559,69 +2601,60 @@ export function DungeonCrawlerGame({
                     )}
                   </div>
 
-                  {/* Monster RPG Artwork Stage */}
+                  {/* Monster Pixel Artwork Stage */}
                   <div
                     key={`mon-${monsterAnimKey}`}
                     className={`relative my-1 flex items-center justify-center ${
                       monsterAnim === 'hit'
-                        ? 'animate-dungeon-enemy-hit'
+                        ? 'animate-pixel-hit'
                         : monsterAnim === 'lunge'
-                          ? 'animate-dungeon-enemy-lunge'
-                          : 'animate-arcade-bob'
+                          ? 'animate-pixel-enemy-lunge'
+                          : 'animate-pixel-bob'
                     }`}
                   >
-                    {/* Elemental Boss / Monster Aura Ring */}
                     <div
-                      className={`pointer-events-none absolute -inset-3 rounded-full blur-md transition-all ${
+                      className={`pixel-sprite-box relative overflow-hidden border-2 bg-[#090d1a] ${
                         monster.isBoss
-                          ? 'animate-pulse bg-[radial-gradient(circle,rgba(244,63,94,0.55),rgba(245,158,11,0.28),transparent_72%)]'
-                          : 'bg-[radial-gradient(circle,rgba(168,85,247,0.35),rgba(244,63,94,0.22),transparent_72%)]'
-                      }`}
-                    />
-                    <div
-                      className={`relative overflow-hidden rounded-3xl border-2 bg-[#0b1020] shadow-[0_20px_40px_rgba(0,0,0,0.85)] ${
-                        monster.isBoss
-                          ? 'h-40 w-40 border-amber-300 ring-2 ring-rose-500/75 sm:h-48 sm:w-48 lg:h-52 lg:w-52'
-                          : 'h-36 w-36 border-rose-400/70 sm:h-44 sm:w-44 lg:h-48 lg:w-48'
+                          ? 'h-40 w-40 border-amber-300 ring-2 ring-rose-500/80 sm:h-48 sm:w-48 lg:h-52 lg:w-52'
+                          : 'h-36 w-36 border-rose-400/85 sm:h-44 sm:w-44 lg:h-48 lg:w-48'
                       }`}
                     >
                       <img
                         src={monster.image}
                         alt={monster.name}
-                        className="h-full w-full object-cover"
+                        className="pixel-art h-full w-full object-cover"
                       />
-                      <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_24px_rgba(2,6,23,0.85)]" />
                     </div>
                     <img
                       src={monster.isBoss ? 'images/kenney/icon_crown.png' : 'images/kenney/rpg_skull.png'}
                       alt=""
-                      className={`absolute -bottom-2 -left-2 z-10 rounded-full border border-white/30 bg-slate-950/95 p-1.5 object-contain shadow-lg ${
-                        monster.isBoss ? 'h-9 w-9 border-amber-300/80' : 'h-8 w-8'
+                      className={`pixel-art absolute -bottom-2 -left-2 z-10 border-2 border-black bg-slate-950/95 p-1 object-contain ${
+                        monster.isBoss ? 'h-9 w-9 border-amber-300' : 'h-8 w-8'
                       }`}
                     />
                     {monster.traitLabel && (
-                      <span className="absolute -top-2 right-0 z-10 rounded-full border border-purple-300/70 bg-purple-950/95 px-2.5 py-0.5 text-[10px] font-black text-purple-100 shadow-lg">
+                      <span className="font-pixel absolute -top-2 right-0 z-10 border border-purple-300 bg-purple-950/95 px-2.5 py-0.5 text-[10px] font-black text-purple-100">
                         {monster.traitLabel.split(' (')[0]}
                       </span>
                     )}
                   </div>
 
-                  {/* Ground Shadow */}
-                  <div className="mt-0.5 h-4 w-36 rounded-full bg-black/70 blur-[4px] sm:w-44" />
+                  {/* Ground Pixel Shadow */}
+                  <div className="mt-0.5 h-3 w-32 bg-black/80 sm:w-40" />
 
-                  {/* Monster Name + RPG HP Bar */}
-                  <div className="mt-1 w-full rounded-2xl border border-white/15 bg-slate-950/85 px-3 py-2 shadow-xl">
+                  {/* Monster Name + Pixel RPG HP Bar */}
+                  <div className="pixel-panel mt-1.5 w-full border border-white/25 bg-slate-950/90 px-3 py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-arcade truncate text-sm text-white sm:text-base">
+                      <h3 className="font-pixel truncate text-sm text-white sm:text-base">
                         {monster.name}
                       </h3>
                       <span className="shrink-0 font-mono text-[11px] font-black text-amber-300">
                         ATK {monster.atk}
                       </span>
                     </div>
-                    <div className="game-hp-track mt-1 h-2.5 rounded-full">
+                    <div className="pixel-hp-track mt-1 h-3">
                       <div
-                        className="game-hp-fill h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-orange-400 transition-all duration-300"
+                        className="pixel-hp-fill h-full bg-gradient-to-r from-rose-600 via-red-500 to-orange-400 transition-all duration-300"
                         style={{
                           width: `${Math.max(0, Math.round((monster.hp / monster.maxHp) * 100))}%`,
                         }}
@@ -2815,9 +2848,9 @@ export function DungeonCrawlerGame({
                     className="arcade-btn-3d relative flex h-14 flex-1 items-center gap-2 rounded-xl border border-white/20 bg-slate-800/95 px-2 text-left hover:border-cyan-300/80 disabled:opacity-40 sm:h-16"
                   >
                     <img
-                      src={def.textbookImage}
+                      src={def.image}
                       alt={def.name}
-                      className="h-10 w-10 shrink-0 rounded-lg border border-white/15 object-cover"
+                      className="pixel-art h-10 w-10 shrink-0 border border-white/20 bg-slate-950 p-1 object-contain"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11px] font-black text-white">{def.name}</p>
@@ -2903,7 +2936,7 @@ export function DungeonCrawlerGame({
                     <img
                       src="images/dungeon/skill_normal_attack.png"
                       alt="일반 공격"
-                      className="h-12 w-12 rounded-xl border-2 border-amber-200/75 object-cover shadow-md transition group-hover:scale-105 sm:h-14 sm:w-14"
+                      className="pixel-art h-12 w-12 border-2 border-amber-200/85 bg-slate-950 object-cover shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14"
                     />
                     <span className="absolute -top-1.5 -right-1.5 rounded-full border border-cyan-300 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-200 shadow">
                       ⚡1
@@ -2940,7 +2973,7 @@ export function DungeonCrawlerGame({
                     <img
                       src={cls.skillIcon}
                       alt={cls.skillName}
-                      className="h-12 w-12 rounded-xl border-2 border-amber-200/85 object-cover shadow-md transition group-hover:scale-105 sm:h-14 sm:w-14"
+                      className="pixel-art h-12 w-12 border-2 border-amber-200/90 bg-slate-950 object-cover shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14"
                     />
                     <span
                       className={`absolute -top-1.5 -right-1.5 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-black shadow ${
@@ -2983,11 +3016,11 @@ export function DungeonCrawlerGame({
                       : 'opacity-75'
                   }`}
                 >
-                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-fuchsia-200/80 bg-slate-950/90 shadow-md transition group-hover:scale-105 sm:h-12 sm:w-12">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center border-2 border-fuchsia-200/85 bg-slate-950 shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-12 sm:w-12">
                     <img
                       src={cls.secondarySkill.icon}
                       alt={cls.secondarySkill.name}
-                      className="h-8 w-8 object-contain sm:h-9 sm:w-9"
+                      className="pixel-art h-8 w-8 object-contain sm:h-9 sm:w-9"
                     />
                     <span className="absolute -top-1.5 -right-1.5 rounded-full border border-fuchsia-300 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-black text-fuchsia-200 shadow">
                       ⚡{cls.secondarySkill.cost}
@@ -3017,11 +3050,11 @@ export function DungeonCrawlerGame({
                   onClick={() => setBagOpen(true)}
                   className="arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-cyan-950 bg-gradient-to-br from-cyan-700/60 to-sky-900/75 px-3 py-2.5 text-left text-cyan-50 shadow-lg transition hover:brightness-115 sm:min-h-[94px]"
                 >
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-cyan-300/70 bg-slate-950/90 shadow-md transition group-hover:scale-105 sm:h-14 sm:w-14">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center border-2 border-cyan-300/75 bg-slate-950 shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14">
                     <img
                       src="images/kenney/icon_flask.png"
                       alt="아이템 가방"
-                      className="h-9 w-9 object-contain sm:h-10 sm:w-10"
+                      className="pixel-art h-9 w-9 object-contain sm:h-10 sm:w-10"
                     />
                     <span className="absolute -top-1.5 -right-1.5 rounded-full border border-cyan-300 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-200">
                       {dungeon.inventory.length}
@@ -3051,7 +3084,7 @@ export function DungeonCrawlerGame({
                       <img
                         src="images/dungeon/skill_overwhelm.png"
                         alt="압도 돌파"
-                        className="h-12 w-12 rounded-xl border-2 border-white/80 object-cover shadow-md transition group-hover:scale-105 sm:h-14 sm:w-14"
+                        className="pixel-art h-12 w-12 border-2 border-white/85 bg-slate-950 object-cover shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14"
                       />
                       <span className="absolute -top-1.5 -right-1.5 rounded-full border border-emerald-300 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-200 shadow">
                         ⚡1
@@ -3075,11 +3108,11 @@ export function DungeonCrawlerGame({
                     onClick={handleFlee}
                     className="arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-slate-950 bg-gradient-to-br from-slate-700 to-slate-800 px-3 py-2.5 text-left text-slate-100 shadow-lg transition hover:brightness-115 sm:min-h-[94px]"
                   >
-                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-slate-400/50 bg-slate-950/90 shadow-md transition group-hover:scale-105 sm:h-14 sm:w-14">
+                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center border-2 border-slate-400/60 bg-slate-950 shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14">
                       <img
                         src="images/kenney/rpg_flag.png"
                         alt="도망치기"
-                        className="h-9 w-9 object-contain sm:h-10 sm:w-10"
+                        className="pixel-art h-9 w-9 object-contain sm:h-10 sm:w-10"
                       />
                       <span className="absolute -top-1.5 -right-1.5 rounded-full border border-cyan-300 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-200">
                         ⚡1
@@ -3594,14 +3627,9 @@ export function DungeonCrawlerGame({
                       <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
                           <img
-                            src={def.textbookImage}
-                            alt={def.name}
-                            className="h-12 w-12 rounded-xl border border-white/25 bg-white object-cover shadow"
-                          />
-                          <img
                             src={def.image}
-                            alt=""
-                            className="absolute -right-1.5 -bottom-1.5 h-6 w-6 rounded-full border border-white/30 bg-slate-950 p-1 object-contain"
+                            alt={def.name}
+                            className="pixel-art h-12 w-12 border border-white/30 bg-slate-950 p-1.5 object-contain"
                           />
                         </div>
                         <div>
@@ -3669,14 +3697,9 @@ export function DungeonCrawlerGame({
                     <div className="flex items-start gap-2.5">
                       <div className="relative shrink-0">
                         <img
-                          src={def.textbookImage}
-                          alt={def.name}
-                          className="h-12 w-12 rounded-xl border border-white/25 bg-white object-cover shadow"
-                        />
-                        <img
                           src={def.image}
-                          alt=""
-                          className="absolute -right-1 -bottom-1 h-5 w-5 rounded-full border border-white/30 bg-slate-950 p-0.5 object-contain"
+                          alt={def.name}
+                          className="pixel-art h-12 w-12 border border-white/30 bg-slate-950 p-1.5 object-contain"
                         />
                       </div>
                       <div>

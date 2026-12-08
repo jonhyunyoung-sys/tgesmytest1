@@ -996,7 +996,7 @@ export function getDungeonFloorBiome(floor: number): DungeonFloorBiome {
     return {
       name: '혼합물 광산 지하실',
       unitLabel: '1단원 · 혼합물의 분리',
-      backdropImage: 'images/textbook/u1_saltern.webp',
+      backdropImage: 'images/dungeon/bg_mine_pixel.png',
       gradientOverlay: 'from-slate-950/88 via-indigo-950/82 to-slate-950/90',
     };
   }
@@ -1004,14 +1004,14 @@ export function getDungeonFloorBiome(floor: number): DungeonFloorBiome {
     return {
       name: '안개·태풍 기상 신전',
       unitLabel: '2단원 · 날씨와 우리 생활',
-      backdropImage: 'images/game/bg_unit2_dew.webp',
+      backdropImage: 'images/dungeon/bg_storm_pixel.png',
       gradientOverlay: 'from-slate-950/88 via-cyan-950/82 to-slate-950/90',
     };
   }
   return {
     name: '열화상 용암 연구실',
     unitLabel: '3단원 · 열과 우리 생활',
-    backdropImage: 'images/game/bg_unit3_fire.webp',
+    backdropImage: 'images/dungeon/bg_lava_pixel.png',
     gradientOverlay: 'from-slate-950/88 via-rose-950/82 to-amber-950/88',
   };
 }
