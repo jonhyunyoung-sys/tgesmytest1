@@ -19,6 +19,7 @@ export interface HeroClassDef {
   skillName: string;
   skillCost: number;
   skillDesc: string;
+  skillIcon: string;
 }
 
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
@@ -37,6 +38,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     skillName: '열방패 강타',
     skillCost: 3,
     skillDesc: '강력한 2배 타격 + 2턴간 받는 피해 절반 방어막!',
+    skillIcon: 'images/dungeon/skill_knight_shield.png',
   },
   mage: {
     id: 'mage',
@@ -53,6 +55,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     skillName: '태풍 번개 폭풍',
     skillCost: 3,
     skillDesc: '방어 무시 2.5배 번개 폭격 + 몬스터 1턴 기절!',
+    skillIcon: 'images/dungeon/skill_mage_storm.png',
   },
   ranger: {
     id: 'ranger',
@@ -69,6 +72,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     skillName: '정밀 분리 연사',
     skillCost: 2,
     skillDesc: '빠른 2연속 공격 (매 타격 높은 치명타 확률)!',
+    skillIcon: 'images/dungeon/skill_ranger_arrows.png',
   },
   alchemist: {
     id: 'alchemist',
@@ -85,6 +89,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     skillName: '정화의 영약',
     skillCost: 2,
     skillDesc: 'HP +38 즉시 회복 + 모든 디버프 해제 + 2턴 공격 강화!',
+    skillIcon: 'images/dungeon/skill_alchemist_elixir.png',
   },
 };
 
@@ -603,56 +608,56 @@ const MONSTER_TEMPLATES = [
   {
     name: '진흙 혼합물 슬라임',
     title: '1단원 하급 몬스터',
-    image: 'images/textbook/u1_gravel_sand_real.webp',
+    image: 'images/monsters/mon_mud_slime.png',
     baseHp: 38,
     baseAtk: 10,
   },
   {
     name: '철가루 자석 골렘',
     title: '1단원 정예 몬스터',
-    image: 'images/textbook/u1_salt_sand_mag.webp',
+    image: 'images/monsters/mon_magnet_golem.png',
     baseHp: 44,
     baseAtk: 11,
   },
   {
     name: '기름 유출 크라켄',
     title: '1단원 정예 몬스터',
-    image: 'images/textbook/u1_oil_spill.webp',
+    image: 'images/monsters/mon_oil_kraken.png',
     baseHp: 46,
     baseAtk: 12,
   },
   {
     name: '빗방울 안개 유령',
     title: '2단원 하급 몬스터',
-    image: 'images/textbook/u2_weather_window_rain.webp',
+    image: 'images/monsters/mon_rain_ghost.png',
     baseHp: 42,
     baseAtk: 11,
   },
   {
     name: '폭우 먹구름 정령',
     title: '2단원 정예 몬스터',
-    image: 'images/textbook/u2_weather_rain_street.webp',
+    image: 'images/monsters/mon_storm_elemental.png',
     baseHp: 48,
     baseAtk: 12,
   },
   {
     name: '태풍 소용돌이 와이번',
     title: '2단원 정예 몬스터',
-    image: 'images/textbook/u2_sat_mixed.webp',
+    image: 'images/monsters/mon_typhoon_wyvern.png',
     baseHp: 52,
     baseAtk: 13,
   },
   {
     name: '난로 열폭주 정령',
     title: '3단원 하급 몬스터',
-    image: 'images/textbook/u3_stove_kid.webp',
+    image: 'images/monsters/mon_stove_spirit.png',
     baseHp: 50,
     baseAtk: 13,
   },
   {
     name: '열화상 플라즈마 드론',
     title: '3단원 정예 몬스터',
-    image: 'images/textbook/u3_thermal_camera.webp',
+    image: 'images/monsters/mon_plasma_drone.png',
     baseHp: 56,
     baseAtk: 14,
   },
@@ -662,17 +667,17 @@ const BOSS_TEMPLATES = [
   {
     name: '혼합물 광석 대마왕',
     title: '1단원 던전 보스',
-    image: 'images/textbook/u1_mineral_ore.webp',
+    image: 'images/monsters/boss_mineral_lord.png',
   },
   {
     name: '초대형 기상 이변 드래곤',
     title: '2단원 던전 보스',
-    image: 'images/textbook/u2_sat_mixed.webp',
+    image: 'images/monsters/boss_weather_dragon.png',
   },
   {
     name: '극한 단열 폭주 코어',
     title: '3단원 최종 보스',
-    image: 'images/textbook/u3_fusion_insulator.webp',
+    image: 'images/monsters/boss_thermal_core.png',
   },
 ];
 
