@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Crown, Flame, RefreshCw, Trophy, Users, X } from 'lucide-react';
 import { GAME_THEMES, type GameThemeId } from '../lib/gamificationEngine';
-import { fetchLeaderboardFromSheets } from '../lib/sheetsApi';
+import { fetchLeaderboardFromSheets, normalizeClassName } from '../lib/sheetsApi';
 import type { LeaderboardEntry } from '../types';
 
 interface GameLeaderboardPanelProps {
@@ -157,12 +157,13 @@ export function GameLeaderboardPanel({
     return () => window.clearInterval(id);
   }, [autoRefresh, loadLeaderboard]);
 
+  const normalizedMyClass = normalizeClassName(currentClassName);
   const classEntries = useMemo(() => {
-    if (!currentClassName.trim()) return entries;
-    return entries.filter((e) => e.className.trim() === currentClassName.trim());
-  }, [entries, currentClassName]);
+    if (!normalizedMyClass) return entries;
+    return entries.filter((e) => normalizeClassName(e.className) === normalizedMyClass);
+  }, [entries, normalizedMyClass]);
 
-  const scopedEntries = scope === 'class' && currentClassName.trim() ? classEntries : entries;
+  const scopedEntries = scope === 'class' && normalizedMyClass ? classEntries : entries;
   const displayedEntries = useMemo(() => {
     if (themeFilter === 'all') return scopedEntries;
     return scopedEntries.filter((e) => e.themeId === themeFilter);
@@ -171,12 +172,12 @@ export function GameLeaderboardPanel({
   const isMe = useCallback(
     (entry: LeaderboardEntry) =>
       Boolean(
-        currentClassName.trim() &&
+        normalizedMyClass &&
           currentStudentNumber.trim() &&
-          entry.className.trim() === currentClassName.trim() &&
+          normalizeClassName(entry.className) === normalizedMyClass &&
           entry.studentNumber.trim() === currentStudentNumber.trim()
       ),
-    [currentClassName, currentStudentNumber]
+    [normalizedMyClass, currentStudentNumber]
   );
 
   const myClassRankIdx = useMemo(
@@ -221,7 +222,7 @@ export function GameLeaderboardPanel({
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              우리 반 ({currentClassName.replace('-', '학년 ')}반)
+              우리 반 ({normalizedMyClass.replace('-', '학년 ')}반)
             </button>
           )}
           <button

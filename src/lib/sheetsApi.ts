@@ -15,6 +15,70 @@ import type {
 const LOCAL_SUBMISSIONS_KEY = 'science_5_2_local_submissions_v1';
 const LOCAL_LEADERBOARD_KEY = 'science_5_2_local_leaderboard_v1';
 
+const ENG_MONTH_MAP: Record<string, number> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
+
+/**
+ * Google Sheets가 "5-1", "5-3" 같은 학반 문자열을 날짜(Date/ISO)로 자동 변환한 경우에도
+ * 원래 학년-반("5-1", "5-3") 문자열로 복원합니다.
+ */
+export function normalizeClassName(raw: unknown): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+
+  const exactHyphen = s.match(/^(\d{1,2})\s*[-·]\s*(\d{1,2})$/);
+  if (exactHyphen) return `${Number(exactHyphen[1])}-${Number(exactHyphen[2])}`;
+
+  const koreanGradeClass = s.match(/^(\d{1,2})\s*학년\s*(\d{1,2})\s*반?$/);
+  if (koreanGradeClass) return `${Number(koreanGradeClass[1])}-${Number(koreanGradeClass[2])}`;
+
+  const singleClass = s.match(/^(\d{1,2})\s*반$/);
+  if (singleClass) return `${Number(singleClass[1])}반`;
+
+  // JS Date.prototype.toString(): "Fri May 01 2026 00:00:00 GMT+0900 (...)"
+  const jsDate = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+\d{4}\b/i);
+  if (jsDate) {
+    const mon = ENG_MONTH_MAP[jsDate[1].toLowerCase()];
+    const day = Number(jsDate[2]);
+    if (mon && day >= 1 && day <= 31) return `${mon}-${day}`;
+  }
+
+  // ISO datetime string from JSON serialization of Sheets Date cells ("2026-04-30T15:00:00.000Z" -> KST 5-1)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) {
+    const parsed = new Date(s);
+    if (!Number.isNaN(parsed.getTime())) {
+      const kst = new Date(parsed.getTime() + 9 * 60 * 60 * 1000);
+      return `${kst.getUTCMonth() + 1}-${kst.getUTCDate()}`;
+    }
+  }
+
+  // Plain date string ("2026-05-01", "2026. 5. 1.", "2026/05/01")
+  const ymd = s.match(/^\d{4}\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/);
+  if (ymd) {
+    return `${Number(ymd[1])}-${Number(ymd[2])}`;
+  }
+
+  // Korean month-day string ("5월 1일")
+  const mdKo = s.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일$/);
+  if (mdKo) {
+    return `${Number(mdKo[1])}-${Number(mdKo[2])}`;
+  }
+
+  return s;
+}
+
 export function maskDisplayName(rawName: string): string {
   const s = rawName.trim();
   if (!s) return '탐구대원';
@@ -29,29 +93,35 @@ export function loadLocalLeaderboard(): LeaderboardEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as LeaderboardEntry[];
     if (!Array.isArray(parsed)) return [];
-    return parsed.sort((a, b) => {
-      if (b.rp !== a.rp) return b.rp - a.rp;
-      if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
-      return b.bossesDefeated - a.bossesDefeated;
-    });
+    return parsed
+      .map((item) => ({ ...item, className: normalizeClassName(item.className) }))
+      .sort((a, b) => {
+        if (b.rp !== a.rp) return b.rp - a.rp;
+        if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+        return b.bossesDefeated - a.bossesDefeated;
+      });
   } catch {
     return [];
   }
 }
 
 export function saveLocalLeaderboardEntry(entry: LeaderboardEntry): LeaderboardEntry[] {
+  const cleanEntry: LeaderboardEntry = {
+    ...entry,
+    className: normalizeClassName(entry.className),
+  };
   const list = loadLocalLeaderboard();
   const idx = list.findIndex(
     (item) =>
-      item.className.trim() === entry.className.trim() &&
-      item.studentNumber.trim() === entry.studentNumber.trim()
+      normalizeClassName(item.className) === cleanEntry.className &&
+      item.studentNumber.trim() === cleanEntry.studentNumber.trim()
   );
   if (idx >= 0) {
-    if (entry.rp >= list[idx].rp) {
-      list[idx] = entry;
+    if (cleanEntry.rp >= list[idx].rp) {
+      list[idx] = cleanEntry;
     }
   } else {
-    list.push(entry);
+    list.push(cleanEntry);
   }
   list.sort((a, b) => {
     if (b.rp !== a.rp) return b.rp - a.rp;
@@ -83,6 +153,7 @@ function unpackSubmissionIntegrity(rawSub: Submission): Submission {
   }
   return {
     ...rawSub,
+    className: normalizeClassName(rawSub.className),
     standardSummary: cleanSummary,
     integrity: rawSub.integrity ?? embedded,
   };
@@ -93,19 +164,25 @@ export function loadLocalSubmissions(): Submission[] {
     const raw = localStorage.getItem(LOCAL_SUBMISSIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Submission[];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map((s) => ({ ...s, className: normalizeClassName(s.className) }))
+      : [];
   } catch {
     return [];
   }
 }
 
 export function saveLocalSubmission(submission: Submission): void {
+  const cleanSub: Submission = {
+    ...submission,
+    className: normalizeClassName(submission.className),
+  };
   const existing = loadLocalSubmissions();
-  const idx = existing.findIndex((s) => s.submissionId === submission.submissionId);
+  const idx = existing.findIndex((s) => s.submissionId === cleanSub.submissionId);
   if (idx >= 0) {
-    existing[idx] = submission;
+    existing[idx] = cleanSub;
   } else {
-    existing.unshift(submission);
+    existing.unshift(cleanSub);
   }
   localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(existing));
 }
@@ -509,7 +586,10 @@ export async function fetchLeaderboardFromSheets(
       };
     }
 
-    const serverEntries = Array.isArray(data.entries) ? data.entries : [];
+    const serverEntries = (Array.isArray(data.entries) ? data.entries : []).map((entry) => ({
+      ...entry,
+      className: normalizeClassName(entry.className),
+    }));
     const merged = mergeLeaderboardEntries(serverEntries, localFallback);
 
     return {
@@ -790,7 +870,8 @@ export function buildCharacterKey(grade: number, classNumber: number, studentNum
 }
 
 export function parseClassToGradeAndRoom(className: string): { grade: number; classNumber: number } {
-  const m = String(className || '').match(/(\d+)\D+(\d+)/);
+  const normalized = normalizeClassName(className);
+  const m = normalized.match(/(\d+)\D+(\d+)/);
   if (m) {
     return {
       grade: Math.max(1, Math.min(6, Number(m[1]) || 5)),

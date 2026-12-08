@@ -60,6 +60,7 @@ import {
 } from '../lib/recordGenerator';
 import {
   fetchSubmissionsFromSheets,
+  normalizeClassName,
   saveRecordToSheets,
   updateScoreInSheets,
   uploadQuestionBankToSheets,
@@ -83,28 +84,33 @@ type DetailTab = 'record' | 'grading' | 'integrity';
 type StudentFilter = 'all' | 'unwritten' | 'flagged';
 
 function parseClassParts(cls: string): [number, number] {
-  const m = String(cls || '').match(/(\d+)\D+(\d+)/);
+  const normalized = normalizeClassName(cls);
+  const m = normalized.match(/(\d+)\D+(\d+)/);
   if (m) return [Number(m[1]), Number(m[2])];
-  const n = Number(String(cls || '').replace(/\D/g, ''));
+  const n = Number(normalized.replace(/\D/g, ''));
   return [5, Number.isFinite(n) ? n : 999];
 }
 
 function compareClassName(a: string, b: string): number {
-  const [ga, ca] = parseClassParts(a);
-  const [gb, cb] = parseClassParts(b);
+  const na = normalizeClassName(a);
+  const nb = normalizeClassName(b);
+  const [ga, ca] = parseClassParts(na);
+  const [gb, cb] = parseClassParts(nb);
   if (ga !== gb) return ga - gb;
   if (ca !== cb) return ca - cb;
-  return a.localeCompare(b);
+  return na.localeCompare(nb);
 }
 
 function formatClassDisplay(cls: string): string {
-  const m = String(cls || '').match(/^(\d+)-(\d+)$/);
-  return m ? `${m[1]}학년 ${m[2]}반` : cls || '미지정';
+  const normalized = normalizeClassName(cls);
+  const m = normalized.match(/^(\d+)-(\d+)$/);
+  return m ? `${m[1]}학년 ${m[2]}반` : normalized || '미지정';
 }
 
 function formatClassShort(cls: string): string {
-  const m = String(cls || '').match(/^(\d+)-(\d+)$/);
-  return m ? `${m[1]}-${m[2]}` : cls || '미지정';
+  const normalized = normalizeClassName(cls);
+  const m = normalized.match(/^(\d+)-(\d+)$/);
+  return m ? `${m[1]}-${m[2]}` : normalized || '미지정';
 }
 
 function compareStudentOrder(a: Submission, b: Submission): number {
@@ -230,7 +236,7 @@ export function TeacherDashboard({
   const classTabs = useMemo(() => {
     const map = new Map<string, Submission[]>();
     for (const s of submissions) {
-      const cls = (s.className || '미지정').trim();
+      const cls = normalizeClassName(s.className) || '미지정';
       const arr = map.get(cls) ?? [];
       arr.push(s);
       map.set(cls, arr);
@@ -262,7 +268,7 @@ export function TeacherDashboard({
     const filtered =
       effectiveClass === 'all'
         ? submissions
-        : submissions.filter((s) => (s.className || '미지정').trim() === effectiveClass);
+        : submissions.filter((s) => (normalizeClassName(s.className) || '미지정') === effectiveClass);
     return [...filtered].sort(compareStudentOrder);
   }, [submissions, effectiveClass]);
 
@@ -344,7 +350,7 @@ export function TeacherDashboard({
   const groupedVisibleByClass = useMemo(() => {
     const map = new Map<string, Submission[]>();
     for (const s of visibleSubmissions) {
-      const cls = (s.className || '미지정').trim();
+      const cls = normalizeClassName(s.className) || '미지정';
       const arr = map.get(cls) ?? [];
       arr.push(s);
       map.set(cls, arr);

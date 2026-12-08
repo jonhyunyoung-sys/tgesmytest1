@@ -619,24 +619,24 @@ export function DungeonCrawlerGame({
               <div className="relative z-10 mt-4 flex flex-col gap-3 border-t border-white/10 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
                   <span className="font-bold text-slate-400">초기 지급 장비:</span>
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-bold text-rose-200">
+                  <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/5 px-2 py-1 font-bold text-rose-200">
                     <img
-                      src={DUNGEON_ITEMS.hp_potion.textbookImage}
+                      src={DUNGEON_ITEMS.hp_potion.image}
                       alt=""
-                      className="h-4 w-4 rounded object-cover"
+                      className="pixel-art h-4 w-4 object-contain"
                     />
                     따뜻한 회복 팩
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-bold text-cyan-200">
+                  <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/5 px-2 py-1 font-bold text-cyan-200">
                     <img
-                      src={DUNGEON_ITEMS.antidote.textbookImage}
+                      src={DUNGEON_ITEMS.antidote.image}
                       alt=""
-                      className="h-4 w-4 rounded object-cover"
+                      className="pixel-art h-4 w-4 object-contain"
                     />
                     간이 정수 해독제
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300/30 bg-amber-500/15 px-2 py-1 font-mono font-black text-amber-300">
-                    <img src="images/kenney/coin_gold.png" alt="" className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1 rounded border border-amber-300/30 bg-amber-500/15 px-2 py-1 font-mono font-black text-amber-300">
+                    <img src="images/dungeon/px_coin_gold.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
                     80G
                   </span>
                 </div>
@@ -2106,15 +2106,15 @@ export function DungeonCrawlerGame({
                       {cleared ? (
                         <CheckCircle2 className="h-5 w-5 text-emerald-300" />
                       ) : rm.kind === 'treasure' ? (
-                        <img src="images/kenney/crate_gold.png" alt="" className="h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_crate_gold.png" alt="" className="pixel-art h-5 w-5 object-contain" />
                       ) : rm.kind === 'camp' ? (
-                        <img src="images/kenney/rpg_campfire.png" alt="" className="h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_rpg_campfire.png" alt="" className="pixel-art h-5 w-5 object-contain" />
                       ) : rm.kind === 'event' ? (
                         <Sparkles className="h-4 w-4 text-fuchsia-300" />
                       ) : rm.kind === 'boss' ? (
-                        <img src="images/kenney/icon_crown.png" alt="" className="h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_icon_crown.png" alt="" className="pixel-art h-5 w-5 object-contain" />
                       ) : rm.kind === 'stairs' ? (
-                        <img src="images/kenney/rpg_tower.png" alt="" className="h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_rpg_tower.png" alt="" className="pixel-art h-5 w-5 object-contain" />
                       ) : idx === 2 ? (
                         <Skull className="h-4 w-4 text-rose-300" />
                       ) : (
@@ -2147,7 +2147,7 @@ export function DungeonCrawlerGame({
             </div>
 
             <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-2 text-sm font-black text-amber-300">
-              <img src="images/kenney/coin_gold.png" alt="골드" className="h-5 w-5 object-contain" />
+              <img src="images/dungeon/px_coin_gold.png" alt="골드" className="pixel-art h-5 w-5 object-contain" />
               <span className="font-mono text-base">{dungeon.gold}G</span>
             </div>
 
@@ -2412,12 +2412,12 @@ export function DungeonCrawlerGame({
               {/* Underfoot Hero Stat Plate */}
               <div className="pixel-panel mt-1.5 flex items-center gap-2 border border-white/25 bg-slate-950/95 px-3 py-1 font-mono text-xs font-black">
                 <span className="inline-flex items-center gap-1 text-amber-300">
-                  <img src="images/kenney/rpg_sword.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
+                  <img src="images/dungeon/px_rpg_sword.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
                   ATK {dungeon.atk}
                 </span>
                 <span className="text-slate-600">|</span>
                 <span className="inline-flex items-center gap-1 text-sky-300">
-                  <img src="images/kenney/icon_shield.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
+                  <img src="images/dungeon/px_icon_shield.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
                   DEF {dungeon.def}
                 </span>
                 <span className="text-slate-600">|</span>
@@ -2626,7 +2626,7 @@ export function DungeonCrawlerGame({
                       />
                     </div>
                     <img
-                      src={monster.isBoss ? 'images/kenney/icon_crown.png' : 'images/kenney/rpg_skull.png'}
+                      src={monster.isBoss ? 'images/dungeon/px_icon_crown.png' : 'images/dungeon/px_rpg_skull.png'}
                       alt=""
                       className={`pixel-art absolute -bottom-2 -left-2 z-10 border-2 border-black bg-slate-950/95 p-1 object-contain ${
                         monster.isBoss ? 'h-9 w-9 border-amber-300' : 'h-8 w-8'
@@ -2677,11 +2677,11 @@ export function DungeonCrawlerGame({
                   onClick={handleOpenChest}
                   className="group flex flex-col items-center text-center disabled:cursor-default"
                 >
-                  <div className="relative flex h-36 w-36 items-center justify-center overflow-hidden rounded-3xl border-2 border-amber-300/75 bg-slate-900 shadow-2xl transition group-hover:scale-105">
+                  <div className="pixel-sprite-box relative flex h-36 w-36 items-center justify-center overflow-hidden border-2 border-amber-300/85 bg-slate-900 transition group-hover:scale-105">
                     <img
-                      src="images/textbook/u1_mineral_ore.webp"
+                      src="images/dungeon/ev_u1_mineral_ore.png"
                       alt="광석 보물"
-                      className="absolute inset-0 h-full w-full object-cover opacity-55"
+                      className="pixel-art absolute inset-0 h-full w-full object-cover opacity-60"
                     />
                     {!currentRoom.chestOpened && (
                       <div className="animate-sunburst pointer-events-none absolute inset-0 bg-[conic-gradient(from_0deg,rgba(251,191,36,0.28),transparent_35%,rgba(251,191,36,0.28),transparent_70%)]" />
@@ -2689,17 +2689,17 @@ export function DungeonCrawlerGame({
                     <img
                       src={
                         currentRoom.chestOpened
-                          ? 'images/kenney/crate_mystery_open.png'
-                          : 'images/kenney/crate_gold.png'
+                          ? 'images/dungeon/px_crate_mystery_open.png'
+                          : 'images/dungeon/px_crate_gold.png'
                       }
                       alt="황금 보물상자"
-                      className={`relative z-10 h-24 w-24 object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.75)] ${
-                        !currentRoom.chestOpened ? 'animate-arcade-bob' : 'opacity-80'
+                      className={`pixel-art relative z-10 h-24 w-24 object-contain drop-shadow-[4px_4px_0_#000] ${
+                        !currentRoom.chestOpened ? 'animate-pixel-bob' : 'opacity-80'
                       }`}
                     />
                   </div>
-                  <div className="-mt-1 h-3.5 w-28 rounded-full bg-black/65 blur-[3px]" />
-                  <h3 className="font-arcade mt-2 text-lg text-amber-300 sm:text-xl">
+                  <div className="-mt-1 h-3 w-28 bg-black/80" />
+                  <h3 className="font-pixel mt-2 text-lg text-amber-300 sm:text-xl">
                     {currentRoom.chestOpened ? '보물상자 획득 완료!' : '황금 보물상자 발견!'}
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-300">
@@ -2710,21 +2710,21 @@ export function DungeonCrawlerGame({
                 </button>
               ) : currentRoom.kind === 'camp' ? (
                 <div className="flex flex-col items-center text-center">
-                  <div className="relative h-36 w-44 overflow-hidden rounded-3xl border-2 border-amber-300/70 shadow-2xl">
+                  <div className="pixel-sprite-box relative h-36 w-44 overflow-hidden border-2 border-amber-300/80">
                     <img
-                      src="images/textbook/u3_camping.webp"
+                      src="images/dungeon/ev_u3_camping.png"
                       alt="야영 캠프"
-                      className="h-full w-full object-cover"
+                      className="pixel-art h-full w-full object-cover"
                     />
-                    <div className="animate-dungeon-torch-flicker pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_75%_75%,rgba(251,146,60,0.45),transparent_55%)]" />
+                    <div className="animate-pixel-torch pointer-events-none absolute inset-0 bg-amber-500/15" />
                     <img
-                      src="images/kenney/rpg_campfire.png"
+                      src="images/dungeon/px_rpg_campfire.png"
                       alt=""
-                      className="absolute right-2 bottom-2 h-10 w-10 rounded-full border border-amber-300/50 bg-slate-950/85 p-1 object-contain shadow-lg"
+                      className="pixel-art absolute right-2 bottom-2 h-10 w-10 border border-amber-300/60 bg-slate-950/90 p-1 object-contain"
                     />
                   </div>
-                  <div className="-mt-1 h-3.5 w-28 rounded-full bg-black/65 blur-[3px]" />
-                  <h3 className="font-arcade mt-2 text-lg text-emerald-300 sm:text-xl">
+                  <div className="-mt-1 h-3 w-28 bg-black/80" />
+                  <h3 className="font-pixel mt-2 text-lg text-emerald-300 sm:text-xl">
                     모닥불 캠프 · 상점
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-300">
@@ -2737,19 +2737,19 @@ export function DungeonCrawlerGame({
                     DUNGEON_EVENTS.find((e) => e.id === currentRoom.eventId) ?? DUNGEON_EVENTS[0];
                   return (
                     <div className="flex flex-col items-center text-center">
-                      <div className="relative flex h-36 w-44 items-center justify-center overflow-hidden rounded-3xl border-2 border-fuchsia-300/75 bg-slate-900 shadow-2xl">
+                      <div className="pixel-sprite-box relative flex h-36 w-44 items-center justify-center overflow-hidden border-2 border-fuchsia-300/85 bg-slate-900">
                         <img
                           src={ev.image}
                           alt={ev.title}
-                          className="h-full w-full object-cover opacity-85"
+                          className="pixel-art h-full w-full object-cover opacity-90"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
-                        <span className="absolute top-2 right-2 rounded-full bg-fuchsia-600/90 px-2 py-0.5 text-[10px] font-black text-white">
+                        <span className="font-pixel absolute top-2 right-2 border border-black bg-fuchsia-600/95 px-2 py-0.5 text-[10px] font-black text-white">
                           돌발 이벤트
                         </span>
                       </div>
-                      <div className="-mt-1 h-3.5 w-28 rounded-full bg-black/65 blur-[3px]" />
-                      <h3 className="font-arcade mt-2 text-lg text-fuchsia-300 sm:text-xl">
+                      <div className="-mt-1 h-3 w-28 bg-black/80" />
+                      <h3 className="font-pixel mt-2 text-lg text-fuchsia-300 sm:text-xl">
                         {ev.title}
                       </h3>
                       <p className="mt-0.5 max-w-xs text-xs leading-snug text-slate-200">
@@ -2762,20 +2762,20 @@ export function DungeonCrawlerGame({
                 })()
               ) : (
                 <div className="flex flex-col items-center text-center">
-                  <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-3xl border-2 border-cyan-300/65 bg-slate-900 shadow-2xl">
+                  <div className="pixel-sprite-box relative flex h-32 w-32 items-center justify-center overflow-hidden border-2 border-cyan-300/75 bg-slate-900">
                     <img
-                      src="images/textbook/u2_sat_clear.webp"
+                      src="images/dungeon/ev_u2_sat_clear.png"
                       alt="다음 구역"
-                      className="absolute inset-0 h-full w-full object-cover opacity-50"
+                      className="pixel-art absolute inset-0 h-full w-full object-cover opacity-60"
                     />
                     <img
                       src={
                         dungeon.roomIndex === dungeon.rooms.length - 1
-                          ? 'images/kenney/rpg_tower.png'
-                          : 'images/kenney/medal_9.png'
+                          ? 'images/dungeon/px_rpg_tower.png'
+                          : 'images/dungeon/px_medal_9.png'
                       }
                       alt="클리어"
-                      className="animate-arcade-bob relative z-10 h-20 w-20 object-contain drop-shadow-xl"
+                      className="animate-pixel-bob pixel-art relative z-10 h-20 w-20 object-contain drop-shadow-[4px_4px_0_#000]"
                     />
                   </div>
                   <div className="-mt-1 h-3.5 w-28 rounded-full bg-black/65 blur-[3px]" />
@@ -2804,9 +2804,9 @@ export function DungeonCrawlerGame({
                   return (
                     <img
                       key={idx}
-                      src="images/kenney/diamond_cyan.png"
+                      src="images/dungeon/px_diamond_cyan.png"
                       alt=""
-                      className={`h-5 w-5 object-contain transition ${
+                      className={`pixel-art h-5 w-5 object-contain transition ${
                         lit
                           ? 'scale-105 opacity-100 drop-shadow-[0_0_8px_rgba(34,211,238,0.85)]'
                           : 'opacity-20 grayscale'
@@ -2934,7 +2934,7 @@ export function DungeonCrawlerGame({
                 >
                   <div className="relative shrink-0">
                     <img
-                      src="images/dungeon/skill_normal_attack.png"
+                      src="images/dungeon/skill_normal_attack.png?v=px2"
                       alt="일반 공격"
                       className="pixel-art h-12 w-12 border-2 border-amber-200/85 bg-slate-950 object-cover shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14"
                     />
@@ -3052,7 +3052,7 @@ export function DungeonCrawlerGame({
                 >
                   <div className="relative flex h-12 w-12 shrink-0 items-center justify-center border-2 border-cyan-300/75 bg-slate-950 shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14">
                     <img
-                      src="images/kenney/icon_flask.png"
+                      src="images/dungeon/px_icon_flask.png"
                       alt="아이템 가방"
                       className="pixel-art h-9 w-9 object-contain sm:h-10 sm:w-10"
                     />
@@ -3082,7 +3082,7 @@ export function DungeonCrawlerGame({
                   >
                     <div className="relative shrink-0">
                       <img
-                        src="images/dungeon/skill_overwhelm.png"
+                        src="images/dungeon/skill_overwhelm.png?v=px2"
                         alt="압도 돌파"
                         className="pixel-art h-12 w-12 border-2 border-white/85 bg-slate-950 object-cover shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14"
                       />
@@ -3110,7 +3110,7 @@ export function DungeonCrawlerGame({
                   >
                     <div className="relative flex h-12 w-12 shrink-0 items-center justify-center border-2 border-slate-400/60 bg-slate-950 shadow-[2px_2px_0_#000] transition group-hover:scale-105 sm:h-14 sm:w-14">
                       <img
-                        src="images/kenney/rpg_flag.png"
+                        src="images/dungeon/px_rpg_flag.png"
                         alt="도망치기"
                         className="pixel-art h-9 w-9 object-contain sm:h-10 sm:w-10"
                       />
@@ -3139,9 +3139,9 @@ export function DungeonCrawlerGame({
                     <div className="flex items-center gap-3">
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-amber-900/30 bg-slate-950/90 shadow">
                         <img
-                          src="images/kenney/crate_gold.png"
+                          src="images/dungeon/px_crate_gold.png"
                           alt=""
-                          className="h-9 w-9 object-contain"
+                          className="pixel-art h-9 w-9 object-contain"
                         />
                       </div>
                       <div>
@@ -3718,7 +3718,7 @@ export function DungeonCrawlerGame({
                       onClick={() => handleBuyShopItem(id)}
                       className="arcade-btn-3d mt-3 inline-flex w-full items-center justify-center gap-1 rounded-xl border-b-4 border-amber-700 bg-amber-400 py-2 text-xs font-black text-slate-950 disabled:opacity-40"
                     >
-                      <img src="images/kenney/coin_gold.png" alt="" className="h-4 w-4 object-contain" />
+                      <img src="images/dungeon/px_coin_gold.png" alt="" className="pixel-art h-4 w-4 object-contain" />
                       {def.shopPrice}G 구입
                     </button>
                   </div>

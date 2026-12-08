@@ -124,8 +124,33 @@ function getCharactersSheet() {
   ]);
 }
 
+function normalizeClassNameValue(raw) {
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    return Utilities.formatDate(raw, 'Asia/Seoul', 'M-d');
+  }
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const exact = s.match(/^(\d{1,2})\s*[-·]\s*(\d{1,2})$/);
+  if (exact) return Number(exact[1]) + '-' + Number(exact[2]);
+  const ko = s.match(/^(\d{1,2})\s*학년\s*(\d{1,2})\s*반?$/);
+  if (ko) return Number(ko[1]) + '-' + Number(ko[2]);
+  const jsDate = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+\d{4}\b/i);
+  if (jsDate) {
+    const monMap = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    const mon = monMap[jsDate[1].toLowerCase()];
+    if (mon) return mon + '-' + Number(jsDate[2]);
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return Utilities.formatDate(d, 'Asia/Seoul', 'M-d');
+  }
+  const ymd = s.match(/^\d{4}\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/);
+  if (ymd) return Number(ymd[1]) + '-' + Number(ymd[2]);
+  return s;
+}
+
 function parseClassSortKey(cls) {
-  const s = String(cls || '').trim();
+  const s = normalizeClassNameValue(cls);
   const m = s.match(/(\d+)\D+(\d+)/);
   if (m) return [Number(m[1]), Number(m[2])];
   const n = Number(s.replace(/\D/g, ''));
@@ -238,6 +263,7 @@ function writeSortedGradeSheet(sheetName, headers, rowValues) {
   sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   sheet.setFrozenRows(1);
   if (rowValues.length > 0) {
+    sheet.getRange(2, 1, rowValues.length, 1).setNumberFormat('@');
     sheet.getRange(2, 1, rowValues.length, headers.length).setValues(rowValues);
   }
 }
@@ -258,7 +284,7 @@ function rebuildClassGradeSheets() {
     } catch (err) {}
     const wrong = formatWrongSummaryFromAnswers(answers, bankMap);
     parsed.push({
-      className: String(r[2] || '미지정').trim(),
+      className: normalizeClassNameValue(r[2]) || '미지정',
       studentNumber: String(r[3] || ''),
       studentName: String(r[4] || ''),
       totalScore: Number(r[5] || 0),
@@ -369,7 +395,7 @@ function upsertLeaderboardEntry(submissionId, now, className, studentNumber, stu
   if (!gameSummary || typeof gameSummary.rp !== 'number') return;
   const sheet = getLeaderboardSheet();
   const rows = sheet.getDataRange().getValues();
-  const cls = String(className || '').trim();
+  const cls = normalizeClassNameValue(className);
   const num = String(studentNumber || '').trim();
   const masked = maskDisplayName(studentName);
   const rp = Math.max(0, Math.round(Number(gameSummary.rp || 0)));
@@ -381,9 +407,10 @@ function upsertLeaderboardEntry(submissionId, now, className, studentNumber, stu
 
   // 같은 학반+번호 학생이 재응시한 경우 최고 RP 기록을 유지·갱신
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][2]).trim() === cls && String(rows[i][3]).trim() === num) {
+    if (normalizeClassNameValue(rows[i][2]) === cls && String(rows[i][3]).trim() === num) {
       const prevRp = Number(rows[i][5] || 0);
       if (rp >= prevRp) {
+        sheet.getRange(i + 1, 3).setNumberFormat('@');
         sheet.getRange(i + 1, 1, 1, 11).setValues([
           [submissionId, now, cls, num, masked, rp, maxCombo, bossesDefeated, themeId, rankGrade, focusRate],
         ]);
@@ -392,18 +419,22 @@ function upsertLeaderboardEntry(submissionId, now, className, studentNumber, stu
     }
   }
 
-  sheet.appendRow([
-    submissionId,
-    now,
-    cls,
-    num,
-    masked,
-    rp,
-    maxCombo,
-    bossesDefeated,
-    themeId,
-    rankGrade,
-    focusRate,
+  const nextRow = sheet.getLastRow() + 1;
+  sheet.getRange(nextRow, 3).setNumberFormat('@');
+  sheet.getRange(nextRow, 1, 1, 11).setValues([
+    [
+      submissionId,
+      now,
+      cls,
+      num,
+      masked,
+      rp,
+      maxCombo,
+      bossesDefeated,
+      themeId,
+      rankGrade,
+      focusRate,
+    ],
   ]);
 }
 
@@ -419,7 +450,7 @@ function readLeaderboardEntries() {
     list.push({
       submissionId: String(r[0]),
       updatedAt: String(r[1] || ''),
-      className: String(r[2] || ''),
+      className: normalizeClassNameValue(r[2]),
       studentNumber: String(r[3] || ''),
       displayName: String(r[4] || '탐구대원'),
       rp: Number(r[5] || 0),
@@ -861,7 +892,7 @@ function doGet(e) {
         submissions.push({
           submissionId: r[0],
           submittedAt: r[1],
-          className: String(r[2]),
+          className: normalizeClassNameValue(r[2]),
           studentNumber: String(r[3]),
           studentName: String(r[4]),
           totalScore: Number(r[5]),
@@ -906,22 +937,27 @@ function doPost(e) {
       const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
 
       const unitScores = body.unitScores || {};
-      sheet.appendRow([
-        submissionId,
-        now,
-        body.className || '',
-        body.studentNumber || '',
-        body.studentName || '',
-        Number(body.totalScore || 0),
-        Number(body.maxScore || 0),
-        Number(body.percentage || 0),
-        body.achievementLevel || '',
-        unitScores[1] || unitScores['1'] || '',
-        unitScores[2] || unitScores['2'] || '',
-        unitScores[3] || unitScores['3'] || '',
-        JSON.stringify(body.standardSummary || {}),
-        JSON.stringify(body.answers || []),
-        body.gradingStatus || '자동채점완료',
+      const subClass = normalizeClassNameValue(body.className || '');
+      const nextSubRow = sheet.getLastRow() + 1;
+      sheet.getRange(nextSubRow, 3).setNumberFormat('@');
+      sheet.getRange(nextSubRow, 1, 1, 15).setValues([
+        [
+          submissionId,
+          now,
+          subClass,
+          body.studentNumber || '',
+          body.studentName || '',
+          Number(body.totalScore || 0),
+          Number(body.maxScore || 0),
+          Number(body.percentage || 0),
+          body.achievementLevel || '',
+          unitScores[1] || unitScores['1'] || '',
+          unitScores[2] || unitScores['2'] || '',
+          unitScores[3] || unitScores['3'] || '',
+          JSON.stringify(body.standardSummary || {}),
+          JSON.stringify(body.answers || []),
+          body.gradingStatus || '자동채점완료',
+        ],
       ]);
 
       if (body.gameSummary) {
@@ -1238,7 +1274,7 @@ function doPost(e) {
         const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
         const pinHash = hashCharacterPin(charKey, pin4);
         const charObj = body.character || {};
-        const clsStr = String((charObj.grade || 5) + '-' + (charObj.classNumber || 1));
+        const clsStr = normalizeClassNameValue((charObj.grade || 5) + '-' + (charObj.classNumber || 1));
         const numStr = String(charObj.studentNumber || '');
         const masked = maskDisplayName(charObj.displayName || charObj.nickname || '탐구대원');
         charObj.savedAt = now;
@@ -1246,13 +1282,18 @@ function doPost(e) {
 
         for (let i = 1; i < rows.length; i++) {
           if (String(rows[i][0]).trim() === charKey) {
+            sheet.getRange(i + 1, 3).setNumberFormat('@');
             sheet.getRange(i + 1, 1, 1, 7).setValues([
               [charKey, now, clsStr, numStr, masked, pinHash, jsonStr],
             ]);
             return jsonResponse({ ok: true, savedAt: now, characterKey: charKey });
           }
         }
-        sheet.appendRow([charKey, now, clsStr, numStr, masked, pinHash, jsonStr]);
+        const nextCharRow = sheet.getLastRow() + 1;
+        sheet.getRange(nextCharRow, 3).setNumberFormat('@');
+        sheet.getRange(nextCharRow, 1, 1, 7).setValues([
+          [charKey, now, clsStr, numStr, masked, pinHash, jsonStr],
+        ]);
         return jsonResponse({ ok: true, savedAt: now, characterKey: charKey });
       } finally {
         lock.releaseLock();
@@ -1338,12 +1379,14 @@ function doPost(e) {
       const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
 
       let updated = false;
+      const recCls = normalizeClassNameValue(body.className || '');
       for (let i = 1; i < rows.length; i++) {
         if (rows[i][0] === body.submissionId) {
+          sheet.getRange(i + 1, 3).setNumberFormat('@');
           sheet.getRange(i + 1, 2, 1, 7).setValues([
             [
               now,
-              body.className || rows[i][2],
+              recCls || normalizeClassNameValue(rows[i][2]),
               body.studentNumber || rows[i][3],
               body.studentName || rows[i][4],
               body.achievementLevel || rows[i][5],
@@ -1357,15 +1400,19 @@ function doPost(e) {
       }
 
       if (!updated) {
-        sheet.appendRow([
-          body.submissionId,
-          now,
-          body.className || '',
-          body.studentNumber || '',
-          body.studentName || '',
-          body.achievementLevel || '',
-          body.recordText || '',
-          body.generationMethod || 'hybrid',
+        const nextRecRow = sheet.getLastRow() + 1;
+        sheet.getRange(nextRecRow, 3).setNumberFormat('@');
+        sheet.getRange(nextRecRow, 1, 1, 8).setValues([
+          [
+            body.submissionId,
+            now,
+            recCls,
+            body.studentNumber || '',
+            body.studentName || '',
+            body.achievementLevel || '',
+            body.recordText || '',
+            body.generationMethod || 'hybrid',
+          ],
         ]);
       }
 
