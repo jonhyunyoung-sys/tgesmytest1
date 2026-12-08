@@ -45,6 +45,7 @@ import {
   getDungeonRankGrade,
   getDungeonThreatTier,
   getHeroPowerSnapshot,
+  getRoomMonsters,
   HERO_CLASS_LIST,
   HERO_CLASSES,
   rollBoonDraft,
@@ -167,6 +168,10 @@ export function DungeonCrawlerGame({
   const [loadHeroOpen, setLoadHeroOpen] = useState(false);
   const [doorChoices, setDoorChoices] = useState<DungeonDoorOption[] | null>(null);
   const [boonDraft, setBoonDraft] = useState<DungeonBoonDef[] | null>(null);
+  const [targetIdx, setTargetIdx] = useState(0);
+  const [inspectedAction, setInspectedAction] = useState<
+    'attack' | 'skill' | 'bag' | 'overwhelm' | 'flee' | null
+  >(null);
 
   // Combat & RPG Visual Juice
   const [heroAnim, setHeroAnim] = useState<'idle' | 'lunge' | 'hit'>('idle');
@@ -222,7 +227,7 @@ export function DungeonCrawlerGame({
 
   const progressRatio = questions.length > 0 ? nextQuestionIdx / questions.length : 0;
   const dungeonScore = useMemo(() => computeDungeonScore(dungeon), [dungeon]);
-  const combatPreview = useMemo(() => computeCombatPreview(dungeon), [dungeon]);
+  const combatPreview = useMemo(() => computeCombatPreview(dungeon, targetIdx), [dungeon, targetIdx]);
   const quickSlots = useMemo(() => {
     const seen = new Map<
       DungeonItemId,
@@ -369,17 +374,17 @@ export function DungeonCrawlerGame({
                     }`}
                   >
                     <div
-                      className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${cls.accentGradient} p-1 shadow-inner`}
+                      className={`relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-300/35 bg-[#0b1020] shadow-inner`}
                     >
                       <img
                         src={cls.image}
                         alt={cls.name}
-                        className="h-14 w-auto object-contain drop-shadow-md transition group-hover:scale-105"
+                        className="h-full w-full object-cover transition group-hover:scale-105"
                       />
                       <img
                         src={cls.badgeIcon}
                         alt=""
-                        className="absolute right-0.5 bottom-0.5 h-5 w-5 rounded-full bg-slate-950/80 p-0.5 object-contain"
+                        className="absolute right-0.5 bottom-0.5 h-5 w-5 rounded-full bg-slate-950/90 p-0.5 object-contain"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -415,20 +420,21 @@ export function DungeonCrawlerGame({
               <div className="relative z-10 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
                 {/* Pedestal Illustration */}
                 <div
-                  className={`relative flex h-52 flex-col items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br ${spotlight.accentGradient} p-4 shadow-xl sm:col-span-5 sm:h-60`}
+                  className={`relative flex h-56 flex-col items-center justify-center overflow-hidden rounded-2xl border border-amber-300/40 bg-[#0b1020] p-3 shadow-xl sm:col-span-5 sm:h-64`}
                 >
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.28),transparent_65%)]" />
+                  <div
+                    className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-25 ${spotlight.accentGradient}`}
+                  />
                   <img
                     src={spotlight.badgeIcon}
                     alt=""
-                    className="absolute top-3 left-3 h-8 w-8 rounded-xl bg-slate-950/60 p-1 object-contain shadow"
+                    className="absolute top-3 left-3 z-20 h-9 w-9 rounded-xl border border-white/20 bg-slate-950/85 p-1 object-contain shadow"
                   />
                   <img
                     src={spotlight.image}
                     alt={spotlight.name}
-                    className="animate-arcade-bob relative z-10 h-40 w-auto object-contain drop-shadow-[0_18px_22px_rgba(0,0,0,0.65)] sm:h-44"
+                    className="animate-arcade-bob relative z-10 h-44 w-44 rounded-2xl object-cover drop-shadow-[0_18px_22px_rgba(0,0,0,0.75)] sm:h-48 sm:w-48"
                   />
-                  <div className="h-3 w-28 rounded-full bg-black/45 blur-[2px]" />
                 </div>
 
                 {/* Stat Bars & Abilities */}
@@ -496,28 +502,34 @@ export function DungeonCrawlerGame({
                       <p className="text-[10px] font-black text-emerald-300">고유 패시브</p>
                       <p className="mt-0.5 font-semibold">{spotlight.passiveDesc}</p>
                     </div>
-                    <div className="rounded-xl border border-indigo-400/35 bg-indigo-950/60 px-3 py-2.5 text-indigo-100">
-                      <div className="flex items-center gap-3">
+                    <div className="rounded-xl border border-indigo-400/40 bg-indigo-950/65 px-3.5 py-3 text-indigo-100">
+                      <div className="flex items-start gap-3">
                         <img
                           src={spotlight.skillIcon}
                           alt={spotlight.skillName}
-                          className="h-12 w-12 shrink-0 rounded-xl border-2 border-amber-300/65 object-cover shadow-lg"
+                          className="h-14 w-14 shrink-0 rounded-xl border-2 border-amber-300/75 object-cover shadow-lg"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-xs font-black text-amber-300">
-                              필살 스킬 · [{spotlight.skillName}]
-                            </p>
-                            <div className="flex shrink-0 items-center gap-0.5">
-                              {Array.from({ length: spotlight.skillCost }).map((_, i) => (
-                                <Zap
-                                  key={i}
-                                  className="h-3.5 w-3.5 fill-cyan-300 text-cyan-200"
-                                />
-                              ))}
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-xs font-black text-amber-300 sm:text-sm">
+                                [{spotlight.skillName}]
+                              </p>
+                              <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                                {spotlight.skillTag}
+                              </span>
                             </div>
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[11px] font-black text-cyan-200">
+                              ⚡{spotlight.skillCost}
+                            </span>
                           </div>
-                          <p className="mt-0.5 font-semibold">{spotlight.skillDesc}</p>
+                          <ul className="mt-1.5 space-y-1 text-[11px] font-semibold text-slate-100 sm:text-xs">
+                            {spotlight.skillEffects.map((eff) => (
+                              <li key={eff} className="leading-snug">
+                                {eff}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       </div>
                     </div>
@@ -573,6 +585,7 @@ export function DungeonCrawlerGame({
             onLoaded={(hero: SavedHeroProfile) => {
               gameSound.playVictory();
               setSelectedClass(hero.heroClass);
+              setTargetIdx(0);
               setDungeon(createDungeonStateFromSavedHero(hero));
               setLoadHeroOpen(false);
             }}
@@ -586,8 +599,17 @@ export function DungeonCrawlerGame({
   // === ACTIVE DUNGEON DATA ===
   const cls = HERO_CLASSES[dungeon.heroClass];
   const currentRoom = dungeon.rooms[dungeon.roomIndex] ?? dungeon.rooms[0];
-  const monster = currentRoom?.monster;
-  const inActiveCombat = Boolean(monster && monster.hp > 0 && !currentRoom.cleared);
+  const roomMonsters = getRoomMonsters(currentRoom);
+  const aliveMonsters = roomMonsters.filter((m) => m.hp > 0);
+  const activeTargetIdx =
+    roomMonsters[targetIdx] && roomMonsters[targetIdx].hp > 0
+      ? targetIdx
+      : Math.max(
+          0,
+          roomMonsters.findIndex((m) => m.hp > 0)
+        );
+  const monster = roomMonsters[activeTargetIdx] ?? currentRoom?.monster;
+  const inActiveCombat = aliveMonsters.length > 0 && !currentRoom.cleared;
   const remainingQuestions = Math.max(0, questions.length - nextQuestionIdx);
   const allQuestionsSolved = remainingQuestions === 0;
   const activeQuestion = questions[nextQuestionIdx] ?? null;
@@ -682,161 +704,257 @@ export function DungeonCrawlerGame({
 
     const weakMult = dungeon.debuff?.kind === 'weak' ? 0.7 : 1;
     const buffMult = dungeon.atkBuffTurns > 0 ? 1.35 : 1;
-    const armorTraitMult = !useSkill && monster.trait === 'armored' ? 0.75 : 1;
-    const overwhelmBonusMult =
-      monster.masteryMode === 'conquered_overwhelm'
-        ? 1.35
-        : monster.masteryMode === 'hero_advantage'
-          ? 1.15
-          : 1;
-
-    let dmg = 0;
-    let isCrit = false;
     const hasThermal = dungeon.boons.includes('thermal_overdrive');
     const hasOptical = dungeon.boons.includes('optical_crit_lens');
     const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
     const critMultVal = hasOptical ? 1.85 : 1.55;
     const critBonus = hasThermal ? 0.08 : 0;
 
-    if (useSkill && cls.id === 'ranger') {
-      // 2 distinct rapid hits!
-      const skillBonus = hasTyphoon ? 1.25 : 1;
-      const hit1Crit = Math.random() < 0.55 + critBonus;
-      const hit2Crit = Math.random() < 0.55 + critBonus;
-      const hit1 = Math.max(
+    const nextMonsters = roomMonsters.map((m) => ({ ...m }));
+    const calcDamage = (
+      targetMon: (typeof nextMonsters)[number],
+      mult: number,
+      critChanceVal: number,
+      applyArmorTrait: boolean
+    ) => {
+      const crit = Math.random() < critChanceVal;
+      const armorMult = applyArmorTrait && targetMon.trait === 'armored' ? 0.75 : 1;
+      const overwhelmMult =
+        targetMon.masteryMode === 'conquered_overwhelm'
+          ? 1.35
+          : targetMon.masteryMode === 'hero_advantage'
+            ? 1.15
+            : 1;
+      const val = Math.max(
         6,
         Math.round(
           dungeon.atk *
             weakMult *
             buffMult *
-            1.2 *
-            skillBonus *
-            overwhelmBonusMult *
-            (hit1Crit ? critMultVal : 1)
+            mult *
+            armorMult *
+            overwhelmMult *
+            (crit ? critMultVal : 1)
         )
       );
-      const hit2 = Math.max(
-        6,
-        Math.round(
-          dungeon.atk *
-            weakMult *
-            buffMult *
-            1.2 *
-            skillBonus *
-            overwhelmBonusMult *
-            (hit2Crit ? critMultVal : 1)
-        )
-      );
-      dmg = hit1 + hit2;
-      isCrit = hit1Crit || hit2Crit;
-      spawnFloat('monster', `${hit1Crit ? 'CRIT ' : ''}-${hit1}`, hit1Crit ? 'crit' : 'dmg');
-      spawnFloat('monster', `${hit2Crit ? 'CRIT ' : ''}-${hit2}`, hit2Crit ? 'crit' : 'dmg', 160);
-    } else {
-      const critChance = (cls.id === 'ranger' ? 0.35 : 0.15) + critBonus;
-      isCrit = Math.random() < critChance;
-      const critMult = isCrit ? critMultVal : 1;
-      let skillMult = 1;
-      if (useSkill) {
-        if (cls.id === 'knight') skillMult = 2.0;
-        else if (cls.id === 'mage') skillMult = 2.5;
-        if (hasTyphoon) skillMult *= 1.25;
-      }
-      dmg = Math.max(
-        8,
-        Math.round(
-          dungeon.atk *
-            weakMult *
-            buffMult *
-            skillMult *
-            critMult *
-            armorTraitMult *
-            overwhelmBonusMult
-        )
-      );
-      spawnFloat('monster', `${isCrit ? 'CRIT! ' : ''}-${dmg}`, isCrit ? 'crit' : 'dmg');
-    }
+      return { val, crit };
+    };
 
-    const nextMonsterHp = Math.max(0, monster.hp - dmg);
-    const nextMonsterStun =
-      useSkill && cls.id === 'mage' ? 1 : Math.max(0, monster.stunnedTurns - 1);
+    let primaryDmg = 0;
+    let totalDmg = 0;
+    let isCrit = false;
+
+    if (useSkill && cls.id === 'mage') {
+      // AoE lightning storm hitting and stunning ALL alive enemies!
+      const skillMult = 2.5 * (hasTyphoon ? 1.25 : 1);
+      for (let i = 0; i < nextMonsters.length; i++) {
+        if (nextMonsters[i].hp <= 0) continue;
+        const hit = calcDamage(nextMonsters[i], skillMult, 0.15 + critBonus, false);
+        nextMonsters[i].hp = Math.max(0, nextMonsters[i].hp - hit.val);
+        nextMonsters[i].stunnedTurns = 1;
+        totalDmg += hit.val;
+        if (i === activeTargetIdx) primaryDmg = hit.val;
+        if (hit.crit) isCrit = true;
+      }
+      spawnFloat(
+        'monster',
+        `광역! -${primaryDmg || totalDmg}${isCrit ? ' CRIT' : ''}`,
+        isCrit ? 'crit' : 'dmg'
+      );
+    } else if (useSkill && cls.id === 'ranger') {
+      // 2 rapid crit hits; if shot 1 defeats active target, shot 2 chains onto next alive enemy!
+      const skillBonus = hasTyphoon ? 1.25 : 1;
+      const t1 = nextMonsters[activeTargetIdx];
+      const shot1 = calcDamage(t1, 1.2 * skillBonus, 0.55 + critBonus, false);
+      t1.hp = Math.max(0, t1.hp - shot1.val);
+      let secondIdx = activeTargetIdx;
+      if (t1.hp === 0) {
+        const alt = nextMonsters.findIndex((m) => m.hp > 0);
+        if (alt >= 0) secondIdx = alt;
+      }
+      const t2 = nextMonsters[secondIdx];
+      const shot2 = calcDamage(t2, 1.2 * skillBonus, 0.55 + critBonus, false);
+      t2.hp = Math.max(0, t2.hp - shot2.val);
+      totalDmg = shot1.val + shot2.val;
+      isCrit = shot1.crit || shot2.crit;
+      spawnFloat('monster', `${shot1.crit ? 'CRIT ' : ''}-${shot1.val}`, shot1.crit ? 'crit' : 'dmg');
+      spawnFloat(
+        'monster',
+        `${secondIdx !== activeTargetIdx ? '연쇄 ' : ''}-${shot2.val}`,
+        shot2.crit ? 'crit' : 'dmg',
+        160
+      );
+    } else if (useSkill && cls.id === 'knight') {
+      // Heavy primary hit + 45% splash shockwave to all other alive enemies!
+      const skillMult = 2.0 * (hasTyphoon ? 1.25 : 1);
+      const tMain = nextMonsters[activeTargetIdx];
+      const mainHit = calcDamage(tMain, skillMult, 0.15 + critBonus, false);
+      tMain.hp = Math.max(0, tMain.hp - mainHit.val);
+      tMain.stunnedTurns = Math.max(0, tMain.stunnedTurns - 1);
+      totalDmg += mainHit.val;
+      isCrit = mainHit.crit;
+      let splashCount = 0;
+      for (let i = 0; i < nextMonsters.length; i++) {
+        if (i === activeTargetIdx || nextMonsters[i].hp <= 0) continue;
+        const splashDmg = Math.max(6, Math.round(mainHit.val * 0.45));
+        nextMonsters[i].hp = Math.max(0, nextMonsters[i].hp - splashDmg);
+        nextMonsters[i].stunnedTurns = Math.max(0, nextMonsters[i].stunnedTurns - 1);
+        totalDmg += splashDmg;
+        splashCount++;
+      }
+      spawnFloat(
+        'monster',
+        `${isCrit ? 'CRIT! ' : ''}-${mainHit.val}${splashCount > 0 ? ' +충격파' : ''}`,
+        isCrit ? 'crit' : 'dmg'
+      );
+    } else {
+      // Single target normal attack
+      const tMain = nextMonsters[activeTargetIdx];
+      const hit = calcDamage(tMain, 1, (cls.id === 'ranger' ? 0.35 : 0.15) + critBonus, true);
+      tMain.hp = Math.max(0, tMain.hp - hit.val);
+      tMain.stunnedTurns = Math.max(0, tMain.stunnedTurns - 1);
+      totalDmg = hit.val;
+      isCrit = hit.crit;
+      spawnFloat('monster', `${isCrit ? 'CRIT! ' : ''}-${hit.val}`, isCrit ? 'crit' : 'dmg');
+    }
 
     if (useSkill) gameSound.playCriticalHit();
     else gameSound.playThemeActionSuccess('rocket', isCrit ? 4 : 2);
+
+    const justDefeated = roomMonsters.filter((orig, idx) => orig.hp > 0 && nextMonsters[idx].hp === 0);
+    const remainingAlive = nextMonsters.filter((m) => m.hp > 0);
+    const allCleared = remainingAlive.length === 0;
+    const nextRep = remainingAlive[0] ?? nextMonsters[0];
 
     const updatedRooms = dungeon.rooms.map((r, idx) =>
       idx === dungeon.roomIndex
         ? {
             ...r,
-            cleared: nextMonsterHp === 0,
-            monster: { ...monster, hp: nextMonsterHp, stunnedTurns: nextMonsterStun },
+            cleared: allCleared,
+            monster: nextRep,
+            monsters: nextMonsters,
           }
         : r
     );
 
-    if (nextMonsterHp === 0) {
-      resolveMonsterDefeat(monster, updatedRooms, cost, useSkill && cls.id === 'knight');
+    if (allCleared) {
+      resolveMonstersDefeated(
+        justDefeated.length > 0 ? justDefeated : [monster],
+        updatedRooms,
+        cost,
+        useSkill && cls.id === 'knight'
+      );
       return;
     }
 
-    // Monster survives -> Counterattack (unless stunned!)
+    // Partial kills in a multi-enemy room -> grant instant rewards for defeated ones & retarget alive!
+    let nextGold = dungeon.gold;
     let nextHp = dungeon.hp;
-    let nextDebuff = dungeon.debuff;
-    let counterLog = '';
-    const nextShieldTurns = useSkill && cls.id === 'knight' ? 2 : dungeon.shieldBuffTurns;
+    let killCount = 0;
+    let expFromKills = 0;
+    if (justDefeated.length > 0) {
+      const gMult =
+        (cls.id === 'ranger' ? 1.3 : 1) * (dungeon.boons.includes('magnet_looter') ? 1.25 : 1);
+      for (const defM of justDefeated) {
+        nextGold += Math.round(defM.goldReward * gMult);
+        expFromKills += defM.expReward;
+        killCount++;
+      }
+      if (dungeon.boons.includes('auto_filter')) {
+        nextHp = Math.min(dungeon.maxHp, nextHp + 14 * justDefeated.length);
+      }
+      spawnFloat('hero', `+${nextGold - dungeon.gold}G`, 'gold', 220);
+      setTargetIdx(nextMonsters.findIndex((m) => m.hp > 0));
+    }
 
-    if (monster.stunnedTurns > 0 || (useSkill && cls.id === 'mage')) {
-      counterLog = `${monster.name}이(가) 기절해 반격하지 못했습니다!`;
-      spawnFloat('monster', '기절!', 'gold', 220);
-    } else {
-      const fragileMult = dungeon.debuff?.kind === 'fragile' ? 1.4 : 1;
-      const shieldMult = nextShieldTurns > 0 ? 0.5 : 1;
-      const enrageMult =
-        monster.trait === 'enrage' && nextMonsterHp <= monster.maxHp * 0.5 ? 1.35 : 1;
-      const overwhelmDefMult = monster.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
-      const monsterDmg = Math.max(
-        monster.masteryMode === 'conquered_overwhelm' ? 2 : 3,
+    // Surviving enemies counterattack (coordinated pack softener when 2+ alive)
+    let nextDebuff = dungeon.debuff;
+    const nextShieldTurns = useSkill && cls.id === 'knight' ? 2 : dungeon.shieldBuffTurns;
+    const fragileMult = dungeon.debuff?.kind === 'fragile' ? 1.4 : 1;
+    const shieldMult = nextShieldTurns > 0 ? 0.5 : 1;
+    const packCoordMult = remainingAlive.length >= 2 ? 0.72 : 1.0;
+
+    let totalCounterDmg = 0;
+    let stunnedSkipCount = 0;
+    let poisonedThisTurn = false;
+    for (const surv of remainingAlive) {
+      if (surv.stunnedTurns > 0) {
+        stunnedSkipCount++;
+        continue;
+      }
+      const enrageMult = surv.trait === 'enrage' && surv.hp <= surv.maxHp * 0.5 ? 1.35 : 1;
+      const overwhelmDefMult = surv.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
+      const hitDmg = Math.max(
+        surv.masteryMode === 'conquered_overwhelm' ? 2 : 3,
         Math.round(
-          (monster.atk * enrageMult - dungeon.def) * fragileMult * shieldMult * overwhelmDefMult
+          (surv.atk * enrageMult * packCoordMult - dungeon.def) *
+            fragileMult *
+            shieldMult *
+            overwhelmDefMult
         )
       );
-      nextHp -= monsterDmg;
+      totalCounterDmg += hitDmg;
+      if (surv.trait === 'venom' && Math.random() < 0.35) {
+        nextDebuff = { ...DEBUFF_CATALOG.poison, turnsLeft: 2 };
+        poisonedThisTurn = true;
+      }
+    }
+
+    let counterLog = '';
+    if (totalCounterDmg === 0 && stunnedSkipCount > 0) {
+      counterLog = '모든 적이 기절해 반격하지 못했습니다!';
+      spawnFloat('monster', '전원 기절!', 'gold', 220);
+    } else {
+      nextHp -= totalCounterDmg;
       scheduleTimeout(() => {
         triggerMonsterAnim('lunge');
         triggerHeroAnim('hit');
-        spawnFloat('hero', `-${monsterDmg}`, 'dmg');
+        spawnFloat('hero', `-${totalCounterDmg}`, 'dmg');
       }, 220);
-      counterLog = `${monster.name}의 ${enrageMult > 1 ? '광폭 ' : ''}반격! HP -${monsterDmg}`;
-      if (monster.trait === 'venom' && Math.random() < 0.35) {
-        nextDebuff = { ...DEBUFF_CATALOG.poison, turnsLeft: 2 };
+      counterLog = `${remainingAlive.length > 1 ? `생존 적 ${remainingAlive.length}체 협공 반격` : `${remainingAlive[0].name} 반격`}! HP -${totalCounterDmg}`;
+      if (poisonedThisTurn) {
         counterLog += ' + [중독]!';
         spawnFloat('hero', '중독!', 'debuff', 380);
       }
     }
 
-    const nextState = applyTurnTick(
-      {
-        ...dungeon,
-        hp: nextHp,
-        debuff: nextDebuff,
-        rooms: updatedRooms,
-        shieldBuffTurns: nextShieldTurns,
-        logs: [
-          `${useSkill ? `[${cls.skillName}]` : '공격'} ${dmg} 피해${isCrit ? '(치명타!)' : ''} · ${counterLog}`,
-          ...dungeon.logs,
-        ],
-      },
-      cost
-    );
-    setDungeon(nextState);
+    let draftState: DungeonState = {
+      ...dungeon,
+      hp: nextHp,
+      gold: nextGold,
+      monstersDefeated: dungeon.monstersDefeated + killCount,
+      debuff: nextDebuff,
+      rooms: updatedRooms,
+      shieldBuffTurns: nextShieldTurns,
+      logs: [
+        `${useSkill ? `[${cls.skillName}]` : '공격'} 총 ${totalDmg} 피해${isCrit ? '(치명타!)' : ''}${
+          killCount > 0 ? ` · ${killCount}체 격파!` : ''
+        } · ${counterLog}`,
+        ...dungeon.logs,
+      ],
+    };
+    if (expFromKills > 0) {
+      const lvlRes = applyExpAndLevelUp(draftState, expFromKills);
+      draftState = lvlRes.next;
+      if (lvlRes.leveledUp) {
+        setLevelUpFlash((k) => k + 1);
+        spawnFloat('hero', 'LEVEL UP!', 'level', 380);
+        setBoonDraft(rollBoonDraft(draftState.boons));
+      }
+    }
+
+    setDungeon(applyTurnTick(draftState, cost));
     showBanner(
-      `${useSkill ? cls.skillName : '공격'} -${dmg} HP! ${isCrit ? 'CRITICAL!' : ''}`,
+      `${useSkill ? cls.skillName : '공격'} -${totalDmg} 피해!${
+        killCount > 0 ? ` (${killCount}체 격파!)` : ''
+      }`,
       useSkill ? 'skill' : 'hit'
     );
   };
 
-  // Shared kill reward handler (normal kill & overwhelm crush)
-  const resolveMonsterDefeat = (
-    defeated: NonNullable<typeof monster>,
+  // Shared kill reward handler (handles 1 or multiple defeated enemies + overwhelm crush)
+  const resolveMonstersDefeated = (
+    defeatedList: NonNullable<typeof monster>[],
     updatedRooms: DungeonState['rooms'],
     cost: number,
     grantKnightShield: boolean,
@@ -844,42 +962,53 @@ export function DungeonCrawlerGame({
   ) => {
     const goldBonusMult =
       (cls.id === 'ranger' ? 1.3 : 1) * (dungeon.boons.includes('magnet_looter') ? 1.25 : 1);
-    const goldEarned = Math.round(defeated.goldReward * goldBonusMult);
-    const autoFilterHeal = dungeon.boons.includes('auto_filter') ? 14 : 0;
-    const healedAfterKill = Math.min(dungeon.maxHp, dungeon.hp + autoFilterHeal);
-    const dropPool: DungeonItemId[] = defeated.isBoss
-      ? ['legend_crown', 'atk_relic', 'armor_relic']
-      : ['hp_potion', 'antidote', 'thermal_bomb', 'energy_crystal'];
-    const dropped =
-      defeated.isBoss || Math.random() < 0.45
-        ? DUNGEON_ITEMS[dropPool[Math.floor(Math.random() * dropPool.length)]]
-        : null;
+    let goldEarned = 0;
+    let expEarned = 0;
+    let bossKills = 0;
+    const newDrops: DungeonItemId[] = [];
 
-    const nextInv = dropped
-      ? [
-          ...dungeon.inventory,
-          { uid: `drop-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: dropped.id },
-        ]
-      : dungeon.inventory;
+    for (const defM of defeatedList) {
+      goldEarned += Math.round(defM.goldReward * goldBonusMult);
+      expEarned += defM.expReward;
+      if (defM.isBoss) bossKills++;
+      const dropPool: DungeonItemId[] = defM.isBoss
+        ? ['legend_crown', 'atk_relic', 'armor_relic']
+        : ['hp_potion', 'antidote', 'thermal_bomb', 'energy_crystal'];
+      if (defM.isBoss || Math.random() < 0.4) {
+        newDrops.push(dropPool[Math.floor(Math.random() * dropPool.length)]);
+      }
+    }
+
+    const autoFilterHeal = dungeon.boons.includes('auto_filter') ? 14 * defeatedList.length : 0;
+    const healedAfterKill = Math.min(dungeon.maxHp, dungeon.hp + autoFilterHeal);
+    const addedInv = newDrops.map((itemId, idx) => ({
+      uid: `drop-${Date.now()}-${idx}-${Math.floor(Math.random() * 999)}`,
+      itemId,
+    }));
+    const firstDropName = newDrops[0] ? DUNGEON_ITEMS[newDrops[0]].name : '';
+    const titleStr =
+      defeatedList.length > 1
+        ? `${defeatedList[0].name} 등 ${defeatedList.length}마리`
+        : defeatedList[0].name;
 
     const baseState: DungeonState = {
       ...dungeon,
       hp: healedAfterKill,
       rooms: updatedRooms,
       gold: dungeon.gold + goldEarned,
-      monstersDefeated: dungeon.monstersDefeated + 1,
-      bossesDefeated: dungeon.bossesDefeated + (defeated.isBoss ? 1 : 0),
+      monstersDefeated: dungeon.monstersDefeated + defeatedList.length,
+      bossesDefeated: dungeon.bossesDefeated + bossKills,
       shieldBuffTurns: grantKnightShield ? 2 : dungeon.shieldBuffTurns,
-      inventory: nextInv,
+      inventory: [...dungeon.inventory, ...addedInv],
       logs: [
-        `${crushPrefix}${defeated.name} 격파! +${goldEarned}G · +${defeated.expReward} EXP${
-          dropped ? ` · [${dropped.name}] 드롭!` : ''
+        `${crushPrefix}${titleStr} 격파! +${goldEarned}G · +${expEarned} EXP${
+          newDrops.length > 0 ? ` · [${firstDropName}]${newDrops.length > 1 ? ` 외 ${newDrops.length - 1}` : ''} 드롭!` : ''
         }${autoFilterHeal > 0 ? ` · 필터 회복 +${autoFilterHeal}` : ''}`,
         ...dungeon.logs,
       ],
     };
 
-    const { next: leveled, leveledUp } = applyExpAndLevelUp(baseState, defeated.expReward);
+    const { next: leveled, leveledUp } = applyExpAndLevelUp(baseState, expEarned);
     const finalState = applyTurnTick(leveled, cost);
     setDungeon(finalState);
 
@@ -890,16 +1019,16 @@ export function DungeonCrawlerGame({
       spawnFloat('hero', 'LEVEL UP!', 'level', 380);
     }
 
-    if (leveledUp || defeated.isBoss) {
+    if (leveledUp || bossKills > 0) {
       setBoonDraft(rollBoonDraft(finalState.boons));
     }
 
-    if (defeated.isBoss) gameSound.playBossDefeat();
+    if (bossKills > 0) gameSound.playBossDefeat();
     else if (leveledUp) gameSound.playUpgradeBuy();
 
     showBanner(
-      `${crushPrefix || (leveledUp ? 'LEVEL UP! ' : '')}${defeated.name} 격파! (+${goldEarned}G${
-        dropped ? ` · ${dropped.name}` : ''
+      `${crushPrefix || (leveledUp ? 'LEVEL UP! ' : '')}${titleStr} 격파! (+${goldEarned}G${
+        firstDropName ? ` · ${firstDropName}` : ''
       })`,
       'loot'
     );
@@ -907,26 +1036,27 @@ export function DungeonCrawlerGame({
 
   // ACTION 1B: Instant Overwhelm Breakthrough on previously conquered monsters/bosses (⚡1)
   const handleOverwhelmCrush = () => {
-    if (!inActiveCombat || !monster || monster.masteryMode !== 'conquered_overwhelm') return;
+    if (!inActiveCombat || !combatPreview.canOverwhelmSkip) return;
     if (!requireEnergy(1)) return;
 
     triggerHeroAnim('lunge');
     triggerMonsterAnim('hit');
     triggerSlash('skill');
     gameSound.playCriticalHit();
-    spawnFloat('monster', `압도 돌파! -${monster.hp}`, 'crit');
+    spawnFloat('monster', '전원 압도 돌파!', 'crit');
 
+    const wiped = roomMonsters.map((m) => ({ ...m, hp: 0 }));
     const updatedRooms = dungeon.rooms.map((r, idx) =>
       idx === dungeon.roomIndex
-        ? { ...r, cleared: true, monster: { ...monster, hp: 0 } }
+        ? { ...r, cleared: true, monster: wiped[0], monsters: wiped }
         : r
     );
-    resolveMonsterDefeat(
-      monster,
+    resolveMonstersDefeated(
+      aliveMonsters,
       updatedRooms,
       1,
       false,
-      `⚡ 압도 돌파! ${monster.isBoss ? '기존 보스 ' : ''}`
+      `⚡ 압도 돌파! ${aliveMonsters.some((m) => m.isBoss) ? '기존 보스 ' : ''}`
     );
   };
 
@@ -1067,6 +1197,7 @@ export function DungeonCrawlerGame({
       }
 
       gameSound.playTokenHop(dungeon.roomIndex + 1);
+      setTargetIdx(0);
       const nextRoom = dungeon.rooms[nextRoomIdx];
       if (nextRoom.kind === 'boss') {
         gameSound.playBossIntro();
@@ -1100,6 +1231,7 @@ export function DungeonCrawlerGame({
       const crossedFrontier =
         dungeon.previousBestFloor > 0 && nextFloor === dungeon.previousBestFloor + 1;
       gameSound.playUnitClear();
+      setTargetIdx(0);
       setDungeon(
         applyTurnTick(
           {
@@ -1133,6 +1265,7 @@ export function DungeonCrawlerGame({
 
   const handlePickDoor = (door: DungeonDoorOption) => {
     setDoorChoices(null);
+    setTargetIdx(0);
     const nextRoomIdx = dungeon.roomIndex + 1;
     const updatedRooms = dungeon.rooms.map((rm, idx) => (idx === nextRoomIdx ? door.room : rm));
     gameSound.playTokenHop(nextRoomIdx + 1);
@@ -1300,41 +1433,50 @@ export function DungeonCrawlerGame({
       return;
     }
 
-    if (itemId === 'thermal_bomb' && monster) {
+    if (itemId === 'thermal_bomb' && inActiveCombat) {
       gameSound.playCriticalHit();
       triggerMonsterAnim('hit');
       triggerSlash('bomb');
-      spawnFloat('monster', '-48 폭탄!', 'crit');
-      const nextHp = Math.max(0, monster.hp - 48);
+      spawnFloat('monster', '-48 광역 폭탄!', 'crit');
+      const nextMonsters = roomMonsters.map((m) =>
+        m.hp > 0 ? { ...m, hp: Math.max(0, m.hp - 48) } : m
+      );
+      const justDead = roomMonsters.filter((m, idx) => m.hp > 0 && nextMonsters[idx].hp === 0);
+      const allCleared = nextMonsters.every((m) => m.hp === 0);
+      const rep = nextMonsters.find((m) => m.hp > 0) ?? nextMonsters[0];
       const updatedRooms = dungeon.rooms.map((r, idx) =>
         idx === dungeon.roomIndex
-          ? { ...r, cleared: nextHp === 0, monster: { ...monster, hp: nextHp } }
+          ? { ...r, cleared: allCleared, monster: rep, monsters: nextMonsters }
           : r
       );
       let base: DungeonState = {
         ...dungeon,
         inventory: filteredInv,
         rooms: updatedRooms,
-        logs: [`열에너지 폭탄 투척! ${monster.name}에게 48 고정 피해!`, ...dungeon.logs],
+        logs: [`열에너지 폭탄 투척! 생존 적 전원에게 48 고정 피해!`, ...dungeon.logs],
       };
-      if (nextHp === 0) {
+      if (justDead.length > 0) {
+        const gGain = justDead.reduce((acc, d) => acc + d.goldReward, 0);
+        const eGain = justDead.reduce((acc, d) => acc + d.expReward, 0);
         base = {
           ...base,
-          gold: base.gold + monster.goldReward,
-          monstersDefeated: base.monstersDefeated + 1,
-          bossesDefeated: base.bossesDefeated + (monster.isBoss ? 1 : 0),
+          gold: base.gold + gGain,
+          monstersDefeated: base.monstersDefeated + justDead.length,
+          bossesDefeated: base.bossesDefeated + justDead.filter((d) => d.isBoss).length,
         };
-        const lvl = applyExpAndLevelUp(base, monster.expReward);
+        const lvl = applyExpAndLevelUp(base, eGain);
         base = lvl.next;
         if (lvl.leveledUp) {
           setLevelUpFlash((k) => k + 1);
           spawnFloat('hero', 'LEVEL UP!', 'level', 300);
         }
-        spawnFloat('hero', `+${monster.goldReward}G`, 'gold', 180);
+        spawnFloat('hero', `+${gGain}G`, 'gold', 180);
       }
       setDungeon(applyTurnTick(base, def.energyCost));
       showBanner(
-        nextHp === 0 ? `폭탄으로 ${monster.name} 즉사 격파!` : '열에너지 폭탄 -48 피해!',
+        justDead.length > 0
+          ? `광역 폭탄으로 ${justDead.length}체 격파!`
+          : '열에너지 광역 폭탄 -48 피해!',
         'skill'
       );
     }
@@ -1477,23 +1619,23 @@ export function DungeonCrawlerGame({
         </div>
       )}
 
-      {/* === A. COMPACT TOP RPG HUD BAR === */}
-      <header className="relative z-20 shrink-0 border-b border-white/15 bg-slate-950/90 px-3 py-2 backdrop-blur-md md:px-5">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-2">
-          {/* Left: Hero Portrait Medallion + HP & EXP */}
-          <div className="flex items-center gap-2.5">
+      {/* === A. LARGE TOP RPG HUD BAR === */}
+      <header className="relative z-20 shrink-0 border-b-2 border-amber-300/20 bg-slate-950/95 px-4 py-2.5 shadow-lg backdrop-blur-md md:px-6 sm:py-3">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3">
+          {/* Left: Larger Hero Portrait Medallion + Thicker HP & EXP */}
+          <div className="flex items-center gap-3">
             <div
               onClick={onSecretLogoTap}
-              className={`relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-amber-300 bg-gradient-to-br ${cls.accentGradient} p-0.5 shadow-lg`}
+              className={`relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-300 bg-[#0b1020] shadow-xl sm:h-16 sm:w-16`}
             >
-              <img src={cls.image} alt={cls.name} className="h-9 w-9 rounded-full object-contain" />
-              <span className="absolute -right-1 -bottom-1 rounded-full border border-amber-200 bg-amber-400 px-1.5 py-0 font-mono text-[10px] font-black text-slate-950 shadow">
+              <img src={cls.image} alt={cls.name} className="h-full w-full object-cover" />
+              <span className="absolute right-0.5 bottom-0.5 rounded-lg border border-amber-200 bg-amber-400 px-1.5 py-0 font-mono text-[11px] font-black text-slate-950 shadow">
                 Lv.{dungeon.level}
               </span>
             </div>
 
-            <div className="w-36 sm:w-44">
-              <div className="flex items-center justify-between text-[11px] font-black">
+            <div className="w-44 sm:w-56">
+              <div className="flex items-center justify-between text-xs font-black sm:text-sm">
                 <span className="truncate text-white">{cls.name}</span>
                 <span
                   className={`font-mono ${
@@ -1503,7 +1645,7 @@ export function DungeonCrawlerGame({
                   {dungeon.hp}/{dungeon.maxHp}
                 </span>
               </div>
-              <div className="game-hp-track mt-0.5 h-2 rounded-full">
+              <div className="game-hp-track mt-1 h-3.5 rounded-full">
                 <div
                   className={`game-hp-fill h-full rounded-full transition-all duration-300 ${
                     hpPct <= 30
@@ -1513,14 +1655,14 @@ export function DungeonCrawlerGame({
                   style={{ width: `${hpPct}%` }}
                 />
               </div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+              <div className="mt-1 flex items-center gap-2">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
                     style={{ width: `${expPct}%` }}
                   />
                 </div>
-                <span className="font-mono text-[9px] font-bold text-emerald-300">
+                <span className="font-mono text-[11px] font-bold text-emerald-300">
                   EXP {expPct}%
                 </span>
               </div>
@@ -1528,17 +1670,17 @@ export function DungeonCrawlerGame({
           </div>
 
           {/* Center: Connected Dungeon Minimap Path + Floor Badge */}
-          <div className="hidden items-center gap-2.5 lg:flex">
+          <div className="hidden items-center gap-3 lg:flex">
             <div className="flex flex-col items-end text-right">
-              <span className="font-mono text-xs font-black text-amber-300">
+              <span className="font-mono text-sm font-black text-amber-300 sm:text-base">
                 B{dungeon.floor}F · {biome.name}
               </span>
-              <span className={`mt-0.5 rounded-full px-2 py-0 text-[10px] font-bold ${threatTier.badgeStyle}`}>
+              <span className={`mt-0.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${threatTier.badgeStyle}`}>
                 {threatTier.label}
               </span>
             </div>
 
-            <div className="flex items-center rounded-2xl border border-white/10 bg-white/5 px-3 py-1.5">
+            <div className="flex items-center rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2">
               {dungeon.rooms.map((rm, idx) => {
                 const active = idx === dungeon.roomIndex;
                 const cleared = rm.cleared && idx < dungeon.roomIndex;
@@ -1546,33 +1688,33 @@ export function DungeonCrawlerGame({
                   <div key={idx} className="flex items-center">
                     <div
                       title={`${idx + 1}. ${rm.label}`}
-                      className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 transition ${
+                      className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
                         active
-                          ? 'scale-110 border-amber-300 bg-amber-400/25 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.5)]'
+                          ? 'scale-110 border-amber-300 bg-amber-400/25 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.55)]'
                           : cleared
                             ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-300'
                             : 'border-white/15 bg-slate-900/80 text-slate-400 opacity-65'
                       }`}
                     >
                       {cleared ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                        <CheckCircle2 className="h-5 w-5 text-emerald-300" />
                       ) : rm.kind === 'treasure' ? (
-                        <img src="images/kenney/crate_gold.png" alt="" className="h-4 w-4 object-contain" />
+                        <img src="images/kenney/crate_gold.png" alt="" className="h-5 w-5 object-contain" />
                       ) : rm.kind === 'camp' ? (
-                        <img src="images/kenney/rpg_campfire.png" alt="" className="h-4 w-4 object-contain" />
+                        <img src="images/kenney/rpg_campfire.png" alt="" className="h-5 w-5 object-contain" />
                       ) : rm.kind === 'event' ? (
-                        <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
+                        <Sparkles className="h-4 w-4 text-fuchsia-300" />
                       ) : rm.kind === 'boss' ? (
-                        <img src="images/kenney/icon_crown.png" alt="" className="h-4 w-4 object-contain" />
+                        <img src="images/kenney/icon_crown.png" alt="" className="h-5 w-5 object-contain" />
                       ) : rm.kind === 'stairs' ? (
-                        <img src="images/kenney/rpg_tower.png" alt="" className="h-4 w-4 object-contain" />
+                        <img src="images/kenney/rpg_tower.png" alt="" className="h-5 w-5 object-contain" />
                       ) : idx === 2 ? (
-                        <Skull className="h-3.5 w-3.5 text-rose-300" />
+                        <Skull className="h-4 w-4 text-rose-300" />
                       ) : (
-                        <Swords className="h-3.5 w-3.5 text-amber-200" />
+                        <Swords className="h-4 w-4 text-amber-200" />
                       )}
                       {active && (
-                        <span className="absolute -bottom-1.5 rounded bg-amber-400 px-1 font-mono text-[8px] font-black text-slate-950">
+                        <span className="absolute -bottom-1.5 rounded bg-amber-400 px-1.5 font-mono text-[9px] font-black text-slate-950">
                           {idx + 1}
                         </span>
                       )}
@@ -1590,19 +1732,19 @@ export function DungeonCrawlerGame({
             </div>
           </div>
 
-          {/* Right: Resources + Quiz CTA + Controls */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-cyan-300/60 bg-cyan-500/20 px-2.5 py-1.5 text-xs font-black text-cyan-200">
+          {/* Right: Bigger Resources + Quiz CTA + Controls */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <div className="flex items-center gap-1.5 rounded-xl border border-cyan-300/60 bg-cyan-500/20 px-3 py-2 text-sm font-black text-cyan-200">
               <Zap className="h-4 w-4 fill-cyan-300 text-cyan-200" />
-              <span className="font-mono text-sm">{dungeon.energy}</span>
+              <span className="font-mono text-base">{dungeon.energy}</span>
             </div>
 
-            <div className="flex items-center gap-1 rounded-xl border border-amber-300/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-black text-amber-300">
-              <img src="images/kenney/coin_gold.png" alt="골드" className="h-4 w-4 object-contain" />
-              <span className="font-mono text-sm">{dungeon.gold}G</span>
+            <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-2 text-sm font-black text-amber-300">
+              <img src="images/kenney/coin_gold.png" alt="골드" className="h-5 w-5 object-contain" />
+              <span className="font-mono text-base">{dungeon.gold}G</span>
             </div>
 
-            <span className="hidden rounded-xl border border-white/10 bg-black/50 px-2.5 py-1.5 font-mono text-xs font-black text-sky-200 sm:inline-block">
+            <span className="hidden rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-sm font-black text-sky-200 sm:inline-block">
               {examConfig.totalSets > 1 ? `S${currentSetIndex + 1}/${examConfig.totalSets} · ` : ''}
               {nextQuestionIdx}/{questions.length}
             </span>
@@ -1611,11 +1753,11 @@ export function DungeonCrawlerGame({
               <button
                 type="button"
                 onClick={openQuizModal}
-                className={`arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-orange-800 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-3.5 py-2 text-xs text-white shadow-[0_0_20px_rgba(249,115,22,0.5)] hover:brightness-110 sm:text-sm ${
+                className={`arcade-btn-3d font-arcade inline-flex items-center gap-2 rounded-xl border-b-4 border-orange-800 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-4 py-2.5 text-sm text-white shadow-[0_0_24px_rgba(249,115,22,0.55)] hover:brightness-110 sm:px-5 sm:text-base ${
                   dungeon.energy === 0 ? 'animate-pulse ring-2 ring-amber-200' : ''
                 }`}
               >
-                <BookOpen className="h-4 w-4" />
+                <BookOpen className="h-5 w-5" />
                 <span>문제 풀기 ({remainingQuestions})</span>
               </button>
             ) : (
@@ -1623,9 +1765,9 @@ export function DungeonCrawlerGame({
                 type="button"
                 disabled={submitting}
                 onClick={handleFinishDungeon}
-                className="arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-emerald-800 bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs text-white shadow-lg hover:brightness-110 sm:text-sm"
+                className="arcade-btn-3d font-arcade inline-flex items-center gap-2 rounded-xl border-b-4 border-emerald-800 bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-sm text-white shadow-lg hover:brightness-110 sm:px-5 sm:text-base"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-5 w-5" />
                 <span>{submitting ? '제출 중...' : '최종 제출하기'}</span>
               </button>
             )}
@@ -1647,10 +1789,10 @@ export function DungeonCrawlerGame({
             <button
               type="button"
               onClick={toggleMute}
-              className="rounded-xl border border-white/15 bg-white/10 p-2 text-white hover:bg-white/20"
+              className="rounded-xl border border-white/15 bg-white/10 p-2.5 text-white hover:bg-white/20"
               aria-label="소리 켜기/끄기"
             >
-              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </button>
           </div>
         </div>
@@ -1780,8 +1922,8 @@ export function DungeonCrawlerGame({
 
           {/* === ARENA DUEL / ROOM STAGE === */}
           <div className="relative z-10 grid flex-1 grid-cols-12 items-center gap-2 px-4 py-2 sm:px-8">
-            {/* LEFT: HERO */}
-            <div className="relative col-span-5 flex flex-col items-center justify-end">
+            {/* LEFT (4 cols): COOL FRAMED RPG HERO */}
+            <div className="relative col-span-4 flex flex-col items-center justify-end">
               {/* Level Up Ring + Kenney Particle Burst */}
               {levelUpFlash > 0 && (
                 <div key={`lvl-${levelUpFlash}`} className="pointer-events-none absolute top-1/2 left-1/2 z-30">
@@ -1839,15 +1981,21 @@ export function DungeonCrawlerGame({
                 {heroAnim === 'hit' && (
                   <div className="animate-hit-flash pointer-events-none absolute inset-0 rounded-full bg-rose-500/45" />
                 )}
-                <img
-                  src={cls.image}
-                  alt={cls.name}
-                  className="animate-arcade-bob relative z-10 h-32 w-auto object-contain drop-shadow-[0_18px_22px_rgba(0,0,0,0.75)] sm:h-44 lg:h-48"
-                />
+                <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300/75 bg-[#0b1020] shadow-[0_20px_40px_rgba(0,0,0,0.85)]">
+                  <div
+                    className={`pointer-events-none absolute -inset-2 rounded-full bg-gradient-to-br opacity-25 blur-md ${cls.accentGradient}`}
+                  />
+                  <img
+                    src={cls.image}
+                    alt={cls.name}
+                    className="animate-arcade-bob relative z-10 h-32 w-32 object-cover sm:h-40 sm:w-40 lg:h-48 lg:w-48"
+                  />
+                  <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_24px_rgba(2,6,23,0.8)]" />
+                </div>
               </div>
 
               {/* Ground Elliptical Shadow */}
-              <div className="-mt-2 h-4 w-28 rounded-full bg-black/65 blur-[3px] sm:w-36" />
+              <div className="-mt-2 h-4 w-32 rounded-full bg-black/70 blur-[4px] sm:w-40" />
 
               {/* Underfoot Hero Stat Plate */}
               <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/15 bg-slate-900/90 px-3 py-1 font-mono text-xs font-black shadow-lg">
@@ -1867,10 +2015,10 @@ export function DungeonCrawlerGame({
               </div>
             </div>
 
-            {/* CENTER: SLASH / IMPACT VFX */}
-            <div className="relative col-span-2 flex h-full items-center justify-center">
+            {/* CENTER (1 col): SLASH / IMPACT VFX */}
+            <div className="relative col-span-1 flex h-full items-center justify-center">
               {inActiveCombat && (
-                <div className="font-arcade rounded-full border border-white/15 bg-black/50 px-3 py-1 text-xs text-amber-300/80">
+                <div className="font-arcade rounded-full border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] text-amber-300">
                   VS
                 </div>
               )}
@@ -1886,8 +2034,8 @@ export function DungeonCrawlerGame({
               )}
             </div>
 
-            {/* RIGHT: MONSTER OR ROOM ENCOUNTER */}
-            <div className="relative col-span-5 flex flex-col items-center justify-end">
+            {/* RIGHT (7 cols): SINGLE OR MULTI-ENEMY OR ROOM ENCOUNTER */}
+            <div className="relative col-span-7 flex flex-col items-center justify-end">
               {/* Floating Numbers over Monster */}
               <div className="pointer-events-none absolute -top-2 left-1/2 z-30">
                 {floatingNums
@@ -1908,7 +2056,99 @@ export function DungeonCrawlerGame({
                   ))}
               </div>
 
-              {inActiveCombat && monster ? (
+              {inActiveCombat && roomMonsters.length >= 2 ? (
+                <div className="flex w-full flex-col items-center">
+                  {/* Pack Intent & Targeting Guide Header */}
+                  <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="rounded-full border border-amber-300/60 bg-amber-500/20 px-3 py-0.5 text-[11px] font-black text-amber-200">
+                      ⚔️ 무리 전투 ({aliveMonsters.length}/{roomMonsters.length}체 생존) · 클릭해 타겟 지정!
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/60 bg-rose-950/90 px-2.5 py-0.5 text-[11px] font-black text-rose-200">
+                      <Swords className="h-3 w-3 text-rose-400" />
+                      합산 예상 반격: ~{combatPreview.expectedCounterDmg} 피해
+                    </span>
+                  </div>
+
+                  {/* Multi-Enemy Interactive Grid */}
+                  <div
+                    className={`grid w-full gap-2.5 ${
+                      roomMonsters.length === 2
+                        ? 'max-w-[520px] grid-cols-2'
+                        : 'max-w-[680px] grid-cols-3'
+                    }`}
+                  >
+                    {roomMonsters.map((m, i) => {
+                      const alive = m.hp > 0;
+                      const isTarget = i === activeTargetIdx && alive;
+                      const mHpPct = Math.max(0, Math.round((m.hp / m.maxHp) * 100));
+                      return (
+                        <button
+                          key={`${m.name}-${i}`}
+                          type="button"
+                          disabled={!alive}
+                          onClick={() => alive && setTargetIdx(i)}
+                          className={`group relative flex flex-col items-center rounded-2xl border-2 p-2 text-center transition ${
+                            !alive
+                              ? 'border-white/10 bg-slate-950/40 opacity-40 grayscale'
+                              : isTarget
+                                ? 'scale-[1.03] border-amber-300 bg-slate-900/95 shadow-[0_0_24px_rgba(251,191,36,0.35)] ring-2 ring-amber-400/50'
+                                : 'border-rose-400/40 bg-slate-950/80 hover:border-amber-200/75 hover:bg-slate-900/90'
+                          }`}
+                        >
+                          {isTarget && (
+                            <span className="absolute -top-2.5 z-20 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 shadow">
+                              🎯 타겟
+                            </span>
+                          )}
+                          {!alive && (
+                            <span className="absolute top-1/2 z-20 -translate-y-1/2 rounded-full bg-slate-950/90 px-2.5 py-1 text-xs font-black text-slate-300">
+                              💀 격파
+                            </span>
+                          )}
+                          {m.stunnedTurns > 0 && alive && (
+                            <span className="absolute top-1.5 right-1.5 z-20 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                              💫 기절
+                            </span>
+                          )}
+                          <div
+                            key={isTarget ? `mon-${monsterAnimKey}` : `idle-${i}`}
+                            className={`relative mt-1 overflow-hidden rounded-2xl border bg-[#0b1020] ${
+                              isTarget && monsterAnim === 'hit'
+                                ? 'animate-dungeon-enemy-hit'
+                                : isTarget && monsterAnim === 'lunge'
+                                  ? 'animate-dungeon-enemy-lunge'
+                                  : alive
+                                    ? 'animate-arcade-bob'
+                                    : ''
+                            } ${
+                              roomMonsters.length === 3
+                                ? 'h-24 w-24 sm:h-28 sm:w-28'
+                                : 'h-28 w-28 sm:h-36 sm:w-36'
+                            } ${isTarget ? 'border-amber-300/80' : 'border-white/15'}`}
+                          >
+                            <img src={m.image} alt={m.name} className="h-full w-full object-cover" />
+                          </div>
+                          <p className="font-arcade mt-1.5 w-full truncate text-xs text-white sm:text-sm">
+                            {m.name}
+                          </p>
+                          <div className="game-hp-track mt-1 h-2 w-full rounded-full">
+                            <div
+                              className="game-hp-fill h-full rounded-full bg-gradient-to-r from-rose-600 to-orange-400 transition-all duration-300"
+                              style={{ width: `${mHpPct}%` }}
+                            />
+                          </div>
+                          <div className="mt-1 flex w-full items-center justify-between font-mono text-[10px] font-bold text-rose-200">
+                            <span>
+                              {m.hp}/{m.maxHp}
+                            </span>
+                            <span className="text-amber-300">ATK {m.atk}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : inActiveCombat && monster ? (
                 <div className="flex w-full max-w-[300px] flex-col items-center">
                   {/* Live Enemy Intent Badge */}
                   <div className="mb-1.5 flex flex-wrap items-center justify-center gap-1">
@@ -2228,13 +2468,55 @@ export function DungeonCrawlerGame({
             </div>
           </div>
 
-          {/* CENTER (7 cols): Spacious RPG Skill & Command Bar */}
+          {/* CENTER (7 cols): Clear Live Skill Guide + Spacious RPG Skill & Command Bar */}
           <div className="flex flex-col justify-center gap-2 rounded-2xl border border-amber-300/25 bg-slate-900/95 p-3 shadow-xl backdrop-blur-md md:col-span-7">
+            {inActiveCombat && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-400/30 bg-indigo-950/60 px-3 py-1.5 text-xs">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                    {inspectedAction === 'attack'
+                      ? '일반 공격 가이드'
+                      : inspectedAction === 'bag'
+                        ? '가방 가이드'
+                        : inspectedAction === 'overwhelm'
+                          ? '압도 돌파 가이드'
+                          : inspectedAction === 'flee'
+                            ? '도망치기 가이드'
+                            : `${cls.skillName} · ${cls.skillTag}`}
+                  </span>
+                  <span className="truncate font-bold text-slate-100">
+                    {inspectedAction === 'attack'
+                      ? `선택한 적 1체에게 약 ${combatPreview.normalMinDmg} (치명타 ${combatPreview.normalCritDmg}) 피해를 입힙니다.`
+                      : inspectedAction === 'bag'
+                        ? '회복 포션·해독제·광역 열폭탄·영구 유물을 사용합니다.'
+                        : inspectedAction === 'overwhelm'
+                          ? `이미 정복한 구역의 적(${combatPreview.aliveEnemyCount}체)을 ⚡1로 즉시 전원 격파합니다!`
+                          : inspectedAction === 'flee'
+                            ? '78% 확률로 전투에서 벗어나 다음 방으로 진행할 수 있습니다.'
+                            : cls.skillDesc}
+                  </span>
+                </div>
+                {combatPreview.aliveEnemyCount >= 2 &&
+                  (!inspectedAction || inspectedAction === 'skill') && (
+                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                      {cls.id === 'mage'
+                        ? '⚡ 전체 광역+기절 적용!'
+                        : cls.id === 'knight'
+                          ? `💥 다른 적 ${combatPreview.skillSplashDmg} 충격파!`
+                          : cls.id === 'ranger'
+                            ? '🎯 처치 시 자동 연쇄!'
+                            : '💚 위기 시 회복!'}
+                    </span>
+                  )}
+              </div>
+            )}
             {inActiveCombat ? (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {/* SLOT 1: Normal Attack */}
                 <button
                   type="button"
+                  onMouseEnter={() => setInspectedAction('attack')}
+                  onMouseLeave={() => setInspectedAction(null)}
                   onClick={() => handleCombatAttack(false)}
                   className="arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-rose-950 bg-gradient-to-br from-rose-600 via-red-600 to-orange-600 px-3 py-2.5 text-left text-white shadow-lg transition hover:brightness-110 sm:min-h-[94px]"
                 >
@@ -2264,6 +2546,8 @@ export function DungeonCrawlerGame({
                 {/* SLOT 2: Hero Signature Skill */}
                 <button
                   type="button"
+                  onMouseEnter={() => setInspectedAction('skill')}
+                  onMouseLeave={() => setInspectedAction(null)}
                   onClick={() => handleCombatAttack(true)}
                   className={`arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-black/55 bg-gradient-to-br px-3 py-2.5 text-left text-white shadow-lg transition hover:brightness-110 sm:min-h-[94px] ${
                     cls.accentGradient
@@ -2296,15 +2580,23 @@ export function DungeonCrawlerGame({
                     <p className="mt-0.5 truncate text-[11px] font-bold text-white/95">
                       {combatPreview.skillHeal > 0
                         ? `HP +${combatPreview.skillHeal} · 정화`
-                        : `~${combatPreview.skillDmg} 강타`}
+                        : cls.id === 'mage' && combatPreview.aliveEnemyCount >= 2
+                          ? `전원 ~${combatPreview.skillDmg} · 기절`
+                          : cls.id === 'knight' && combatPreview.aliveEnemyCount >= 2
+                            ? `~${combatPreview.skillDmg} + 충격파`
+                            : `~${combatPreview.skillDmg} 강타`}
                     </p>
-                    <p className="text-[10px] font-semibold text-amber-200">필살 스킬</p>
+                    <p className="truncate text-[10px] font-semibold text-amber-200">
+                      {cls.skillTag}
+                    </p>
                   </div>
                 </button>
 
                 {/* SLOT 3: Potion & Relic Bag */}
                 <button
                   type="button"
+                  onMouseEnter={() => setInspectedAction('bag')}
+                  onMouseLeave={() => setInspectedAction(null)}
                   onClick={() => setBagOpen(true)}
                   className="arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-cyan-950 bg-gradient-to-br from-cyan-700/60 to-sky-900/75 px-3 py-2.5 text-left text-cyan-50 shadow-lg transition hover:brightness-115 sm:min-h-[94px]"
                 >
@@ -2333,6 +2625,8 @@ export function DungeonCrawlerGame({
                 {combatPreview.canOverwhelmSkip ? (
                   <button
                     type="button"
+                    onMouseEnter={() => setInspectedAction('overwhelm')}
+                    onMouseLeave={() => setInspectedAction(null)}
                     onClick={handleOverwhelmCrush}
                     className="arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-emerald-950 bg-gradient-to-br from-emerald-400 via-teal-400 to-amber-300 px-3 py-2.5 text-left text-slate-950 shadow-lg ring-2 ring-emerald-200/80 transition hover:brightness-110 sm:min-h-[94px]"
                   >
@@ -2359,6 +2653,8 @@ export function DungeonCrawlerGame({
                 ) : (
                   <button
                     type="button"
+                    onMouseEnter={() => setInspectedAction('flee')}
+                    onMouseLeave={() => setInspectedAction(null)}
                     onClick={handleFlee}
                     className="arcade-btn-3d group flex min-h-[86px] items-center gap-2.5 rounded-2xl border-b-4 border-slate-950 bg-gradient-to-br from-slate-700 to-slate-800 px-3 py-2.5 text-left text-slate-100 shadow-lg transition hover:brightness-115 sm:min-h-[94px]"
                   >

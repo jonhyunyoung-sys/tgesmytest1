@@ -18,7 +18,9 @@ export interface HeroClassDef {
   passiveDesc: string;
   skillName: string;
   skillCost: number;
+  skillTag: string;
   skillDesc: string;
+  skillEffects: string[];
   skillIcon: string;
 }
 
@@ -27,7 +29,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     id: 'knight',
     name: '열화상 나이트',
     roleTag: '방어 · 생존 특화',
-    image: 'images/game/char_boy.webp',
+    image: 'images/heroes/hero_knight.png',
     badgeIcon: 'images/kenney/icon_shield.png',
     accentGradient: 'from-amber-500 via-orange-600 to-rose-600',
     maxHp: 130,
@@ -37,14 +39,20 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveDesc: '오답·함정 피해 25% 자동 경감',
     skillName: '열방패 강타',
     skillCost: 3,
-    skillDesc: '강력한 2배 타격 + 2턴간 받는 피해 절반 방어막!',
+    skillTag: '강타 + 광역 충격파 + 방어막',
+    skillDesc: '강력한 ×2.0 타격 + 다수 적 충격파 + 2턴 단열 방어막!',
+    skillEffects: [
+      '⚔️ 선택한 적에게 ×2.0 강력한 열방패 강타',
+      '💥 적이 여럿이면 다른 적에게 45% 충격파 광역 피해',
+      '🛡️ 2턴간 받는 모든 피해 50% 감소 단열 방어막 발동',
+    ],
     skillIcon: 'images/dungeon/skill_knight_shield.png',
   },
   mage: {
     id: 'mage',
     name: '기상 아크메이지',
-    roleTag: '고화력 · 에너지 특화',
-    image: 'images/game/char_girl.webp',
+    roleTag: '고화력 · 광역 마법',
+    image: 'images/heroes/hero_mage.png',
     badgeIcon: 'images/kenney/diamond_purple.png',
     accentGradient: 'from-violet-600 via-purple-600 to-fuchsia-600',
     maxHp: 95,
@@ -54,14 +62,19 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveDesc: '문제 정답마다 에너지 +1 추가 충전!',
     skillName: '태풍 번개 폭풍',
     skillCost: 3,
-    skillDesc: '방어 무시 2.5배 번개 폭격 + 몬스터 1턴 기절!',
+    skillTag: '전체 광역 + 기절',
+    skillDesc: '모든 적에게 ×2.5 번개 폭격 + 적 전체 1턴 기절!',
+    skillEffects: [
+      '⚡ 방어 무시 ×2.5 번개 폭격 (모든 적 동시 광역 타격)',
+      '💫 적중한 모든 적 1턴 기절 — 다음 턴 반격 완전 차단',
+    ],
     skillIcon: 'images/dungeon/skill_mage_storm.png',
   },
   ranger: {
     id: 'ranger',
     name: '혼합물 레인저',
-    roleTag: '치명타 · 보물 사냥꾼',
-    image: 'images/game/char_jump_duo.webp',
+    roleTag: '연속 치명타 · 연쇄 사냥',
+    image: 'images/heroes/hero_ranger.png',
     badgeIcon: 'images/kenney/gem_green.png',
     accentGradient: 'from-emerald-500 via-teal-600 to-cyan-600',
     maxHp: 105,
@@ -71,14 +84,19 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveDesc: '치명타 35% + 처치/상자 골드 +30%',
     skillName: '정밀 분리 연사',
     skillCost: 2,
-    skillDesc: '빠른 2연속 공격 (매 타격 높은 치명타 확률)!',
+    skillTag: '2연속 치명타 + 연쇄 사격',
+    skillDesc: '고치명타 2연속 사격! 첫 발로 처치 시 다음 적 자동 추격!',
+    skillEffects: [
+      '🏹 빠른 2연속 정밀 사격 (매 타격 높은 치명타 확률 55%+)',
+      '🎯 첫 발로 적 처치 시 두 번째 화살이 다음 적에게 자동 연쇄',
+    ],
     skillIcon: 'images/dungeon/skill_ranger_arrows.png',
   },
   alchemist: {
     id: 'alchemist',
     name: '연금 힐러',
-    roleTag: '회복 · 디버프 정화',
-    image: 'images/game/char_sieve_girl.webp',
+    roleTag: '대량 회복 · 디버프 정화',
+    image: 'images/heroes/hero_alchemist.png',
     badgeIcon: 'images/kenney/icon_flask.png',
     accentGradient: 'from-sky-500 via-blue-600 to-indigo-600',
     maxHp: 115,
@@ -88,7 +106,12 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveDesc: '다음 층 하강 시 체력 +15 자동 회복',
     skillName: '정화의 영약',
     skillCost: 2,
+    skillTag: '대량 회복 + 정화 + 공업',
     skillDesc: 'HP +38 즉시 회복 + 모든 디버프 해제 + 2턴 공격 강화!',
+    skillEffects: [
+      '💚 즉시 체력 +38 대량 회복 및 중독/약화 디버프 완전 해제',
+      '✨ 2턴간 일반 공격 피해 +35% 강화 버프 부여',
+    ],
     skillIcon: 'images/dungeon/skill_alchemist_elixir.png',
   },
 };
@@ -527,6 +550,7 @@ export interface DungeonRoom {
   label: string;
   cleared: boolean;
   monster?: DungeonMonster;
+  monsters?: DungeonMonster[];
   chestOpened?: boolean;
   campUsed?: boolean;
   eventId?: string;
@@ -743,19 +767,72 @@ function createMonster(
   };
 }
 
+export function getRoomMonsters(room?: DungeonRoom): DungeonMonster[] {
+  if (!room) return [];
+  if (room.monsters && room.monsters.length > 0) return room.monsters;
+  return room.monster ? [room.monster] : [];
+}
+
+function createMonsterGroup(
+  floor: number,
+  count: 2 | 3,
+  progressRatio = 0,
+  hero?: HeroPowerSnapshot
+): DungeonMonster[] {
+  const hpMult = count === 2 ? 0.66 : 0.54;
+  const atkMult = count === 2 ? 0.82 : 0.74;
+  const goldMult = count === 2 ? 0.68 : 0.52;
+  const expMult = count === 2 ? 0.68 : 0.54;
+
+  const idxs = MONSTER_TEMPLATES.map((_, i) => i);
+  for (let i = idxs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [idxs[i], idxs[j]] = [idxs[j], idxs[i]];
+  }
+
+  return idxs.slice(0, count).map((tIdx) => {
+    const base = createMonster(floor, false, progressRatio, hero);
+    const tmpl = MONSTER_TEMPLATES[tIdx];
+    const diff = computeDynamicDifficultyScale(floor, progressRatio, hero);
+    const maxHp = Math.max(18, Math.round(tmpl.baseHp * diff.hpMult * hpMult));
+    return {
+      ...base,
+      name: tmpl.name,
+      title: `B${floor}F · ${tmpl.title}`,
+      image: tmpl.image,
+      hp: maxHp,
+      maxHp,
+      atk: Math.max(6, Math.round(tmpl.baseAtk * diff.atkMult * atkMult)),
+      goldReward: Math.max(20, Math.round(base.goldReward * goldMult)),
+      expReward: Math.max(10, Math.round(base.expReward * expMult)),
+      trait: count === 3 ? undefined : base.trait,
+      traitLabel: count === 3 ? undefined : base.traitLabel,
+    };
+  });
+}
+
 export function generateFloorRooms(
   floor: number,
   progressRatio = 0,
   hero?: HeroPowerSnapshot
 ): DungeonRoom[] {
   const isBossFloor = floor % 2 === 0; // Boss every 2nd floor so students meet bosses frequently!
+  const room0Multi = floor >= 2 && Math.random() < 0.5;
+  const room0Monsters = room0Multi
+    ? createMonsterGroup(floor, 2, progressRatio, hero)
+    : [createMonster(floor, false, progressRatio, hero)];
+  const packCount: 2 | 3 = floor >= 3 ? 3 : 2;
+  const room2Pack = createMonsterGroup(floor, packCount, Math.min(1, progressRatio + 0.15), hero);
+  const bossMonster = createMonster(floor, true, Math.min(1, progressRatio + 0.2), hero);
+
   return [
     {
       roomIndex: 0,
       kind: 'battle',
-      label: '몬스터 방',
+      label: room0Multi ? `무리 전투 (${room0Monsters.length}마리)` : '몬스터 방',
       cleared: false,
-      monster: createMonster(floor, false, progressRatio, hero),
+      monster: room0Monsters[0],
+      monsters: room0Monsters,
     },
     {
       roomIndex: 1,
@@ -767,9 +844,10 @@ export function generateFloorRooms(
     {
       roomIndex: 2,
       kind: 'battle',
-      label: '정예 전투',
+      label: `무리 전투 (${room2Pack.length}마리)`,
       cleared: false,
-      monster: createMonster(floor, false, Math.min(1, progressRatio + 0.15), hero),
+      monster: room2Pack[0],
+      monsters: room2Pack,
     },
     {
       roomIndex: 3,
@@ -784,7 +862,8 @@ export function generateFloorRooms(
           kind: 'boss',
           label: '보스방',
           cleared: false,
-          monster: createMonster(floor, true, Math.min(1, progressRatio + 0.2), hero),
+          monster: bossMonster,
+          monsters: [bossMonster],
         }
       : {
           roomIndex: 4,
@@ -1101,20 +1180,25 @@ export interface CombatPreview {
   normalMinDmg: number;
   normalCritDmg: number;
   skillDmg: number; // 0 for alchemist
+  skillSplashDmg: number; // AoE / splash damage on secondary enemies
   skillHeal: number; // 38 for alchemist, 0 otherwise
-  expectedCounterDmg: number; // 0 if monster stunned or no active monster
+  expectedCounterDmg: number; // combined counter dmg from alive non-stunned enemies
   isEnraged: boolean;
   isArmored: boolean;
   hasVenomRisk: boolean;
   heroPower: number;
   overwhelmBonusPct: number;
   canOverwhelmSkip: boolean;
+  aliveEnemyCount: number;
 }
 
-export function computeCombatPreview(state: DungeonState): CombatPreview {
+export function computeCombatPreview(state: DungeonState, targetIdx = 0): CombatPreview {
   const cls = HERO_CLASSES[state.heroClass];
   const room = state.rooms[state.roomIndex];
-  const monster = room?.monster;
+  const roomMonsters = getRoomMonsters(room);
+  const aliveMonsters = roomMonsters.filter((m) => m.hp > 0);
+  const chosenRaw = roomMonsters[targetIdx];
+  const monster = (chosenRaw && chosenRaw.hp > 0 ? chosenRaw : aliveMonsters[0]) ?? room?.monster;
   const heroPower = computeHeroPower(getHeroPowerSnapshot(state));
 
   const weakMult = state.debuff?.kind === 'weak' ? 0.7 : 1;
@@ -1129,7 +1213,9 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
         : 1;
   const overwhelmBonusPct = Math.round((overwhelmBonusMult - 1) * 100);
   const canOverwhelmSkip = Boolean(
-    monster && monster.hp > 0 && !room?.cleared && monster.masteryMode === 'conquered_overwhelm'
+    aliveMonsters.length > 0 &&
+      !room?.cleared &&
+      aliveMonsters.every((m) => m.masteryMode === 'conquered_overwhelm')
   );
 
   const normalMinDmg = Math.max(
@@ -1151,16 +1237,19 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
           8,
           Math.round(state.atk * weakMult * buffMult * skillMult * skillMasteryMult * overwhelmBonusMult)
         );
+  const skillSplashDmg =
+    cls.id === 'mage' ? skillDmg : cls.id === 'knight' ? Math.max(6, Math.round(skillDmg * 0.45)) : 0;
   const skillHeal = cls.id === 'alchemist' ? 38 : 0;
   const isEnraged = Boolean(
     monster && monster.trait === 'enrage' && monster.hp <= monster.maxHp * 0.5
   );
 
-  if (!monster || monster.hp <= 0 || room?.cleared || monster.stunnedTurns > 0) {
+  if (aliveMonsters.length === 0 || room?.cleared) {
     return {
       normalMinDmg,
       normalCritDmg,
       skillDmg,
+      skillSplashDmg,
       skillHeal,
       expectedCounterDmg: 0,
       isEnraged,
@@ -1168,31 +1257,43 @@ export function computeCombatPreview(state: DungeonState): CombatPreview {
       hasVenomRisk: false,
       heroPower,
       overwhelmBonusPct,
-      canOverwhelmSkip,
+      canOverwhelmSkip: false,
+      aliveEnemyCount: 0,
     };
   }
 
   const fragileMult = state.debuff?.kind === 'fragile' ? 1.4 : 1;
   const shieldMult = state.shieldBuffTurns > 0 ? 0.5 : 1;
-  const enrageMult = isEnraged ? 1.35 : 1;
-  const overwhelmDefMult = monster.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
-  const expectedCounterDmg = Math.max(
-    monster.masteryMode === 'conquered_overwhelm' ? 2 : 3,
-    Math.round((monster.atk * enrageMult - state.def) * fragileMult * shieldMult * overwhelmDefMult)
-  );
+  const packCoordMult = aliveMonsters.length >= 2 ? 0.72 : 1.0;
+
+  let expectedCounterDmg = 0;
+  let hasVenomRisk = false;
+  for (const m of aliveMonsters) {
+    if (m.stunnedTurns > 0) continue;
+    const mEnrage = m.trait === 'enrage' && m.hp <= m.maxHp * 0.5 ? 1.35 : 1;
+    const mOverwhelmDef = m.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
+    const singleHit = Math.max(
+      m.masteryMode === 'conquered_overwhelm' ? 2 : 3,
+      Math.round((m.atk * mEnrage * packCoordMult - state.def) * fragileMult * shieldMult * mOverwhelmDef)
+    );
+    expectedCounterDmg += singleHit;
+    if (m.trait === 'venom') hasVenomRisk = true;
+  }
 
   return {
     normalMinDmg,
     normalCritDmg,
     skillDmg,
+    skillSplashDmg,
     skillHeal,
     expectedCounterDmg,
     isEnraged,
     isArmored,
-    hasVenomRisk: monster.trait === 'venom',
+    hasVenomRisk,
     heroPower,
     overwhelmBonusPct,
     canOverwhelmSkip,
+    aliveEnemyCount: aliveMonsters.length,
   };
 }
 
@@ -1524,34 +1625,57 @@ export function generateNextRoomChoices(
   progressRatio: number,
   hero?: HeroPowerSnapshot
 ): DungeonDoorOption[] {
-  const eliteMon = createMonster(floor, false, Math.min(1, progressRatio + 0.18), hero);
-  const scaledElite: DungeonMonster = {
-    ...eliteMon,
-    name: `정예 ${eliteMon.name}`,
-    hp: Math.round(eliteMon.hp * 1.15),
-    maxHp: Math.round(eliteMon.maxHp * 1.15),
-    atk: eliteMon.atk,
-    goldReward: Math.round(eliteMon.goldReward * 1.4),
-    expReward: Math.round(eliteMon.expReward * 1.35),
-  };
-
+  const spawnSwarm = nextRoomIndex >= 2 || floor >= 2;
+  const swarmCount: 2 | 3 = floor >= 3 && nextRoomIndex >= 2 ? 3 : 2;
   const ev = pickRandomDungeonEvent(floor + nextRoomIndex);
 
-  const battleDoor: DungeonDoorOption = {
-    id: 'door-elite',
-    kind: 'battle',
-    title: '정예 몬스터 방',
-    subtitle: `${scaledElite.name} 조우 · 골드/EXP 1.4배`,
-    riskBadge: '전투 · 고보상',
-    icon: 'images/kenney/rpg_sword.png',
-    room: {
-      roomIndex: nextRoomIndex,
+  let battleDoor: DungeonDoorOption;
+  if (spawnSwarm) {
+    const pack = createMonsterGroup(floor, swarmCount, Math.min(1, progressRatio + 0.12), hero);
+    battleDoor = {
+      id: 'door-swarm',
       kind: 'battle',
-      label: '정예 전투',
-      cleared: false,
-      monster: scaledElite,
-    },
-  };
+      title: `무리 습격 방 (${pack.length}마리)`,
+      subtitle: `${pack.map((m) => m.name).slice(0, 2).join(', ')}${pack.length > 2 ? ' 외 1' : ''} · 광역·연쇄 보상!`,
+      riskBadge: `다수 전투 · ${pack.length}체`,
+      icon: 'images/kenney/rpg_sword.png',
+      room: {
+        roomIndex: nextRoomIndex,
+        kind: 'battle',
+        label: `무리 전투 (${pack.length}마리)`,
+        cleared: false,
+        monster: pack[0],
+        monsters: pack,
+      },
+    };
+  } else {
+    const eliteMon = createMonster(floor, false, Math.min(1, progressRatio + 0.18), hero);
+    const scaledElite: DungeonMonster = {
+      ...eliteMon,
+      name: `정예 ${eliteMon.name}`,
+      hp: Math.round(eliteMon.hp * 1.15),
+      maxHp: Math.round(eliteMon.maxHp * 1.15),
+      atk: eliteMon.atk,
+      goldReward: Math.round(eliteMon.goldReward * 1.4),
+      expReward: Math.round(eliteMon.expReward * 1.35),
+    };
+    battleDoor = {
+      id: 'door-elite',
+      kind: 'battle',
+      title: '정예 몬스터 방',
+      subtitle: `${scaledElite.name} 조우 · 골드/EXP 1.4배`,
+      riskBadge: '전투 · 고보상',
+      icon: 'images/kenney/rpg_sword.png',
+      room: {
+        roomIndex: nextRoomIndex,
+        kind: 'battle',
+        label: '정예 전투',
+        cleared: false,
+        monster: scaledElite,
+        monsters: [scaledElite],
+      },
+    };
+  }
 
   const eventDoor: DungeonDoorOption = {
     id: 'door-event',
