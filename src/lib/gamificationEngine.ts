@@ -1,3 +1,4 @@
+import { evaluateShortAnswer, gradeDescriptiveByKeywords } from './grading';
 import { detectNonsenseSubjective } from './integrityMonitor';
 import type { Question } from '../types';
 
@@ -371,10 +372,6 @@ export const BADGE_CATALOG: Record<string, GameBadge> = {
   },
 };
 
-function normalizeShort(text: string): string {
-  return text.trim().replace(/\s+/g, '').toLowerCase();
-}
-
 export function evaluateDescriptiveEffort(
   question: Question,
   rawText: string
@@ -390,14 +387,7 @@ export function evaluateDescriptiveEffort(
   }
 
   const compact = text.replace(/\s+/g, '').toLowerCase();
-  const keywords = question.rubric?.keywords ?? [];
-  let matched = 0;
-  for (const kw of keywords) {
-    const cleanKw = kw.replace(/\s+/g, '').toLowerCase();
-    if (cleanKw && compact.includes(cleanKw)) {
-      matched++;
-    }
-  }
+  const matched = gradeDescriptiveByKeywords(question, text).matchedKeywords.length;
 
   if (matched >= 1 && compact.length >= 14) {
     return { status: 'great', matchedKeywords: matched };
@@ -531,9 +521,7 @@ export function evaluateGameAnswer(params: {
     } else if (question.type === 'short_answer') {
       const text = typeof response === 'string' ? response : '';
       shortNonsenseReason = detectNonsenseSubjective(text, 'short_answer', question.prompt);
-      const norm = normalizeShort(text);
-      const accepted = (question.acceptedAnswers ?? []).map(normalizeShort);
-      isCorrect = norm.length > 0 && accepted.includes(norm);
+      isCorrect = evaluateShortAnswer(question, text).isCorrect;
     }
 
     if (shortNonsenseReason && !isCorrect) {

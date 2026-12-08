@@ -40,6 +40,8 @@ import {
   type ScienceCardDef,
   type ScienceRelic,
 } from '../lib/deckBuilderEngine';
+import { evaluateShortAnswer, gradeDescriptiveByKeywords } from '../lib/grading';
+import { detectNonsenseSubjective } from '../lib/integrityMonitor';
 import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
@@ -96,13 +98,11 @@ function quickEvaluateQuiz(q: Question, response: string | number | undefined): 
   }
   const text = String(response ?? '').trim();
   if (q.type === 'short_answer') {
-    const norm = text.replace(/\s+/g, '').toLowerCase();
-    return (q.acceptedAnswers ?? []).some((a) => a.replace(/\s+/g, '').toLowerCase() === norm);
+    return evaluateShortAnswer(q, text).isCorrect;
   }
-  const keywords = q.rubric?.keywords ?? [];
-  if (keywords.length === 0) return text.length >= 12;
-  const hitCount = keywords.filter((kw) => text.includes(kw)).length;
-  return hitCount >= Math.max(1, Math.ceil(keywords.length * 0.45));
+  if (detectNonsenseSubjective(text, 'descriptive', q.prompt)) return false;
+  const auto = gradeDescriptiveByKeywords(q, text);
+  return auto.earnedPoints >= q.points * 0.5;
 }
 
 function getCardFrameStyle(card: ScienceCardDef): string {

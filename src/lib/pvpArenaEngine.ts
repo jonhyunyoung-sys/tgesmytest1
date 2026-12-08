@@ -1,4 +1,4 @@
-import { gradeDescriptiveByKeywords } from './grading';
+import { evaluateShortAnswer, gradeDescriptiveByKeywords } from './grading';
 import { detectNonsenseSubjective } from './integrityMonitor';
 import type { PvpAvatarId, PvpStance, Question } from '../types';
 
@@ -169,14 +169,7 @@ export function evaluatePvpQuizAnswer(params: {
   if (question.type === 'multiple_choice' || question.type === 'true_false') {
     isCorrect = typeof response === 'number' && response === question.answer;
   } else if (question.type === 'short_answer') {
-    const norm = String(response ?? '')
-      .trim()
-      .replace(/\s+/g, '')
-      .toLowerCase();
-    const accepted = (question.acceptedAnswers ?? []).map((a) =>
-      a.trim().replace(/\s+/g, '').toLowerCase()
-    );
-    isCorrect = norm.length > 0 && accepted.includes(norm);
+    isCorrect = evaluateShortAnswer(question, response).isCorrect;
   } else {
     const text = String(response ?? '').trim();
     if (!detectNonsenseSubjective(text, 'descriptive', question.prompt)) {
