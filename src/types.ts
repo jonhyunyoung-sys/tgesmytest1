@@ -299,6 +299,8 @@ export interface SavedHeroProfile {
   bestScore: number;
   rankGrade: 'S' | 'A' | 'B' | 'C';
   boons: string[];
+  promotionId?: string;
+  awakeningId?: string;
   savedAt: string;
 }
 

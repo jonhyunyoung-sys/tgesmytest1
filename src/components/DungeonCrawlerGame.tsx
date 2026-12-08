@@ -26,9 +26,14 @@ import {
 } from 'lucide-react';
 import { getUnitTitle } from '../data/curriculum';
 import {
+  applyAwakeningToState,
   applyBoonToState,
   applyDungeonEventChoice,
   applyExpAndLevelUp,
+  applyPromotionToState,
+  CLASS_AWAKENING_LIST,
+  CLASS_AWAKENINGS,
+  CLASS_PROMOTIONS,
   computeCombatPreview,
   computeDungeonScore,
   computeDynamicDifficultyScale,
@@ -44,11 +49,16 @@ import {
   getDungeonFloorBiome,
   getDungeonRankGrade,
   getDungeonThreatTier,
+  getEffectiveClassName,
   getHeroPowerSnapshot,
+  getPendingPromotionTier,
+  getPromotionsForClass,
   getRoomMonsters,
   HERO_CLASS_LIST,
   HERO_CLASSES,
   rollBoonDraft,
+  SHOP_ITEM_IDS,
+  type AwakeningId,
   type DungeonBoonDef,
   type DungeonBoonId,
   type DungeonDoorOption,
@@ -56,6 +66,7 @@ import {
   type DungeonQuizResult,
   type DungeonState,
   type HeroClassId,
+  type PromotionId,
 } from '../lib/dungeonEngine';
 import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
@@ -90,6 +101,8 @@ export interface DungeonCompletionPayload {
   boons?: DungeonBoonId[];
   nickname?: string;
   clearCount?: number;
+  promotionId?: PromotionId;
+  awakeningId?: AwakeningId;
 }
 
 interface DungeonCrawlerGameProps {
@@ -170,7 +183,7 @@ export function DungeonCrawlerGame({
   const [boonDraft, setBoonDraft] = useState<DungeonBoonDef[] | null>(null);
   const [targetIdx, setTargetIdx] = useState(0);
   const [inspectedAction, setInspectedAction] = useState<
-    'attack' | 'skill' | 'bag' | 'overwhelm' | 'flee' | null
+    'attack' | 'skill' | 'skill2' | 'bag' | 'overwhelm' | 'flee' | null
   >(null);
 
   // Combat & RPG Visual Juice
@@ -533,6 +546,45 @@ export function DungeonCrawlerGame({
                         </div>
                       </div>
                     </div>
+
+                    {/* 2nd Skill & Level Promotion Route Preview */}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/45 px-3 py-2 text-cyan-100">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <img
+                              src={spotlight.secondarySkill.icon}
+                              alt={spotlight.secondarySkill.name}
+                              className="h-6 w-6 rounded-md object-contain"
+                            />
+                            <p className="text-[11px] font-black text-cyan-200">
+                              2스킬 · {spotlight.secondarySkill.name}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-black/40 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-300">
+                            ⚡{spotlight.secondarySkill.cost}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[10px] leading-snug text-slate-200">
+                          {spotlight.secondarySkill.desc}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/45 px-3 py-2 text-fuchsia-100">
+                        <p className="text-[10px] font-black text-fuchsia-300">
+                          레벨별 전직 루트 (Lv.3 → Lv.6)
+                        </p>
+                        <p className="mt-1 text-[10px] font-semibold leading-snug text-slate-100">
+                          Lv.3 전직:{' '}
+                          {getPromotionsForClass(spotlight.id)
+                            .map((p) => p.name)
+                            .join(' / ')}
+                        </p>
+                        <p className="mt-0.5 text-[10px] font-bold text-amber-200">
+                          Lv.6 2차 각성: 초전도 열역학 패왕 / 오로라 대현자 군주
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -598,6 +650,14 @@ export function DungeonCrawlerGame({
 
   // === ACTIVE DUNGEON DATA ===
   const cls = HERO_CLASSES[dungeon.heroClass];
+  const promoDef = dungeon.promotionId ? CLASS_PROMOTIONS[dungeon.promotionId] : undefined;
+  const awakDef = dungeon.awakeningId ? CLASS_AWAKENINGS[dungeon.awakeningId] : undefined;
+  const effectiveClassTitle = getEffectiveClassName(
+    dungeon.heroClass,
+    dungeon.promotionId,
+    dungeon.awakeningId
+  );
+  const pendingPromoTier = getPendingPromotionTier(dungeon);
   const currentRoom = dungeon.rooms[dungeon.roomIndex] ?? dungeon.rooms[0];
   const roomMonsters = getRoomMonsters(currentRoom);
   const aliveMonsters = roomMonsters.filter((m) => m.hp > 0);
@@ -671,156 +731,21 @@ export function DungeonCrawlerGame({
     return true;
   };
 
-  // ACTION 1: Normal Attack (⚡1) or Class Skill (⚡2~3)
-  const handleCombatAttack = (useSkill: boolean) => {
-    if (!inActiveCombat || !monster) return;
-    const cost = useSkill ? cls.skillCost : 1;
-    if (!requireEnergy(cost)) return;
-
-    // Alchemist skill: heal + cleanse + atk buff
-    if (useSkill && cls.id === 'alchemist') {
-      gameSound.playShieldActivate();
-      triggerSlash('heal');
-      const healedHp = Math.min(dungeon.maxHp, dungeon.hp + 38);
-      const next = applyTurnTick(
-        {
-          ...dungeon,
-          hp: healedHp,
-          debuff: null,
-          atkBuffTurns: 2,
-          logs: ['[정화의 영약] HP +38 회복 · 디버프 해제 · 공격력 강화!', ...dungeon.logs],
-        },
-        cost
-      );
-      setDungeon(next);
-      spawnFloat('hero', '+38 HP', 'heal');
-      showBanner('정화의 영약! HP +38 & 디버프 해제!', 'heal');
-      return;
+  // Shared combat helper: finalize hit results, partial kills, room clears & enemy counterattack
+  const finalizeCombatExchange = (
+    nextMonsters: typeof roomMonsters,
+    cost: number,
+    actionLabel: string,
+    totalDmg: number,
+    isCrit: boolean,
+    opts?: {
+      hpHeal?: number;
+      clearDebuff?: boolean;
+      shieldTurns?: number;
+      atkBuffTurns?: number;
+      bannerTone?: 'hit' | 'skill' | 'heal';
     }
-
-    triggerHeroAnim('lunge');
-    triggerMonsterAnim('hit');
-    triggerSlash(useSkill ? 'skill' : 'slash');
-
-    const weakMult = dungeon.debuff?.kind === 'weak' ? 0.7 : 1;
-    const buffMult = dungeon.atkBuffTurns > 0 ? 1.35 : 1;
-    const hasThermal = dungeon.boons.includes('thermal_overdrive');
-    const hasOptical = dungeon.boons.includes('optical_crit_lens');
-    const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
-    const critMultVal = hasOptical ? 1.85 : 1.55;
-    const critBonus = hasThermal ? 0.08 : 0;
-
-    const nextMonsters = roomMonsters.map((m) => ({ ...m }));
-    const calcDamage = (
-      targetMon: (typeof nextMonsters)[number],
-      mult: number,
-      critChanceVal: number,
-      applyArmorTrait: boolean
-    ) => {
-      const crit = Math.random() < critChanceVal;
-      const armorMult = applyArmorTrait && targetMon.trait === 'armored' ? 0.75 : 1;
-      const overwhelmMult =
-        targetMon.masteryMode === 'conquered_overwhelm'
-          ? 1.35
-          : targetMon.masteryMode === 'hero_advantage'
-            ? 1.15
-            : 1;
-      const val = Math.max(
-        6,
-        Math.round(
-          dungeon.atk *
-            weakMult *
-            buffMult *
-            mult *
-            armorMult *
-            overwhelmMult *
-            (crit ? critMultVal : 1)
-        )
-      );
-      return { val, crit };
-    };
-
-    let primaryDmg = 0;
-    let totalDmg = 0;
-    let isCrit = false;
-
-    if (useSkill && cls.id === 'mage') {
-      // AoE lightning storm hitting and stunning ALL alive enemies!
-      const skillMult = 2.5 * (hasTyphoon ? 1.25 : 1);
-      for (let i = 0; i < nextMonsters.length; i++) {
-        if (nextMonsters[i].hp <= 0) continue;
-        const hit = calcDamage(nextMonsters[i], skillMult, 0.15 + critBonus, false);
-        nextMonsters[i].hp = Math.max(0, nextMonsters[i].hp - hit.val);
-        nextMonsters[i].stunnedTurns = 1;
-        totalDmg += hit.val;
-        if (i === activeTargetIdx) primaryDmg = hit.val;
-        if (hit.crit) isCrit = true;
-      }
-      spawnFloat(
-        'monster',
-        `광역! -${primaryDmg || totalDmg}${isCrit ? ' CRIT' : ''}`,
-        isCrit ? 'crit' : 'dmg'
-      );
-    } else if (useSkill && cls.id === 'ranger') {
-      // 2 rapid crit hits; if shot 1 defeats active target, shot 2 chains onto next alive enemy!
-      const skillBonus = hasTyphoon ? 1.25 : 1;
-      const t1 = nextMonsters[activeTargetIdx];
-      const shot1 = calcDamage(t1, 1.2 * skillBonus, 0.55 + critBonus, false);
-      t1.hp = Math.max(0, t1.hp - shot1.val);
-      let secondIdx = activeTargetIdx;
-      if (t1.hp === 0) {
-        const alt = nextMonsters.findIndex((m) => m.hp > 0);
-        if (alt >= 0) secondIdx = alt;
-      }
-      const t2 = nextMonsters[secondIdx];
-      const shot2 = calcDamage(t2, 1.2 * skillBonus, 0.55 + critBonus, false);
-      t2.hp = Math.max(0, t2.hp - shot2.val);
-      totalDmg = shot1.val + shot2.val;
-      isCrit = shot1.crit || shot2.crit;
-      spawnFloat('monster', `${shot1.crit ? 'CRIT ' : ''}-${shot1.val}`, shot1.crit ? 'crit' : 'dmg');
-      spawnFloat(
-        'monster',
-        `${secondIdx !== activeTargetIdx ? '연쇄 ' : ''}-${shot2.val}`,
-        shot2.crit ? 'crit' : 'dmg',
-        160
-      );
-    } else if (useSkill && cls.id === 'knight') {
-      // Heavy primary hit + 45% splash shockwave to all other alive enemies!
-      const skillMult = 2.0 * (hasTyphoon ? 1.25 : 1);
-      const tMain = nextMonsters[activeTargetIdx];
-      const mainHit = calcDamage(tMain, skillMult, 0.15 + critBonus, false);
-      tMain.hp = Math.max(0, tMain.hp - mainHit.val);
-      tMain.stunnedTurns = Math.max(0, tMain.stunnedTurns - 1);
-      totalDmg += mainHit.val;
-      isCrit = mainHit.crit;
-      let splashCount = 0;
-      for (let i = 0; i < nextMonsters.length; i++) {
-        if (i === activeTargetIdx || nextMonsters[i].hp <= 0) continue;
-        const splashDmg = Math.max(6, Math.round(mainHit.val * 0.45));
-        nextMonsters[i].hp = Math.max(0, nextMonsters[i].hp - splashDmg);
-        nextMonsters[i].stunnedTurns = Math.max(0, nextMonsters[i].stunnedTurns - 1);
-        totalDmg += splashDmg;
-        splashCount++;
-      }
-      spawnFloat(
-        'monster',
-        `${isCrit ? 'CRIT! ' : ''}-${mainHit.val}${splashCount > 0 ? ' +충격파' : ''}`,
-        isCrit ? 'crit' : 'dmg'
-      );
-    } else {
-      // Single target normal attack
-      const tMain = nextMonsters[activeTargetIdx];
-      const hit = calcDamage(tMain, 1, (cls.id === 'ranger' ? 0.35 : 0.15) + critBonus, true);
-      tMain.hp = Math.max(0, tMain.hp - hit.val);
-      tMain.stunnedTurns = Math.max(0, tMain.stunnedTurns - 1);
-      totalDmg = hit.val;
-      isCrit = hit.crit;
-      spawnFloat('monster', `${isCrit ? 'CRIT! ' : ''}-${hit.val}`, isCrit ? 'crit' : 'dmg');
-    }
-
-    if (useSkill) gameSound.playCriticalHit();
-    else gameSound.playThemeActionSuccess('rocket', isCrit ? 4 : 2);
-
+  ) => {
     const justDefeated = roomMonsters.filter((orig, idx) => orig.hp > 0 && nextMonsters[idx].hp === 0);
     const remainingAlive = nextMonsters.filter((m) => m.hp > 0);
     const allCleared = remainingAlive.length === 0;
@@ -839,17 +764,16 @@ export function DungeonCrawlerGame({
 
     if (allCleared) {
       resolveMonstersDefeated(
-        justDefeated.length > 0 ? justDefeated : [monster],
+        justDefeated.length > 0 ? justDefeated : [monster!],
         updatedRooms,
         cost,
-        useSkill && cls.id === 'knight'
+        Boolean(opts?.shieldTurns && opts.shieldTurns >= 2)
       );
       return;
     }
 
-    // Partial kills in a multi-enemy room -> grant instant rewards for defeated ones & retarget alive!
     let nextGold = dungeon.gold;
-    let nextHp = dungeon.hp;
+    let nextHp = Math.min(dungeon.maxHp, dungeon.hp + (opts?.hpHeal ?? 0));
     let killCount = 0;
     let expFromKills = 0;
     if (justDefeated.length > 0) {
@@ -867,10 +791,10 @@ export function DungeonCrawlerGame({
       setTargetIdx(nextMonsters.findIndex((m) => m.hp > 0));
     }
 
-    // Surviving enemies counterattack (coordinated pack softener when 2+ alive)
-    let nextDebuff = dungeon.debuff;
-    const nextShieldTurns = useSkill && cls.id === 'knight' ? 2 : dungeon.shieldBuffTurns;
-    const fragileMult = dungeon.debuff?.kind === 'fragile' ? 1.4 : 1;
+    let nextDebuff = opts?.clearDebuff ? null : dungeon.debuff;
+    const nextShieldTurns = Math.max(dungeon.shieldBuffTurns, opts?.shieldTurns ?? 0);
+    const nextAtkTurns = Math.max(dungeon.atkBuffTurns, opts?.atkBuffTurns ?? 0);
+    const fragileMult = nextDebuff?.kind === 'fragile' ? 1.4 : 1;
     const shieldMult = nextShieldTurns > 0 ? 0.5 : 1;
     const packCoordMult = remainingAlive.length >= 2 ? 0.72 : 1.0;
 
@@ -926,8 +850,9 @@ export function DungeonCrawlerGame({
       debuff: nextDebuff,
       rooms: updatedRooms,
       shieldBuffTurns: nextShieldTurns,
+      atkBuffTurns: nextAtkTurns,
       logs: [
-        `${useSkill ? `[${cls.skillName}]` : '공격'} 총 ${totalDmg} 피해${isCrit ? '(치명타!)' : ''}${
+        `${actionLabel} 총 ${totalDmg} 피해${isCrit ? '(치명타!)' : ''}${
           killCount > 0 ? ` · ${killCount}체 격파!` : ''
         } · ${counterLog}`,
         ...dungeon.logs,
@@ -945,11 +870,301 @@ export function DungeonCrawlerGame({
 
     setDungeon(applyTurnTick(draftState, cost));
     showBanner(
-      `${useSkill ? cls.skillName : '공격'} -${totalDmg} 피해!${
-        killCount > 0 ? ` (${killCount}체 격파!)` : ''
-      }`,
-      useSkill ? 'skill' : 'hit'
+      `${actionLabel} -${totalDmg} 피해!${killCount > 0 ? ` (${killCount}체 격파!)` : ''}`,
+      opts?.bannerTone ?? 'hit'
     );
+  };
+
+  // ACTION 1: Normal Attack (⚡1) or Class Primary Skill (⚡2~3)
+  const handleCombatAttack = (useSkill: boolean) => {
+    if (!inActiveCombat || !monster) return;
+    const cost = useSkill ? cls.skillCost : 1;
+    if (!requireEnergy(cost)) return;
+
+    // Alchemist skill: heal + cleanse + atk buff
+    if (useSkill && cls.id === 'alchemist') {
+      gameSound.playShieldActivate();
+      triggerSlash('heal');
+      const alchHeal = 38 + (promoDef?.healBonus ?? 0);
+      const healedHp = Math.min(dungeon.maxHp, dungeon.hp + alchHeal);
+      const next = applyTurnTick(
+        {
+          ...dungeon,
+          hp: healedHp,
+          debuff: null,
+          atkBuffTurns: 2,
+          logs: [`[정화의 영약] HP +${alchHeal} 회복 · 디버프 해제 · 공격력 강화!`, ...dungeon.logs],
+        },
+        cost
+      );
+      setDungeon(next);
+      spawnFloat('hero', `+${alchHeal} HP`, 'heal');
+      showBanner(`정화의 영약! HP +${alchHeal} & 디버프 해제!`, 'heal');
+      return;
+    }
+
+    triggerHeroAnim('lunge');
+    triggerMonsterAnim('hit');
+    triggerSlash(useSkill ? 'skill' : 'slash');
+
+    const weakMult = dungeon.debuff?.kind === 'weak' ? 0.7 : 1;
+    const buffMult = dungeon.atkBuffTurns > 0 ? 1.35 : 1;
+    const hasThermal = dungeon.boons.includes('thermal_overdrive');
+    const hasOptical = dungeon.boons.includes('optical_crit_lens');
+    const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
+    const promoSkillMult = (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1);
+    const critMultVal = hasOptical ? 1.85 : 1.55;
+    const critBonus = (hasThermal ? 0.08 : 0) + (awakDef?.critBonus ?? 0);
+
+    const nextMonsters = roomMonsters.map((m) => ({ ...m }));
+    const calcDamage = (
+      targetMon: (typeof nextMonsters)[number],
+      mult: number,
+      critChanceVal: number,
+      applyArmorTrait: boolean
+    ) => {
+      const crit = Math.random() < critChanceVal;
+      const armorMult = applyArmorTrait && targetMon.trait === 'armored' ? 0.75 : 1;
+      const overwhelmMult =
+        targetMon.masteryMode === 'conquered_overwhelm'
+          ? 1.35
+          : targetMon.masteryMode === 'hero_advantage'
+            ? 1.15
+            : 1;
+      const val = Math.max(
+        6,
+        Math.round(
+          dungeon.atk *
+            weakMult *
+            buffMult *
+            mult *
+            armorMult *
+            overwhelmMult *
+            (crit ? critMultVal : 1)
+        )
+      );
+      return { val, crit };
+    };
+
+    let primaryDmg = 0;
+    let totalDmg = 0;
+    let isCrit = false;
+
+    if (useSkill && cls.id === 'mage') {
+      const skillMult = 2.5 * (hasTyphoon ? 1.25 : 1) * promoSkillMult;
+      for (let i = 0; i < nextMonsters.length; i++) {
+        if (nextMonsters[i].hp <= 0) continue;
+        const hit = calcDamage(nextMonsters[i], skillMult, 0.15 + critBonus, false);
+        nextMonsters[i].hp = Math.max(0, nextMonsters[i].hp - hit.val);
+        nextMonsters[i].stunnedTurns = 1;
+        totalDmg += hit.val;
+        if (i === activeTargetIdx) primaryDmg = hit.val;
+        if (hit.crit) isCrit = true;
+      }
+      spawnFloat(
+        'monster',
+        `광역! -${primaryDmg || totalDmg}${isCrit ? ' CRIT' : ''}`,
+        isCrit ? 'crit' : 'dmg'
+      );
+    } else if (useSkill && cls.id === 'ranger') {
+      const skillBonus = (hasTyphoon ? 1.25 : 1) * promoSkillMult;
+      const t1 = nextMonsters[activeTargetIdx];
+      const shot1 = calcDamage(t1, 1.2 * skillBonus, 0.55 + critBonus, false);
+      t1.hp = Math.max(0, t1.hp - shot1.val);
+      let secondIdx = activeTargetIdx;
+      if (t1.hp === 0) {
+        const alt = nextMonsters.findIndex((m) => m.hp > 0);
+        if (alt >= 0) secondIdx = alt;
+      }
+      const t2 = nextMonsters[secondIdx];
+      const shot2 = calcDamage(t2, 1.2 * skillBonus, 0.55 + critBonus, false);
+      t2.hp = Math.max(0, t2.hp - shot2.val);
+      totalDmg = shot1.val + shot2.val;
+      isCrit = shot1.crit || shot2.crit;
+      spawnFloat('monster', `${shot1.crit ? 'CRIT ' : ''}-${shot1.val}`, shot1.crit ? 'crit' : 'dmg');
+      spawnFloat(
+        'monster',
+        `${secondIdx !== activeTargetIdx ? '연쇄 ' : ''}-${shot2.val}`,
+        shot2.crit ? 'crit' : 'dmg',
+        160
+      );
+    } else if (useSkill && cls.id === 'knight') {
+      const skillMult = 2.0 * (hasTyphoon ? 1.25 : 1) * promoSkillMult;
+      const tMain = nextMonsters[activeTargetIdx];
+      const mainHit = calcDamage(tMain, skillMult, 0.15 + critBonus, false);
+      tMain.hp = Math.max(0, tMain.hp - mainHit.val);
+      tMain.stunnedTurns = Math.max(0, tMain.stunnedTurns - 1);
+      totalDmg += mainHit.val;
+      isCrit = mainHit.crit;
+      let splashCount = 0;
+      for (let i = 0; i < nextMonsters.length; i++) {
+        if (i === activeTargetIdx || nextMonsters[i].hp <= 0) continue;
+        const splashDmg = Math.max(6, Math.round(mainHit.val * 0.45));
+        nextMonsters[i].hp = Math.max(0, nextMonsters[i].hp - splashDmg);
+        nextMonsters[i].stunnedTurns = Math.max(0, nextMonsters[i].stunnedTurns - 1);
+        totalDmg += splashDmg;
+        splashCount++;
+      }
+      spawnFloat(
+        'monster',
+        `${isCrit ? 'CRIT! ' : ''}-${mainHit.val}${splashCount > 0 ? ' +충격파' : ''}`,
+        isCrit ? 'crit' : 'dmg'
+      );
+    } else {
+      const tMain = nextMonsters[activeTargetIdx];
+      const hit = calcDamage(tMain, 1, (cls.id === 'ranger' ? 0.35 : 0.15) + critBonus, true);
+      tMain.hp = Math.max(0, tMain.hp - hit.val);
+      tMain.stunnedTurns = Math.max(0, tMain.stunnedTurns - 1);
+      totalDmg = hit.val;
+      isCrit = hit.crit;
+      spawnFloat('monster', `${isCrit ? 'CRIT! ' : ''}-${hit.val}`, isCrit ? 'crit' : 'dmg');
+    }
+
+    if (useSkill) gameSound.playCriticalHit();
+    else gameSound.playThemeActionSuccess('rocket', isCrit ? 4 : 2);
+
+    finalizeCombatExchange(
+      nextMonsters,
+      cost,
+      useSkill ? `[${cls.skillName}]` : '공격',
+      totalDmg,
+      isCrit,
+      {
+        shieldTurns: useSkill && cls.id === 'knight' ? 2 : 0,
+        bannerTone: useSkill ? 'skill' : 'hit',
+      }
+    );
+  };
+
+  // ACTION 1S: Secondary Class Tactical Skill (⚡2)
+  const handleSecondarySkill = () => {
+    if (!inActiveCombat || !monster) return;
+    const cost = cls.secondarySkill.cost;
+    if (!requireEnergy(cost)) return;
+
+    triggerHeroAnim('lunge');
+    triggerMonsterAnim('hit');
+    triggerSlash(cls.id === 'alchemist' ? 'heal' : 'skill');
+    gameSound.playCriticalHit();
+
+    const weakMult = dungeon.debuff?.kind === 'weak' ? 0.7 : 1;
+    const buffMult = dungeon.atkBuffTurns > 0 ? 1.35 : 1;
+    const hasThermal = dungeon.boons.includes('thermal_overdrive');
+    const hasOptical = dungeon.boons.includes('optical_crit_lens');
+    const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
+    const promoSkillMult = (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1);
+    const skillMasteryMult = (hasTyphoon ? 1.25 : 1) * promoSkillMult;
+    const critMultVal = hasOptical ? 1.85 : 1.55;
+    const critBonus = (hasThermal ? 0.08 : 0) + (awakDef?.critBonus ?? 0);
+
+    const nextMonsters = roomMonsters.map((m) => ({ ...m }));
+    let totalDmg = 0;
+    let isCrit = false;
+    let hpHeal = 0;
+    let clearDebuff = false;
+    let shieldTurns = 0;
+    let atkBuffTurns = 0;
+
+    if (cls.id === 'knight') {
+      shieldTurns = 2;
+      hpHeal = 10;
+      for (const m of nextMonsters) {
+        if (m.hp <= 0) continue;
+        const crit = Math.random() < 0.15 + critBonus;
+        const hit = Math.max(
+          10,
+          Math.round(
+            (dungeon.atk * 0.9 + dungeon.def * 2) *
+              weakMult *
+              buffMult *
+              skillMasteryMult *
+              (crit ? critMultVal : 1)
+          )
+        );
+        m.hp = Math.max(0, m.hp - hit);
+        totalDmg += hit;
+        if (crit) isCrit = true;
+      }
+      spawnFloat('monster', `용암 파동 -${totalDmg}!`, isCrit ? 'crit' : 'dmg');
+      spawnFloat('hero', '+10 HP · 방어막', 'heal', 180);
+    } else if (cls.id === 'mage') {
+      atkBuffTurns = 2;
+      const tMain = nextMonsters[activeTargetIdx];
+      const crit = Math.random() < 0.25 + critBonus;
+      const hit = Math.max(
+        12,
+        Math.round(dungeon.atk * 2.2 * weakMult * buffMult * skillMasteryMult * (crit ? critMultVal : 1))
+      );
+      tMain.hp = Math.max(0, tMain.hp - hit);
+      totalDmg = hit;
+      isCrit = crit;
+      spawnFloat('monster', `집중 관통 -${hit}${crit ? ' CRIT!' : ''}`, crit ? 'crit' : 'dmg');
+      spawnFloat('hero', 'ATK +35%!', 'gold', 180);
+    } else if (cls.id === 'ranger') {
+      let stunCount = 0;
+      for (const m of nextMonsters) {
+        if (m.hp <= 0) continue;
+        const armorMult = m.trait === 'armored' ? 0.75 : 1;
+        const crit = Math.random() < 0.25 + critBonus;
+        const hit = Math.max(
+          10,
+          Math.round(
+            dungeon.atk *
+              1.25 *
+              weakMult *
+              buffMult *
+              armorMult *
+              skillMasteryMult *
+              (crit ? critMultVal : 1)
+          )
+        );
+        m.hp = Math.max(0, m.hp - hit);
+        if (m.hp > 0 && Math.random() < 0.55) {
+          m.stunnedTurns = Math.max(m.stunnedTurns, 1);
+          stunCount++;
+        }
+        totalDmg += hit;
+        if (crit) isCrit = true;
+      }
+      spawnFloat(
+        'monster',
+        `자석 일제 -${totalDmg}${stunCount > 0 ? ' +기절!' : ''}`,
+        isCrit ? 'crit' : 'dmg'
+      );
+    } else {
+      hpHeal = 18 + Math.round((promoDef?.healBonus ?? 0) * 0.5);
+      clearDebuff = true;
+      for (const m of nextMonsters) {
+        if (m.hp <= 0) continue;
+        const armorMult = m.trait === 'armored' ? 0.75 : 1;
+        const crit = Math.random() < 0.15 + critBonus;
+        const hit = Math.max(
+          10,
+          Math.round(
+            dungeon.atk *
+              1.35 *
+              weakMult *
+              buffMult *
+              armorMult *
+              skillMasteryMult *
+              (crit ? critMultVal : 1)
+          )
+        );
+        m.hp = Math.max(0, m.hp - hit);
+        totalDmg += hit;
+        if (crit) isCrit = true;
+      }
+      spawnFloat('monster', `산성 용해 -${totalDmg}`, isCrit ? 'crit' : 'dmg');
+      spawnFloat('hero', `+${hpHeal} HP · 정화`, 'heal', 180);
+    }
+
+    finalizeCombatExchange(nextMonsters, cost, `[${cls.secondarySkill.name}]`, totalDmg, isCrit, {
+      hpHeal,
+      clearDebuff,
+      shieldTurns,
+      atkBuffTurns,
+      bannerTone: 'skill',
+    });
   };
 
   // Shared kill reward handler (handles 1 or multiple defeated enemies + overwhelm crush)
@@ -972,8 +1187,17 @@ export function DungeonCrawlerGame({
       expEarned += defM.expReward;
       if (defM.isBoss) bossKills++;
       const dropPool: DungeonItemId[] = defM.isBoss
-        ? ['legend_crown', 'atk_relic', 'armor_relic']
-        : ['hp_potion', 'antidote', 'thermal_bomb', 'energy_crystal'];
+        ? ['legend_crown', 'alchemist_stone', 'atk_relic', 'armor_relic', 'typhoon_scroll', 'magnet_emp']
+        : [
+            'hp_potion',
+            'antidote',
+            'condensation_orb',
+            'thermal_bomb',
+            'cryo_grenade',
+            'energy_crystal',
+            'convection_cloak',
+            'prism_elixir',
+          ];
       if (defM.isBoss || Math.random() < 0.4) {
         newDrops.push(dropPool[Math.floor(Math.random() * dropPool.length)]);
       }
@@ -1115,7 +1339,13 @@ export function DungeonCrawlerGame({
     const pool: DungeonItemId[] = [
       'hp_potion',
       'antidote',
+      'condensation_orb',
       'thermal_bomb',
+      'cryo_grenade',
+      'magnet_emp',
+      'convection_cloak',
+      'prism_elixir',
+      'typhoon_scroll',
       'energy_crystal',
       'atk_relic',
       'armor_relic',
@@ -1288,6 +1518,9 @@ export function DungeonCrawlerGame({
     if (currentRoom.kind !== 'event' || currentRoom.eventResolved || !currentRoom.eventId) return;
     const res = applyDungeonEventChoice(dungeon, currentRoom.eventId, choiceIdx);
     setDungeon(res.nextState);
+    if (res.triggerBoonDraft) {
+      setBoonDraft(rollBoonDraft(res.nextState.boons));
+    }
     if (res.tone === 'danger') {
       gameSound.playCurseHit();
       triggerHeroAnim('hit');
@@ -1297,6 +1530,22 @@ export function DungeonCrawlerGame({
       gameSound.playCrateReveal('rare');
     }
     showBanner(res.outcomeText, res.tone === 'danger' ? 'danger' : 'loot');
+  };
+
+  const handlePickPromotion = (promoId: PromotionId) => {
+    gameSound.playBossDefeat();
+    setDungeon((prev) => applyPromotionToState(prev, promoId));
+    setLevelUpFlash((k) => k + 1);
+    spawnFloat('hero', `⭐ ${CLASS_PROMOTIONS[promoId].name}!`, 'level');
+    showBanner(`1차 전직 달성! [${CLASS_PROMOTIONS[promoId].name}]`, 'loot');
+  };
+
+  const handlePickAwakening = (awakId: AwakeningId) => {
+    gameSound.playVictory();
+    setDungeon((prev) => applyAwakeningToState(prev, awakId));
+    setLevelUpFlash((k) => k + 1);
+    spawnFloat('hero', `👑 ${CLASS_AWAKENINGS[awakId].name}!`, 'level');
+    showBanner(`2차 각성 완료! [${CLASS_AWAKENINGS[awakId].name}]`, 'loot');
   };
 
   const handlePickBoon = (boonId: DungeonBoonId) => {
@@ -1313,8 +1562,9 @@ export function DungeonCrawlerGame({
     const def = DUNGEON_ITEMS[itemId];
     if (def.energyCost > 0 && !requireEnergy(def.energyCost)) return;
 
-    if (itemId === 'thermal_bomb' && (!inActiveCombat || !monster)) {
-      showBanner('열에너지 폭탄은 몬스터 전투 중에만 사용할 수 있어요!', 'danger');
+    const combatOnlyItems: DungeonItemId[] = ['thermal_bomb', 'cryo_grenade', 'magnet_emp', 'typhoon_scroll'];
+    if (combatOnlyItems.includes(itemId) && (!inActiveCombat || !monster)) {
+      showBanner(`[${def.name}]은(는) 몬스터 전투 중에만 사용할 수 있어요!`, 'danger');
       return;
     }
 
@@ -1433,14 +1683,133 @@ export function DungeonCrawlerGame({
       return;
     }
 
-    if (itemId === 'thermal_bomb' && inActiveCombat) {
+    if (itemId === 'alchemist_stone') {
+      gameSound.playBossDefeat();
+      const nextMax = dungeon.maxHp + 25;
+      setDungeon(
+        applyTurnTick(
+          {
+            ...dungeon,
+            inventory: filteredInv,
+            atk: dungeon.atk + 5,
+            def: dungeon.def + 3,
+            maxHp: nextMax,
+            hp: Math.min(nextMax, dungeon.hp + 25),
+            logs: ['[실험실 현자의 돌] 영구 ATK +5 · DEF +3 · 최대 HP +25!', ...dungeon.logs],
+          },
+          def.energyCost
+        )
+      );
+      spawnFloat('hero', 'ATK+5 DEF+3', 'level');
+      showBanner('실험실 현자의 돌! 영구 ATK +5 · DEF +3 · HP +25!', 'loot');
+      return;
+    }
+
+    if (itemId === 'convection_cloak') {
+      gameSound.playShieldActivate();
+      triggerSlash('heal');
+      setDungeon(
+        applyTurnTick(
+          {
+            ...dungeon,
+            inventory: filteredInv,
+            hp: Math.min(dungeon.maxHp, dungeon.hp + 20),
+            shieldBuffTurns: Math.max(dungeon.shieldBuffTurns, 3),
+            logs: ['[대류 단열 망토] 3턴 단열 방어막 + HP +20 회복!', ...dungeon.logs],
+          },
+          def.energyCost
+        )
+      );
+      spawnFloat('hero', '방어막 3턴 +20', 'heal');
+      showBanner('대류 단열 망토! 3턴 피해 50% 감소 + HP +20!', 'heal');
+      return;
+    }
+
+    if (itemId === 'prism_elixir') {
+      gameSound.playUpgradeBuy();
+      triggerSlash('heal');
+      setDungeon(
+        applyTurnTick(
+          {
+            ...dungeon,
+            inventory: filteredInv,
+            atkBuffTurns: Math.max(dungeon.atkBuffTurns, 3),
+            energy: dungeon.energy + 2,
+            hp: Math.min(dungeon.maxHp, dungeon.hp + 15),
+            logs: ['[스펙트럼 영약] 3턴 ATK +35% 버프 · 에너지 +2 · HP +15!', ...dungeon.logs],
+          },
+          def.energyCost
+        )
+      );
+      spawnFloat('hero', 'ATK+35% ⚡+2', 'gold');
+      showBanner('스펙트럼 영약! 3턴 공업 + ⚡+2 + HP+15!', 'skill');
+      return;
+    }
+
+    if (itemId === 'condensation_orb') {
+      gameSound.playShieldActivate();
+      triggerSlash('heal');
+      setDungeon(
+        applyTurnTick(
+          {
+            ...dungeon,
+            inventory: filteredInv,
+            hp: Math.min(dungeon.maxHp, dungeon.hp + 40),
+            energy: dungeon.energy + 2,
+            debuff: null,
+            logs: ['[이슬 응결 보주] HP +40 회복 · ⚡+2 · 디버프 정화!', ...dungeon.logs],
+          },
+          def.energyCost
+        )
+      );
+      spawnFloat('hero', '+40 HP · ⚡+2', 'heal');
+      showBanner('이슬 응결 보주! HP +40 · ⚡+2 · 정화!', 'heal');
+      return;
+    }
+
+    const combatEffects: Partial<
+      Record<
+        DungeonItemId,
+        { dmg: number; stunTurns?: number; stunChance?: number; cleanse?: boolean; floatText: string; verb: string }
+      >
+    > = {
+      thermal_bomb: { dmg: 48, floatText: '-48 광역 폭탄!', verb: '열화상 폭탄 투척! 생존 적 전원 48 피해!' },
+      cryo_grenade: {
+        dmg: 32,
+        stunTurns: 1,
+        stunChance: 1,
+        floatText: '-32 + 전체 기절!',
+        verb: '냉각 응결탄 투척! 전체 32 피해 + 1턴 빙결 기절!',
+      },
+      magnet_emp: {
+        dmg: 60,
+        stunTurns: 2,
+        stunChance: 0.5,
+        floatText: '-60 EMP 충격!',
+        verb: '전자석 충격기 발동! 방어 무시 60 피해 + EMP 기절!',
+      },
+      typhoon_scroll: {
+        dmg: 72,
+        cleanse: true,
+        floatText: '-72 태풍 광역!',
+        verb: '저기압 돌풍 두루마리! 적 전체 72 피해 + 디버프 정화!',
+      },
+    };
+    const cEff = combatEffects[itemId];
+    if (cEff && inActiveCombat) {
       gameSound.playCriticalHit();
       triggerMonsterAnim('hit');
       triggerSlash('bomb');
-      spawnFloat('monster', '-48 광역 폭탄!', 'crit');
-      const nextMonsters = roomMonsters.map((m) =>
-        m.hp > 0 ? { ...m, hp: Math.max(0, m.hp - 48) } : m
-      );
+      spawnFloat('monster', cEff.floatText, 'crit');
+      const nextMonsters = roomMonsters.map((m) => {
+        if (m.hp <= 0) return m;
+        const nhp = Math.max(0, m.hp - cEff.dmg);
+        const stunned =
+          nhp > 0 && cEff.stunTurns && Math.random() < (cEff.stunChance ?? 0)
+            ? Math.max(m.stunnedTurns, cEff.stunTurns)
+            : m.stunnedTurns;
+        return { ...m, hp: nhp, stunnedTurns: stunned };
+      });
       const justDead = roomMonsters.filter((m, idx) => m.hp > 0 && nextMonsters[idx].hp === 0);
       const allCleared = nextMonsters.every((m) => m.hp === 0);
       const rep = nextMonsters.find((m) => m.hp > 0) ?? nextMonsters[0];
@@ -1452,8 +1821,9 @@ export function DungeonCrawlerGame({
       let base: DungeonState = {
         ...dungeon,
         inventory: filteredInv,
+        debuff: cEff.cleanse ? null : dungeon.debuff,
         rooms: updatedRooms,
-        logs: [`열에너지 폭탄 투척! 생존 적 전원에게 48 고정 피해!`, ...dungeon.logs],
+        logs: [cEff.verb, ...dungeon.logs],
       };
       if (justDead.length > 0) {
         const gGain = justDead.reduce((acc, d) => acc + d.goldReward, 0);
@@ -1474,9 +1844,7 @@ export function DungeonCrawlerGame({
       }
       setDungeon(applyTurnTick(base, def.energyCost));
       showBanner(
-        justDead.length > 0
-          ? `광역 폭탄으로 ${justDead.length}체 격파!`
-          : '열에너지 광역 폭탄 -48 피해!',
+        justDead.length > 0 ? `[${def.name}]으로 ${justDead.length}체 격파!` : cEff.verb,
         'skill'
       );
     }
@@ -1575,6 +1943,8 @@ export function DungeonCrawlerGame({
       boons: dungeon.boons,
       nickname: dungeon.nickname,
       clearCount: dungeon.clearCount,
+      promotionId: dungeon.promotionId,
+      awakeningId: dungeon.awakeningId,
     });
   };
 
@@ -1635,10 +2005,10 @@ export function DungeonCrawlerGame({
             </div>
 
             <div className="w-44 sm:w-56">
-              <div className="flex items-center justify-between text-xs font-black sm:text-sm">
-                <span className="truncate text-white">{cls.name}</span>
+              <div className="flex items-center justify-between gap-1 text-xs font-black sm:text-sm">
+                <span className="truncate text-white">{effectiveClassTitle}</span>
                 <span
-                  className={`font-mono ${
+                  className={`shrink-0 font-mono ${
                     hpPct <= 30 ? 'animate-pulse text-rose-400' : 'text-rose-200'
                   }`}
                 >
@@ -2432,7 +2802,8 @@ export function DungeonCrawlerGame({
               {quickSlots.map((slot) => {
                 const def = DUNGEON_ITEMS[slot.itemId];
                 const disabled =
-                  (slot.itemId === 'thermal_bomb' && !inActiveCombat) ||
+                  (['thermal_bomb', 'cryo_grenade', 'magnet_emp', 'typhoon_scroll'].includes(slot.itemId) &&
+                    !inActiveCombat) ||
                   dungeon.energy < def.energyCost;
                 return (
                   <button
@@ -2476,24 +2847,32 @@ export function DungeonCrawlerGame({
                   <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
                     {inspectedAction === 'attack'
                       ? '일반 공격 가이드'
-                      : inspectedAction === 'bag'
-                        ? '가방 가이드'
-                        : inspectedAction === 'overwhelm'
-                          ? '압도 돌파 가이드'
-                          : inspectedAction === 'flee'
-                            ? '도망치기 가이드'
-                            : `${cls.skillName} · ${cls.skillTag}`}
+                      : inspectedAction === 'skill2'
+                        ? `${cls.secondarySkill.name} · ${cls.secondarySkill.tag}`
+                        : inspectedAction === 'bag'
+                          ? '가방 가이드'
+                          : inspectedAction === 'overwhelm'
+                            ? '압도 돌파 가이드'
+                            : inspectedAction === 'flee'
+                              ? '도망치기 가이드'
+                              : `${cls.skillName} · ${cls.skillTag}`}
                   </span>
                   <span className="truncate font-bold text-slate-100">
                     {inspectedAction === 'attack'
                       ? `선택한 적 1체에게 약 ${combatPreview.normalMinDmg} (치명타 ${combatPreview.normalCritDmg}) 피해를 입힙니다.`
-                      : inspectedAction === 'bag'
-                        ? '회복 포션·해독제·광역 열폭탄·영구 유물을 사용합니다.'
-                        : inspectedAction === 'overwhelm'
-                          ? `이미 정복한 구역의 적(${combatPreview.aliveEnemyCount}체)을 ⚡1로 즉시 전원 격파합니다!`
-                          : inspectedAction === 'flee'
-                            ? '78% 확률로 전투에서 벗어나 다음 방으로 진행할 수 있습니다.'
-                            : cls.skillDesc}
+                      : inspectedAction === 'skill2'
+                        ? `${cls.secondarySkill.desc} (예상 피해 ~${combatPreview.secondarySkillDmg}${
+                            combatPreview.secondarySkillHeal > 0
+                              ? ` · 회복 +${combatPreview.secondarySkillHeal}`
+                              : ''
+                          })`
+                        : inspectedAction === 'bag'
+                          ? '회복 포션·해독제·다양한 전투/버프/영구 유물을 사용합니다.'
+                          : inspectedAction === 'overwhelm'
+                            ? `이미 정복한 구역의 적(${combatPreview.aliveEnemyCount}체)을 ⚡1로 즉시 전원 격파합니다!`
+                            : inspectedAction === 'flee'
+                              ? '78% 확률로 전투에서 벗어나 다음 방으로 진행할 수 있습니다.'
+                              : cls.skillDesc}
                   </span>
                 </div>
                 {combatPreview.aliveEnemyCount >= 2 &&
@@ -2511,7 +2890,7 @@ export function DungeonCrawlerGame({
               </div>
             )}
             {inActiveCombat ? (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {/* SLOT 1: Normal Attack */}
                 <button
                   type="button"
@@ -2588,6 +2967,44 @@ export function DungeonCrawlerGame({
                     </p>
                     <p className="truncate text-[10px] font-semibold text-amber-200">
                       {cls.skillTag}
+                    </p>
+                  </div>
+                </button>
+
+                {/* SLOT 2B: Secondary Class Tactical Skill */}
+                <button
+                  type="button"
+                  onMouseEnter={() => setInspectedAction('skill2')}
+                  onMouseLeave={() => setInspectedAction(null)}
+                  onClick={handleSecondarySkill}
+                  className={`arcade-btn-3d group flex min-h-[86px] items-center gap-2 rounded-2xl border-b-4 border-fuchsia-950 bg-gradient-to-br from-fuchsia-600 via-purple-700 to-indigo-800 px-2.5 py-2 text-left text-white shadow-lg transition hover:brightness-110 sm:min-h-[94px] ${
+                    dungeon.energy >= cls.secondarySkill.cost
+                      ? 'ring-2 ring-fuchsia-300/70'
+                      : 'opacity-75'
+                  }`}
+                >
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-fuchsia-200/80 bg-slate-950/90 shadow-md transition group-hover:scale-105 sm:h-12 sm:w-12">
+                    <img
+                      src={cls.secondarySkill.icon}
+                      alt={cls.secondarySkill.name}
+                      className="h-8 w-8 object-contain sm:h-9 sm:w-9"
+                    />
+                    <span className="absolute -top-1.5 -right-1.5 rounded-full border border-fuchsia-300 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-black text-fuchsia-200 shadow">
+                      ⚡{cls.secondarySkill.cost}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-arcade truncate text-xs leading-tight sm:text-sm">
+                      {cls.secondarySkill.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] font-bold text-amber-100">
+                      {combatPreview.secondarySkillIsAoe ? '광역 ' : ''}~{combatPreview.secondarySkillDmg}
+                      {combatPreview.secondarySkillHeal > 0
+                        ? ` · +${combatPreview.secondarySkillHeal}`
+                        : ''}
+                    </p>
+                    <p className="truncate text-[10px] font-semibold text-fuchsia-200">
+                      {cls.secondarySkill.tag}
                     </p>
                   </div>
                 </button>
@@ -3242,16 +3659,7 @@ export function DungeonCrawlerGame({
               </button>
             </div>
             <div className="grid max-h-[65dvh] grid-cols-1 gap-2.5 overflow-y-auto p-5 sm:grid-cols-2">
-              {(
-                [
-                  'hp_potion',
-                  'antidote',
-                  'thermal_bomb',
-                  'energy_crystal',
-                  'atk_relic',
-                  'armor_relic',
-                ] as DungeonItemId[]
-              ).map((id) => {
+              {SHOP_ITEM_IDS.map((id) => {
                 const def = DUNGEON_ITEMS[id];
                 return (
                   <div
@@ -3338,6 +3746,71 @@ export function DungeonCrawlerGame({
                   <p className="mt-1 text-xs leading-snug text-slate-300">{door.subtitle}</p>
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingPromoTier !== null && !boonDraft && !quizOpen && !doorChoices && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-3xl border-2 border-fuchsia-300/80 bg-slate-900 p-5 text-white shadow-[0_0_50px_rgba(217,70,239,0.35)]">
+            <div className="text-center">
+              <p className="text-xs font-black text-fuchsia-300">
+                {pendingPromoTier === 1
+                  ? `LV.${dungeon.level} CLASS PROMOTION · 1차 전직 달성!`
+                  : `LV.${dungeon.level} FINAL AWAKENING · 2차 초월 각성!`}
+              </p>
+              <h3 className="font-arcade mt-1 text-2xl text-white">
+                {pendingPromoTier === 1
+                  ? '전직 루트를 선택하세요'
+                  : '최종 각성 칭호를 선택하세요'}
+              </h3>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {pendingPromoTier === 1
+                ? getPromotionsForClass(dungeon.heroClass).map((promo) => (
+                    <button
+                      key={promo.id}
+                      type="button"
+                      onClick={() => handlePickPromotion(promo.id)}
+                      className="arcade-btn-3d group flex flex-col items-center rounded-2xl border-2 border-fuchsia-400/70 bg-gradient-to-b from-fuchsia-500/20 to-slate-950 p-4 text-center transition hover:scale-[1.02] hover:border-amber-300"
+                    >
+                      <img
+                        src={promo.badgeIcon}
+                        alt={promo.name}
+                        className="h-14 w-14 object-contain drop-shadow-lg"
+                      />
+                      <span className="mt-2 rounded-full bg-fuchsia-500/30 px-2.5 py-0.5 text-[10px] font-black text-fuchsia-200">
+                        {promo.titleBadge}
+                      </span>
+                      <h4 className="font-arcade mt-2 text-lg text-amber-300">{promo.name}</h4>
+                      <p className="mt-1.5 text-xs font-bold leading-relaxed text-slate-100">
+                        {promo.summary}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-300">{promo.passiveNote}</p>
+                    </button>
+                  ))
+                : CLASS_AWAKENING_LIST.map((awak) => (
+                    <button
+                      key={awak.id}
+                      type="button"
+                      onClick={() => handlePickAwakening(awak.id)}
+                      className="arcade-btn-3d group flex flex-col items-center rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-500/25 to-slate-950 p-4 text-center transition hover:scale-[1.02]"
+                    >
+                      <img
+                        src={awak.badgeIcon}
+                        alt={awak.name}
+                        className="h-14 w-14 object-contain drop-shadow-lg"
+                      />
+                      <span className="mt-2 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
+                        {awak.titleBadge}
+                      </span>
+                      <h4 className="font-arcade mt-2 text-lg text-amber-200">{awak.name}</h4>
+                      <p className="mt-1.5 text-xs font-bold leading-relaxed text-slate-100">
+                        {awak.summary}
+                      </p>
+                    </button>
+                  ))}
             </div>
           </div>
         </div>
@@ -3579,6 +4052,8 @@ export function DungeonCompletionView({
                   boons={summary.boons ?? []}
                   prevClearCount={summary.clearCount ?? 0}
                   initialNickname={summary.nickname}
+                  promotionId={summary.promotionId}
+                  awakeningId={summary.awakeningId}
                 />
 
                 {errorMessage && (

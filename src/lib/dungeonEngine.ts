@@ -4,6 +4,16 @@ import type { Question, SavedHeroProfile } from '../types';
 
 export type HeroClassId = 'knight' | 'mage' | 'ranger' | 'alchemist';
 
+export interface HeroSecondarySkillDef {
+  name: string;
+  cost: number;
+  tag: string;
+  desc: string;
+  effects: string[];
+  icon: string;
+  isAoe: boolean;
+}
+
 export interface HeroClassDef {
   id: HeroClassId;
   name: string;
@@ -22,6 +32,7 @@ export interface HeroClassDef {
   skillDesc: string;
   skillEffects: string[];
   skillIcon: string;
+  secondarySkill: HeroSecondarySkillDef;
 }
 
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
@@ -47,6 +58,18 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
       '🛡️ 2턴간 받는 모든 피해 50% 감소 단열 방어막 발동',
     ],
     skillIcon: 'images/dungeon/skill_knight_shield.png',
+    secondarySkill: {
+      name: '용암 도발 파동',
+      cost: 2,
+      tag: '전체 충격파 + 방어막 + HP회복',
+      desc: '단열 방어막 2턴 + HP +10 회복 + 모든 적에게 DEF 비례 화염 충격파!',
+      effects: [
+        '🛡️ 2턴간 단열 방어막 발동 + 즉시 체력 +10 회복',
+        '🔥 모든 적에게 (ATK×0.9 + DEF×2) 열전도 충격파 타격',
+      ],
+      icon: 'images/kenney/rpg_fire.png',
+      isAoe: true,
+    },
   },
   mage: {
     id: 'mage',
@@ -69,6 +92,18 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
       '💫 적중한 모든 적 1턴 기절 — 다음 턴 반격 완전 차단',
     ],
     skillIcon: 'images/dungeon/skill_mage_storm.png',
+    secondarySkill: {
+      name: '고압 전하 집중',
+      cost: 2,
+      tag: '방어 무시 폭격 + 공업 2턴',
+      desc: '선택한 적에게 ×2.2 방어 무시 집중 번개 + 2턴간 ATK +35% 버프!',
+      effects: [
+        '⚡ 주 대상에게 방어 무시 ×2.2 고압 번개 창 관통',
+        '✨ 2턴간 모든 공격/스킬 피해 +35% 마력 증폭',
+      ],
+      icon: 'images/kenney/diamond_cyan.png',
+      isAoe: false,
+    },
   },
   ranger: {
     id: 'ranger',
@@ -91,6 +126,18 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
       '🎯 첫 발로 적 처치 시 두 번째 화살이 다음 적에게 자동 연쇄',
     ],
     skillIcon: 'images/dungeon/skill_ranger_arrows.png',
+    secondarySkill: {
+      name: '자석 덫 일제사격',
+      cost: 2,
+      tag: '전체 광역 + 기절 확률',
+      desc: '모든 적에게 ×1.25 금속 파편 일제사격 + 55% 확률로 적 1턴 기절!',
+      effects: [
+        '🧲 모든 적에게 ×1.25 자석 분리 금속 파편 광역 타격',
+        '💫 적중한 각 몬스터에게 55% 확률로 1턴 행동 불가(기절)',
+      ],
+      icon: 'images/kenney/gem_yellow.png',
+      isAoe: true,
+    },
   },
   alchemist: {
     id: 'alchemist',
@@ -113,6 +160,18 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
       '✨ 2턴간 일반 공격 피해 +35% 강화 버프 부여',
     ],
     skillIcon: 'images/dungeon/skill_alchemist_elixir.png',
+    secondarySkill: {
+      name: '산성 용해 플라스크',
+      cost: 2,
+      tag: '용해 광역 + 회복 + 정화',
+      desc: '모든 적에게 ×1.35 산성 용해 광역 피해 + HP +18 회복 & 디버프 정화!',
+      effects: [
+        '🧪 모든 적에게 ×1.35 용해 화학 반응 광역 피해',
+        '💚 즉시 HP +18 회복 및 중독/약화 디버프 완전 해제',
+      ],
+      icon: 'images/kenney/icon_flask.png',
+      isAoe: true,
+    },
   },
 };
 
@@ -123,6 +182,236 @@ export const HERO_CLASS_LIST: HeroClassDef[] = [
   HERO_CLASSES.alchemist,
 ];
 
+export type PromotionId =
+  | 'flame_bastion'
+  | 'radiant_paladin'
+  | 'storm_caller'
+  | 'prism_sorcerer'
+  | 'mag_sniper'
+  | 'chromatograph_blade'
+  | 'transmute_sage'
+  | 'elixir_archon';
+
+export type AwakeningId = 'thermal_overlord' | 'aurora_sovereign';
+
+export interface ClassPromotionDef {
+  id: PromotionId;
+  baseClass: HeroClassId;
+  tier: 1;
+  requiredLevel: number;
+  name: string;
+  titleBadge: string;
+  badgeIcon: string;
+  summary: string;
+  bonusHp: number;
+  bonusAtk: number;
+  bonusDef: number;
+  skillDamageMult: number;
+  healBonus: number;
+  passiveNote: string;
+}
+
+export interface ClassAwakeningDef {
+  id: AwakeningId;
+  tier: 2;
+  requiredLevel: number;
+  name: string;
+  titleBadge: string;
+  badgeIcon: string;
+  summary: string;
+  bonusHp: number;
+  bonusAtk: number;
+  bonusDef: number;
+  skillDamageMult: number;
+  critBonus: number;
+}
+
+export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
+  flame_bastion: {
+    id: 'flame_bastion',
+    baseClass: 'knight',
+    tier: 1,
+    requiredLevel: 3,
+    name: '마그마 요새기사',
+    titleBadge: '1차 전직 · 불굴 방패',
+    badgeIcon: 'images/kenney/icon_shield.png',
+    summary: '최대 HP +35 · DEF +4 · 스킬 피해 +20% · 전직 즉시 방어막 2턴',
+    bonusHp: 35,
+    bonusAtk: 3,
+    bonusDef: 4,
+    skillDamageMult: 1.2,
+    healBonus: 6,
+    passiveNote: '단열 장갑으로 생존력과 반사 충격파 극대화',
+  },
+  radiant_paladin: {
+    id: 'radiant_paladin',
+    baseClass: 'knight',
+    tier: 1,
+    requiredLevel: 3,
+    name: '태양 복사성기사',
+    titleBadge: '1차 전직 · 복사 성광',
+    badgeIcon: 'images/kenney/rpg_sword.png',
+    summary: 'ATK +7 · 최대 HP +20 · DEF +2 · 스킬 피해 +28%',
+    bonusHp: 20,
+    bonusAtk: 7,
+    bonusDef: 2,
+    skillDamageMult: 1.28,
+    healBonus: 10,
+    passiveNote: '복사열 성광으로 방패와 검격을 동시에 강화',
+  },
+  storm_caller: {
+    id: 'storm_caller',
+    baseClass: 'mage',
+    tier: 1,
+    requiredLevel: 3,
+    name: '태풍 지배자',
+    titleBadge: '1차 전직 · 광역 뇌전',
+    badgeIcon: 'images/kenney/diamond_purple.png',
+    summary: 'ATK +8 · 최대 HP +18 · 스킬 피해 +30% · 에너지 +2 즉시 충전',
+    bonusHp: 18,
+    bonusAtk: 8,
+    bonusDef: 1,
+    skillDamageMult: 1.3,
+    healBonus: 0,
+    passiveNote: '태풍과 번개 폭격의 광역 파괴력을 극한까지 증폭',
+  },
+  prism_sorcerer: {
+    id: 'prism_sorcerer',
+    baseClass: 'mage',
+    tier: 1,
+    requiredLevel: 3,
+    name: '스펙트럼 대마도사',
+    titleBadge: '1차 전직 · 정밀 마력',
+    badgeIcon: 'images/kenney/diamond_cyan.png',
+    summary: 'ATK +6 · DEF +3 · 최대 HP +25 · 스킬 피해 +22%',
+    bonusHp: 25,
+    bonusAtk: 6,
+    bonusDef: 3,
+    skillDamageMult: 1.22,
+    healBonus: 8,
+    passiveNote: '에너지 순환과 안정적인 방어 균형을 동시에 확보',
+  },
+  mag_sniper: {
+    id: 'mag_sniper',
+    baseClass: 'ranger',
+    tier: 1,
+    requiredLevel: 3,
+    name: '전자석 저격수',
+    titleBadge: '1차 전직 · 초정밀 치명',
+    badgeIcon: 'images/kenney/gem_yellow.png',
+    summary: 'ATK +8 · 최대 HP +20 · 스킬 피해 +28% · 치명/연쇄 특화',
+    bonusHp: 20,
+    bonusAtk: 8,
+    bonusDef: 1,
+    skillDamageMult: 1.28,
+    healBonus: 0,
+    passiveNote: '자기력을 실은 탄환으로 보스와 다수 적을 꿰뚫음',
+  },
+  chromatograph_blade: {
+    id: 'chromatograph_blade',
+    baseClass: 'ranger',
+    tier: 1,
+    requiredLevel: 3,
+    name: '크로마토 환영검사',
+    titleBadge: '1차 전직 · 질풍 분리',
+    badgeIcon: 'images/kenney/gem_green.png',
+    summary: 'ATK +6 · DEF +3 · 최대 HP +25 · 스킬 피해 +22%',
+    bonusHp: 25,
+    bonusAtk: 6,
+    bonusDef: 3,
+    skillDamageMult: 1.22,
+    healBonus: 6,
+    passiveNote: '색소 분리처럼 적의 약점을 파고드는 민첩한 전투가',
+  },
+  transmute_sage: {
+    id: 'transmute_sage',
+    baseClass: 'alchemist',
+    tier: 1,
+    requiredLevel: 3,
+    name: '결정 연성현자',
+    titleBadge: '1차 전직 · 산성 연성',
+    badgeIcon: 'images/kenney/icon_flask.png',
+    summary: 'ATK +7 · 최대 HP +24 · DEF +2 · 스킬 피해 +30% · 회복 +10',
+    bonusHp: 24,
+    bonusAtk: 7,
+    bonusDef: 2,
+    skillDamageMult: 1.3,
+    healBonus: 10,
+    passiveNote: '회복뿐 아니라 산성 플라스크로 적을 직접 제압',
+  },
+  elixir_archon: {
+    id: 'elixir_archon',
+    baseClass: 'alchemist',
+    tier: 1,
+    requiredLevel: 3,
+    name: '생명 영약대사제',
+    titleBadge: '1차 전직 · 불멸 치유',
+    badgeIcon: 'images/kenney/rpg_heart.png',
+    summary: '최대 HP +36 · DEF +4 · ATK +4 · 회복량 +22 · 스킬 피해 +18%',
+    bonusHp: 36,
+    bonusAtk: 4,
+    bonusDef: 4,
+    skillDamageMult: 1.18,
+    healBonus: 22,
+    passiveNote: '강력한 회복량과 정화 능력으로 어떤 보스전도 버텨냄',
+  },
+};
+
+export const CLASS_AWAKENINGS: Record<AwakeningId, ClassAwakeningDef> = {
+  thermal_overlord: {
+    id: 'thermal_overlord',
+    tier: 2,
+    requiredLevel: 6,
+    name: '초전도 열역학 패왕',
+    titleBadge: '2차 각성 · 절대 화력',
+    badgeIcon: 'images/kenney/icon_crown.png',
+    summary: '영구 ATK +12 · 최대 HP +45 · DEF +4 · 모든 스킬 피해 +30% · 방어막 2턴',
+    bonusHp: 45,
+    bonusAtk: 12,
+    bonusDef: 4,
+    skillDamageMult: 1.3,
+    critBonus: 0.15,
+  },
+  aurora_sovereign: {
+    id: 'aurora_sovereign',
+    tier: 2,
+    requiredLevel: 6,
+    name: '오로라 대현자 군주',
+    titleBadge: '2차 각성 · 불멸 지혜',
+    badgeIcon: 'images/kenney/diamond_gold.png',
+    summary: '영구 최대 HP +65 · DEF +7 · ATK +8 · 스킬 피해 +22% · 에너지 +3 & 공업 3턴',
+    bonusHp: 65,
+    bonusAtk: 8,
+    bonusDef: 7,
+    skillDamageMult: 1.22,
+    critBonus: 0.1,
+  },
+};
+
+export const CLASS_AWAKENING_LIST: ClassAwakeningDef[] = [
+  CLASS_AWAKENINGS.thermal_overlord,
+  CLASS_AWAKENINGS.aurora_sovereign,
+];
+
+export function getPromotionsForClass(heroClass: HeroClassId): ClassPromotionDef[] {
+  return (Object.values(CLASS_PROMOTIONS) as ClassPromotionDef[]).filter(
+    (p) => p.baseClass === heroClass
+  );
+}
+
+export function getEffectiveClassName(
+  heroClass: HeroClassId,
+  promotionId?: string,
+  awakeningId?: string
+): string {
+  const base = HERO_CLASSES[heroClass]?.name ?? '과학 용사';
+  const promo = promotionId ? CLASS_PROMOTIONS[promotionId as PromotionId] : undefined;
+  const awak = awakeningId ? CLASS_AWAKENINGS[awakeningId as AwakeningId] : undefined;
+  if (awak) return `${awak.name}`;
+  if (promo) return `${promo.name}`;
+  return base;
+}
+
 export type DungeonItemId =
   | 'hp_potion'
   | 'antidote'
@@ -130,7 +419,14 @@ export type DungeonItemId =
   | 'energy_crystal'
   | 'atk_relic'
   | 'armor_relic'
-  | 'legend_crown';
+  | 'legend_crown'
+  | 'cryo_grenade'
+  | 'magnet_emp'
+  | 'convection_cloak'
+  | 'prism_elixir'
+  | 'condensation_orb'
+  | 'typhoon_scroll'
+  | 'alchemist_stone';
 
 export interface DungeonItemDef {
   id: DungeonItemId;
@@ -222,7 +518,97 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     image: 'images/kenney/icon_crown.png',
     textbookImage: 'images/textbook/u3_fusion_insulator.webp',
   },
+  cryo_grenade: {
+    id: 'cryo_grenade',
+    name: '냉각 응결탄',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '전투 중 모든 적에게 32 피해 + 적 전체 1턴 빙결 기절!',
+    energyCost: 1,
+    shopPrice: 70,
+    image: 'images/kenney/diamond_cyan.png',
+    textbookImage: 'images/textbook/u3_ice_cans.webp',
+  },
+  magnet_emp: {
+    id: 'magnet_emp',
+    name: '전자석 충격기',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '모든 적에게 방어 무시 60 피해 + 50% 확률 2턴 기절!',
+    energyCost: 1,
+    shopPrice: 115,
+    image: 'images/kenney/gem_yellow.png',
+    textbookImage: 'images/textbook/u1_mineral_ore.webp',
+  },
+  convection_cloak: {
+    id: 'convection_cloak',
+    name: '대류 단열 망토',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '3턴간 단열 방어막(피해 50% 감소) + 즉시 HP +20 회복!',
+    energyCost: 1,
+    shopPrice: 85,
+    image: 'images/kenney/icon_shield.png',
+    textbookImage: 'images/textbook/u3_diy_insulator.webp',
+  },
+  prism_elixir: {
+    id: 'prism_elixir',
+    name: '스펙트럼 영약',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '3턴간 ATK +35% 버프 + 에너지 +2 충전 + HP +15 회복!',
+    energyCost: 0,
+    shopPrice: 105,
+    image: 'images/kenney/gem_red.png',
+    textbookImage: 'images/textbook/u3_rad_sun_plate.webp',
+  },
+  condensation_orb: {
+    id: 'condensation_orb',
+    name: '이슬 응결 보주',
+    rarity: 'common',
+    rarityLabel: '고급',
+    description: '에너지 소모 없이 HP +40 회복 + 에너지 +2 + 디버프 정화!',
+    energyCost: 0,
+    shopPrice: 90,
+    image: 'images/kenney/gem_blue.png',
+    textbookImage: 'images/textbook/u2_weather_window_rain.webp',
+  },
+  typhoon_scroll: {
+    id: 'typhoon_scroll',
+    name: '저기압 돌풍 두루마리',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '전투 중 모든 적에게 72 거센 바람 광역 피해 + 디버프 정화!',
+    energyCost: 1,
+    shopPrice: 120,
+    image: 'images/kenney/rpg_book.png',
+    textbookImage: 'images/textbook/u2_kma_map.webp',
+  },
+  alchemist_stone: {
+    id: 'alchemist_stone',
+    name: '실험실 현자의 돌',
+    rarity: 'legendary',
+    rarityLabel: '전설',
+    description: '영구 ATK +5 · 영구 DEF +3 · 최대 HP +25 즉시 상승!',
+    energyCost: 1,
+    shopPrice: 180,
+    image: 'images/kenney/diamond_gold.png',
+    textbookImage: 'images/textbook/u1_saltern.webp',
+  },
 };
+
+export const SHOP_ITEM_IDS: DungeonItemId[] = [
+  'hp_potion',
+  'antidote',
+  'condensation_orb',
+  'thermal_bomb',
+  'cryo_grenade',
+  'energy_crystal',
+  'convection_cloak',
+  'prism_elixir',
+  'atk_relic',
+  'armor_relic',
+];
 
 export type DebuffKind = 'weak' | 'poison' | 'fragile';
 
@@ -564,6 +950,8 @@ export interface DungeonInventoryItem {
 
 export interface DungeonState {
   heroClass: HeroClassId;
+  promotionId?: PromotionId;
+  awakeningId?: AwakeningId;
   nickname: string;
   clearCount: number;
   previousBestFloor: number;
@@ -1181,7 +1569,10 @@ export interface CombatPreview {
   normalCritDmg: number;
   skillDmg: number; // 0 for alchemist
   skillSplashDmg: number; // AoE / splash damage on secondary enemies
-  skillHeal: number; // 38 for alchemist, 0 otherwise
+  skillHeal: number; // 38+ for alchemist, 0 otherwise
+  secondarySkillDmg: number;
+  secondarySkillHeal: number;
+  secondarySkillIsAoe: boolean;
   expectedCounterDmg: number; // combined counter dmg from alive non-stunned enemies
   isEnraged: boolean;
   isArmored: boolean;
@@ -1227,7 +1618,10 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
     8,
     Math.round(state.atk * weakMult * buffMult * armorMult * critMult * overwhelmBonusMult)
   );
-  const skillMasteryMult = state.boons.includes('typhoon_mastery') ? 1.25 : 1;
+  const promoDef = state.promotionId ? CLASS_PROMOTIONS[state.promotionId] : undefined;
+  const awakDef = state.awakeningId ? CLASS_AWAKENINGS[state.awakeningId] : undefined;
+  const promoSkillMult = (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1);
+  const skillMasteryMult = (state.boons.includes('typhoon_mastery') ? 1.25 : 1) * promoSkillMult;
   const skillMult =
     cls.id === 'knight' ? 2.0 : cls.id === 'mage' ? 2.5 : cls.id === 'ranger' ? 2.4 : 0;
   const skillDmg =
@@ -1239,7 +1633,19 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
         );
   const skillSplashDmg =
     cls.id === 'mage' ? skillDmg : cls.id === 'knight' ? Math.max(6, Math.round(skillDmg * 0.45)) : 0;
-  const skillHeal = cls.id === 'alchemist' ? 38 : 0;
+  const skillHeal = cls.id === 'alchemist' ? 38 + (promoDef?.healBonus ?? 0) : 0;
+  const secondaryRaw =
+    cls.id === 'knight'
+      ? (state.atk * 0.9 + state.def * 2) * weakMult * buffMult * skillMasteryMult * overwhelmBonusMult
+      : cls.id === 'mage'
+        ? state.atk * 2.2 * weakMult * buffMult * skillMasteryMult * overwhelmBonusMult
+        : cls.id === 'ranger'
+          ? state.atk * 1.25 * weakMult * buffMult * armorMult * skillMasteryMult * overwhelmBonusMult
+          : state.atk * 1.35 * weakMult * buffMult * armorMult * skillMasteryMult * overwhelmBonusMult;
+  const secondarySkillDmg = Math.max(10, Math.round(secondaryRaw));
+  const secondarySkillHeal =
+    cls.id === 'knight' ? 10 : cls.id === 'alchemist' ? 18 + Math.round((promoDef?.healBonus ?? 0) * 0.5) : 0;
+  const secondarySkillIsAoe = cls.secondarySkill.isAoe;
   const isEnraged = Boolean(
     monster && monster.trait === 'enrage' && monster.hp <= monster.maxHp * 0.5
   );
@@ -1251,6 +1657,9 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
       skillDmg,
       skillSplashDmg,
       skillHeal,
+      secondarySkillDmg,
+      secondarySkillHeal,
+      secondarySkillIsAoe,
       expectedCounterDmg: 0,
       isEnraged,
       isArmored,
@@ -1286,6 +1695,9 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
     skillDmg,
     skillSplashDmg,
     skillHeal,
+    secondarySkillDmg,
+    secondarySkillHeal,
+    secondarySkillIsAoe,
     expectedCounterDmg,
     isEnraged,
     isArmored,
@@ -1410,6 +1822,86 @@ export const DUNGEON_EVENTS: DungeonEventDef[] = [
       { label: '기상 데이터 기록하기', hint: '즉시 +45 EXP 획득', riskTag: '성장' },
     ],
   },
+  {
+    id: 'oil_spill_rescue',
+    title: '기름 유출 응급 방제',
+    subtitle: '물 위에 뜬 기름띠를 흡착포로 분리해 환경 유물을 확보할 수 있습니다.',
+    image: 'images/textbook/u1_oil_spill.webp',
+    choices: [
+      { label: '흡착포로 정밀 방제 (HP -10)', hint: '고급 [전자석 충격기] + +50G', riskTag: '모험' },
+      { label: '원리 관찰 보고서 작성', hint: '즉시 +35 EXP + 에너지 +2', riskTag: '안전' },
+    ],
+  },
+  {
+    id: 'cloud_observatory',
+    title: '위성 구름 관측소',
+    subtitle: '천리안 위성이 보내온 구름 사진을 분석해 내일의 날씨와 보상을 예측합니다.',
+    image: 'images/textbook/u2_sat_cloudy.webp',
+    choices: [
+      { label: '저기압 이동 경로 해독', hint: '[저기압 돌풍 두루마리] 획득', riskTag: '전투 유물' },
+      { label: '이슬점 실험 장치 보수', hint: 'HP +30 회복 + 디버프 정화', riskTag: '회복' },
+    ],
+  },
+  {
+    id: 'copper_conduction_trial',
+    title: '구리 막대 열전도 시련',
+    subtitle: '뜨거운 열전도 시험대 끝에 황금과 냉각 유물이 놓여 있습니다.',
+    image: 'images/textbook/u3_copper_straight.webp',
+    choices: [
+      { label: '맨손으로 빠르게 잡기 (HP -16)', hint: '영구 ATK +3 + [냉각 응결탄]', riskTag: '하이리스크' },
+      { label: '단열 집게로 안전하게 꺼내기', hint: '[이슬 응결 보주] 안전 획득', riskTag: '안전' },
+    ],
+  },
+  {
+    id: 'double_window_sanctuary',
+    title: '이중창 단열 성소',
+    subtitle: '외부의 한기를 막아주는 아늑한 이중창 방에서 전력을 재정비합니다.',
+    image: 'images/textbook/u3_double_window.webp',
+    choices: [
+      { label: '단열재 보강 수련', hint: '영구 DEF +2 · 3턴 방어막 발동', riskTag: '방어 강화' },
+      { label: '따뜻한 창가에서 휴식', hint: 'HP +50 회복 · 최대 HP +10', riskTag: '대량 회복' },
+    ],
+  },
+  {
+    id: 'ink_convection_spring',
+    title: '파란 잉크 대류 샘물',
+    subtitle: '따뜻한 물이 위로 올라오며 찬물과 순환하는 신비한 연금술 샘물입니다.',
+    image: 'images/textbook/u3_ink_dropper_real.webp',
+    choices: [
+      { label: '대류 순환 마력 흡수', hint: '즉시 에너지 +4 + 2턴 공격력 버프', riskTag: '버프' },
+      { label: '샘물을 병에 담아 두기', hint: '[스펙트럼 영약] 획득', riskTag: '전리품' },
+    ],
+  },
+  {
+    id: 'weather_balloon_depot',
+    title: '라디오존데 기상 보급고',
+    subtitle: '하늘에서 내려온 기상 관측 상자에 보급품이 가득 들어 있습니다.',
+    image: 'images/textbook/u2_weather_icons.webp',
+    choices: [
+      { label: '보급 상자 해체하기', hint: '[대류 단열 망토] + +75G 획득', riskTag: '보물' },
+      { label: '관측 기록칩 추출하기 (55G)', hint: '영구 최대 HP +25 · +40 EXP', riskTag: '투자' },
+    ],
+  },
+  {
+    id: 'camping_lantern_camp',
+    title: '모닥불 복사·대류 야영지',
+    subtitle: '사방으로 퍼지는 복사열과 위로 솟는 대류열 사이에서 휴식을 취합니다.',
+    image: 'images/textbook/u3_camping.webp',
+    choices: [
+      { label: '복사열 쬐며 체력 회복', hint: 'HP +45 회복 + +30 EXP', riskTag: '안정' },
+      { label: '고급 유물 제련 시도 (95G)', hint: '전설급 [실험실 현자의 돌] 획득!', riskTag: '영구 성장' },
+    ],
+  },
+  {
+    id: 'mystery_boon_monolith',
+    title: '고대 과학 유물 석비',
+    subtitle: '빛나는 5학년 과학 법칙이 새겨진 석비가 특수 축복(로그라이크 특성)을 내립니다!',
+    image: 'images/textbook/u3_fusion_insulator.webp',
+    choices: [
+      { label: '석비의 축복 해독하기', hint: '3지선다 특수 축복 선택 창 즉시 열림!', riskTag: '특수 축복' },
+      { label: '석비 옆 보석 수거하기', hint: '+135G + [HP 회복 물약] 획득', riskTag: '보상' },
+    ],
+  },
 ];
 
 export function pickRandomDungeonEvent(floor: number): DungeonEventDef {
@@ -1417,11 +1909,69 @@ export function pickRandomDungeonEvent(floor: number): DungeonEventDef {
   return DUNGEON_EVENTS[offset];
 }
 
+export function getPendingPromotionTier(state: DungeonState): 1 | 2 | null {
+  if (state.level >= 3 && !state.promotionId) return 1;
+  if (state.level >= 6 && state.promotionId && !state.awakeningId) return 2;
+  return null;
+}
+
+export function applyPromotionToState(state: DungeonState, promoId: PromotionId): DungeonState {
+  const promo = CLASS_PROMOTIONS[promoId];
+  if (!promo || state.promotionId === promoId) return state;
+  const newMaxHp = state.maxHp + promo.bonusHp;
+  const newHp = Math.min(newMaxHp, state.hp + promo.bonusHp + 20);
+  const newEnergy = state.energy + (promoId === 'storm_caller' ? 2 : 1);
+  return {
+    ...state,
+    promotionId: promoId,
+    maxHp: newMaxHp,
+    hp: newHp,
+    atk: state.atk + promo.bonusAtk,
+    def: state.def + promo.bonusDef,
+    energy: newEnergy,
+    shieldBuffTurns:
+      promoId === 'flame_bastion' ? Math.max(state.shieldBuffTurns, 2) : state.shieldBuffTurns,
+    logs: [
+      `⭐ [1차 전직 완료!] '${promo.name}' 전직! HP +${promo.bonusHp}, ATK +${promo.bonusAtk}, DEF +${promo.bonusDef}!`,
+      ...state.logs,
+    ].slice(0, 8),
+  };
+}
+
+export function applyAwakeningToState(state: DungeonState, awakId: AwakeningId): DungeonState {
+  const awak = CLASS_AWAKENINGS[awakId];
+  if (!awak || state.awakeningId === awakId) return state;
+  const newMaxHp = state.maxHp + awak.bonusHp;
+  const newHp = Math.min(newMaxHp, state.hp + awak.bonusHp + 35);
+  return {
+    ...state,
+    awakeningId: awakId,
+    maxHp: newMaxHp,
+    hp: newHp,
+    atk: state.atk + awak.bonusAtk,
+    def: state.def + awak.bonusDef,
+    energy: state.energy + (awakId === 'aurora_sovereign' ? 3 : 2),
+    shieldBuffTurns:
+      awakId === 'thermal_overlord' ? Math.max(state.shieldBuffTurns, 2) : state.shieldBuffTurns,
+    atkBuffTurns:
+      awakId === 'aurora_sovereign' ? Math.max(state.atkBuffTurns, 3) : state.atkBuffTurns,
+    logs: [
+      `👑 [2차 각성 달성!] '${awak.name}' 각성! HP +${awak.bonusHp}, ATK +${awak.bonusAtk}, DEF +${awak.bonusDef}!`,
+      ...state.logs,
+    ].slice(0, 8),
+  };
+}
+
 export function applyDungeonEventChoice(
   state: DungeonState,
   eventId: string,
   choiceIndex: number
-): { nextState: DungeonState; outcomeText: string; tone: 'loot' | 'heal' | 'danger' } {
+): {
+  nextState: DungeonState;
+  outcomeText: string;
+  tone: 'loot' | 'heal' | 'danger';
+  triggerBoonDraft?: boolean;
+} {
   const updatedRooms = state.rooms.map((r, idx) =>
     idx === state.roomIndex ? { ...r, cleared: true, eventResolved: true } : r
   );
@@ -1585,26 +2135,272 @@ export function applyDungeonEventChoice(
     };
   }
 
-  // typhoon_shrine
+  if (eventId === 'typhoon_shrine') {
+    if (choiceIndex === 0) {
+      return {
+        nextState: {
+          ...base,
+          debuff: null,
+          shieldBuffTurns: Math.max(base.shieldBuffTurns, 2),
+          logs: ['[태풍의 눈 제단] 디버프 정화 + 단열 방어막 2턴 발동!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '디버프 완전 정화 + 방어막 2턴!',
+        tone: 'heal',
+      };
+    }
+    const { next } = applyExpAndLevelUp(base, 45);
+    return {
+      nextState: {
+        ...next,
+        logs: ['[태풍의 눈 제단] 기상 탐구로 +45 EXP 획득!', ...next.logs].slice(0, 8),
+      },
+      outcomeText: '+45 EXP 대폭 성장!',
+      tone: 'loot',
+    };
+  }
+
+  if (eventId === 'oil_spill_rescue') {
+    if (choiceIndex === 0) {
+      const goldGain = Math.round(50 * (base.boons.includes('magnet_looter') ? 1.25 : 1));
+      const newHp = Math.max(1, base.hp - 10);
+      return {
+        nextState: {
+          ...base,
+          hp: newHp,
+          gold: base.gold + goldGain,
+          inventory: [
+            ...base.inventory,
+            { uid: `ev-emp-${Date.now()}`, itemId: 'magnet_emp' },
+          ],
+          logs: [`[기름 유출 방제] HP -10 소모, [전자석 충격기] + ${goldGain}G 확보!`, ...base.logs].slice(0, 8),
+        },
+        outcomeText: `[전자석 충격기] + ${goldGain}G 획득 (HP -10)`,
+        tone: 'loot',
+      };
+    }
+    const { next } = applyExpAndLevelUp(base, 35);
+    return {
+      nextState: {
+        ...next,
+        energy: next.energy + 2,
+        logs: ['[기름 유출 방제] 보고서 작성으로 +35 EXP · 에너지 +2!', ...next.logs].slice(0, 8),
+      },
+      outcomeText: '+35 EXP · 에너지 +2!',
+      tone: 'heal',
+    };
+  }
+
+  if (eventId === 'cloud_observatory') {
+    if (choiceIndex === 0) {
+      return {
+        nextState: {
+          ...base,
+          inventory: [
+            ...base.inventory,
+            { uid: `ev-typ-${Date.now()}`, itemId: 'typhoon_scroll' },
+          ],
+          logs: ['[위성 관측소] [저기압 돌풍 두루마리] 획득!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '[저기압 돌풍 두루마리] 획득!',
+        tone: 'loot',
+      };
+    }
+    return {
+      nextState: {
+        ...base,
+        hp: Math.min(base.maxHp, base.hp + 30),
+        debuff: null,
+        logs: ['[위성 관측소] 이슬점 장치 보수로 HP +30 회복 및 정화!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: 'HP +30 회복 & 디버프 정화!',
+      tone: 'heal',
+    };
+  }
+
+  if (eventId === 'copper_conduction_trial') {
+    if (choiceIndex === 0) {
+      return {
+        nextState: {
+          ...base,
+          hp: Math.max(1, base.hp - 16),
+          atk: base.atk + 3,
+          inventory: [
+            ...base.inventory,
+            { uid: `ev-cryo-${Date.now()}`, itemId: 'cryo_grenade' },
+          ],
+          logs: ['[열전도 시련] HP -16 피해 후 영구 ATK +3 & [냉각 응결탄] 획득!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '영구 ATK +3 & [냉각 응결탄] (HP -16)',
+        tone: 'danger',
+      };
+    }
+    return {
+      nextState: {
+        ...base,
+        inventory: [
+          ...base.inventory,
+          { uid: `ev-orb-${Date.now()}`, itemId: 'condensation_orb' },
+        ],
+        logs: ['[열전도 시련] 단열 집게로 [이슬 응결 보주] 안전 획득!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '[이슬 응결 보주] 안전 획득!',
+      tone: 'loot',
+    };
+  }
+
+  if (eventId === 'double_window_sanctuary') {
+    if (choiceIndex === 0) {
+      return {
+        nextState: {
+          ...base,
+          def: base.def + 2,
+          shieldBuffTurns: Math.max(base.shieldBuffTurns, 3),
+          logs: ['[이중창 단열 성소] 영구 DEF +2 · 3턴 단열 방어막!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '영구 DEF +2 · 방어막 3턴!',
+        tone: 'heal',
+      };
+    }
+    const mhp = base.maxHp + 10;
+    return {
+      nextState: {
+        ...base,
+        maxHp: mhp,
+        hp: Math.min(mhp, base.hp + 50),
+        logs: ['[이중창 단열 성소] 최대 HP +10 · 체력 +50 회복!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '최대 HP +10 · HP +50 대량 회복!',
+      tone: 'heal',
+    };
+  }
+
+  if (eventId === 'ink_convection_spring') {
+    if (choiceIndex === 0) {
+      return {
+        nextState: {
+          ...base,
+          energy: base.energy + 4,
+          atkBuffTurns: Math.max(base.atkBuffTurns, 2),
+          logs: ['[대류 샘물] 에너지 +4 · 2턴 ATK +35% 마력 증폭!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '에너지 +4 · 2턴 공격력 버프!',
+        tone: 'heal',
+      };
+    }
+    return {
+      nextState: {
+        ...base,
+        inventory: [
+          ...base.inventory,
+          { uid: `ev-prism-${Date.now()}`, itemId: 'prism_elixir' },
+        ],
+        logs: ['[대류 샘물] [스펙트럼 영약] 획득!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '[스펙트럼 영약] 획득!',
+      tone: 'loot',
+    };
+  }
+
+  if (eventId === 'weather_balloon_depot') {
+    if (choiceIndex === 0) {
+      const goldGain = Math.round(75 * (base.boons.includes('magnet_looter') ? 1.25 : 1));
+      return {
+        nextState: {
+          ...base,
+          gold: base.gold + goldGain,
+          inventory: [
+            ...base.inventory,
+            { uid: `ev-cloak-${Date.now()}`, itemId: 'convection_cloak' },
+          ],
+          logs: [`[라디오존데 보급고] [대류 단열 망토] + ${goldGain}G 획득!`, ...base.logs].slice(0, 8),
+        },
+        outcomeText: `[대류 단열 망토] + ${goldGain}G 획득!`,
+        tone: 'loot',
+      };
+    }
+    if (base.gold < 55) {
+      return {
+        nextState: {
+          ...base,
+          logs: ['[라디오존데 보급고] 골드(55G) 부족으로 칩 추출 실패!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '골드 부족(55G 필요)',
+        tone: 'danger',
+      };
+    }
+    const mhp = base.maxHp + 25;
+    const { next } = applyExpAndLevelUp({ ...base, gold: base.gold - 55, maxHp: mhp, hp: Math.min(mhp, base.hp + 25) }, 40);
+    return {
+      nextState: {
+        ...next,
+        logs: ['[라디오존데 보급고] 영구 최대 HP +25 · +40 EXP 획득!', ...next.logs].slice(0, 8),
+      },
+      outcomeText: '영구 최대 HP +25 · +40 EXP!',
+      tone: 'loot',
+    };
+  }
+
+  if (eventId === 'camping_lantern_camp') {
+    if (choiceIndex === 0) {
+      const { next } = applyExpAndLevelUp({ ...base, hp: Math.min(base.maxHp, base.hp + 45) }, 30);
+      return {
+        nextState: {
+          ...next,
+          logs: ['[야영지 화로] HP +45 회복 및 +30 EXP 획득!', ...next.logs].slice(0, 8),
+        },
+        outcomeText: 'HP +45 회복 · +30 EXP!',
+        tone: 'heal',
+      };
+    }
+    if (base.gold < 95) {
+      return {
+        nextState: {
+          ...base,
+          logs: ['[야영지 화로] 95G 부족으로 현자의 돌 제련 실패!', ...base.logs].slice(0, 8),
+        },
+        outcomeText: '골드 부족(95G 필요)',
+        tone: 'danger',
+      };
+    }
+    return {
+      nextState: {
+        ...base,
+        gold: base.gold - 95,
+        inventory: [
+          ...base.inventory,
+          { uid: `ev-stone-${Date.now()}`, itemId: 'alchemist_stone' },
+        ],
+        logs: ['[야영지 화로] 95G로 전설급 [실험실 현자의 돌] 제련 성공!', ...base.logs].slice(0, 8),
+      },
+      outcomeText: '전설 유물 [실험실 현자의 돌] 획득!',
+      tone: 'loot',
+    };
+  }
+
+  // mystery_boon_monolith
   if (choiceIndex === 0) {
     return {
       nextState: {
         ...base,
-        debuff: null,
-        shieldBuffTurns: Math.max(base.shieldBuffTurns, 2),
-        logs: ['[태풍의 눈 제단] 디버프 정화 + 단열 방어막 2턴 발동!', ...base.logs].slice(0, 8),
+        logs: ['[고대 과학 석비] 축복의 힘을 해독했습니다! 3개의 축복 중 하나를 고르세요!', ...base.logs].slice(0, 8),
       },
-      outcomeText: '디버프 완전 정화 + 방어막 2턴!',
-      tone: 'heal',
+      outcomeText: '고대 축복 3지선다 발동!',
+      tone: 'loot',
+      triggerBoonDraft: true,
     };
   }
-  const { next } = applyExpAndLevelUp(base, 45);
+  const goldGain = Math.round(135 * (base.boons.includes('magnet_looter') ? 1.25 : 1));
   return {
     nextState: {
-      ...next,
-      logs: ['[태풍의 눈 제단] 기상 탐구로 +45 EXP 획득!', ...next.logs].slice(0, 8),
+      ...base,
+      gold: base.gold + goldGain,
+      inventory: [
+        ...base.inventory,
+        { uid: `ev-pot-${Date.now()}`, itemId: 'hp_potion' },
+      ],
+      logs: [`[고대 과학 석비] +${goldGain}G + [HP 회복 물약] 수거!`, ...base.logs].slice(0, 8),
     },
-    outcomeText: '+45 EXP 대폭 성장!',
+    outcomeText: `+${goldGain}G + [HP 회복 물약] 획득!`,
     tone: 'loot',
   };
 }
@@ -1752,9 +2548,21 @@ export function createDungeonStateFromSavedHero(saved: SavedHeroProfile): Dungeo
   };
   const rooms = generateFloorRooms(1, 0, heroSnap);
 
+  const validPromo: PromotionId | undefined =
+    saved.promotionId && saved.promotionId in CLASS_PROMOTIONS
+      ? (saved.promotionId as PromotionId)
+      : undefined;
+  const validAwak: AwakeningId | undefined =
+    saved.awakeningId && saved.awakeningId in CLASS_AWAKENINGS
+      ? (saved.awakeningId as AwakeningId)
+      : undefined;
+  const displayTitle = getEffectiveClassName(validClass, validPromo, validAwak);
+
   return {
     heroClass: validClass,
-    nickname: saved.nickname || cls.name,
+    promotionId: validPromo,
+    awakeningId: validAwak,
+    nickname: saved.nickname || displayTitle,
     clearCount: saved.clearCount || 1,
     previousBestFloor,
     boons: validBoons,
@@ -1786,7 +2594,7 @@ export function createDungeonStateFromSavedHero(saved: SavedHeroProfile): Dungeo
     shieldBuffTurns: validBoons.includes('cryo_barrier') ? 2 : 0,
     atkBuffTurns: 0,
     logs: [
-      `저장된 영웅 [Lv.${safeLevel} ${saved.nickname || cls.name}] 불러오기! (B1F~B${previousBestFloor}F 압도 돌파 가능 · B${previousBestFloor + 1}F부터 전투력 맞춤 스케일링)`,
+      `저장된 영웅 [Lv.${safeLevel} ${saved.nickname || cls.name} · ${displayTitle}] 불러오기! (B1F~B${previousBestFloor}F 압도 돌파 가능 · B${previousBestFloor + 1}F부터 전투력 맞춤 스케일링)`,
     ],
   };
 }

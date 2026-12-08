@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Save, Shield, Sparkles, Swords, Unlock, X } from 'lucide-react';
-import { DUNGEON_BOONS, HERO_CLASSES, type DungeonBoonId, type HeroClassId } from '../lib/dungeonEngine';
+import {
+  CLASS_AWAKENINGS,
+  CLASS_PROMOTIONS,
+  DUNGEON_BOONS,
+  getEffectiveClassName,
+  HERO_CLASSES,
+  type AwakeningId,
+  type DungeonBoonId,
+  type HeroClassId,
+  type PromotionId,
+} from '../lib/dungeonEngine';
 import {
   buildCharacterKey,
   loadHeroCharacter,
@@ -67,6 +77,13 @@ export function LoadHeroModal({
   };
 
   const cls = foundHero ? HERO_CLASSES[foundHero.heroClass as HeroClassId] ?? HERO_CLASSES.knight : null;
+  const loadedTitle = foundHero
+    ? getEffectiveClassName(
+        (foundHero.heroClass as HeroClassId) ?? 'knight',
+        foundHero.promotionId,
+        foundHero.awakeningId
+      )
+    : '';
 
   return (
     <div
@@ -198,6 +215,11 @@ export function LoadHeroModal({
                   <span className="rounded-full bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
                     Lv.{foundHero.level}
                   </span>
+                  {(foundHero.awakeningId || foundHero.promotionId) && (
+                    <span className="rounded-full bg-fuchsia-500/30 px-2 py-0.5 text-[10px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/50">
+                      {loadedTitle}
+                    </span>
+                  )}
                   <span className="rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-200">
                     클리어 {foundHero.clearCount}회
                   </span>
@@ -266,6 +288,8 @@ interface SaveHeroCardProps {
   boons: string[];
   prevClearCount: number;
   initialNickname?: string;
+  promotionId?: string;
+  awakeningId?: string;
 }
 
 export function SaveHeroCard({
@@ -286,13 +310,18 @@ export function SaveHeroCard({
   boons,
   prevClearCount,
   initialNickname,
+  promotionId,
+  awakeningId,
 }: SaveHeroCardProps) {
   const { grade, classNumber } = parseClassToGradeAndRoom(className);
   const stuNum = Math.max(1, Number(studentNumber) || 1);
   const charKey = buildCharacterKey(grade, classNumber, stuNum);
   const cls = HERO_CLASSES[heroClass];
+  const validPromo = promotionId && promotionId in CLASS_PROMOTIONS ? (promotionId as PromotionId) : undefined;
+  const validAwak = awakeningId && awakeningId in CLASS_AWAKENINGS ? (awakeningId as AwakeningId) : undefined;
+  const effectiveTitle = getEffectiveClassName(heroClass, validPromo, validAwak);
 
-  const [nickname, setNickname] = useState(() => initialNickname || cls.name);
+  const [nickname, setNickname] = useState(() => initialNickname || effectiveTitle || cls.name);
   const [pin4, setPin4] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -328,6 +357,8 @@ export function SaveHeroCard({
       bestScore: score,
       rankGrade,
       boons,
+      promotionId: validPromo,
+      awakeningId: validAwak,
       savedAt: new Date().toLocaleString('ko-KR'),
     };
 
