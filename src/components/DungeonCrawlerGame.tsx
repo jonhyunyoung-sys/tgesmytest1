@@ -48,6 +48,7 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { GameVfxBurst, OrnateDivider, OrnateFrameOverlay } from './GameUiChrome';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -370,16 +371,7 @@ export function DungeonCrawlerGame({
 
             {/* RIGHT: Live Hero Spotlight Card */}
             <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-amber-300/45 bg-slate-900/90 p-5 shadow-2xl backdrop-blur-md lg:col-span-7">
-              <div
-                className="pointer-events-none absolute inset-1 rounded-2xl opacity-30"
-                style={{
-                  borderStyle: 'solid',
-                  borderWidth: '14px',
-                  borderImageSource: 'url(images/kenney/ui_fantasy_border.png)',
-                  borderImageSlice: 16,
-                  borderImageRepeat: 'stretch',
-                }}
-              />
+              <OrnateFrameOverlay opacityClass="opacity-35" />
 
               <div className="relative z-10 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
                 {/* Pedestal Illustration */}
@@ -409,6 +401,7 @@ export function DungeonCrawlerGame({
                     <h2 className="font-arcade mt-1 text-2xl text-white sm:text-3xl">
                       {spotlight.name}
                     </h2>
+                    <OrnateDivider className="mt-1 justify-start" />
                   </div>
 
                   {/* Visual Stat Bars */}
@@ -1270,9 +1263,9 @@ export function DungeonCrawlerGame({
                   {dungeon.hp}/{dungeon.maxHp}
                 </span>
               </div>
-              <div className="mt-0.5 h-2 overflow-hidden rounded-full border border-white/10 bg-black/70">
+              <div className="game-hp-track mt-0.5 h-2 rounded-full">
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${
+                  className={`game-hp-fill h-full rounded-full transition-all duration-300 ${
                     hpPct <= 30
                       ? 'animate-pulse bg-gradient-to-r from-red-600 to-rose-400'
                       : 'bg-gradient-to-r from-rose-500 to-pink-400'
@@ -1461,16 +1454,7 @@ export function DungeonCrawlerGame({
           />
           <div className="animate-dungeon-torch-flicker pointer-events-none absolute -top-10 -left-10 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(251,146,60,0.28),transparent_70%)]" />
           <div className="animate-dungeon-torch-flicker pointer-events-none absolute -top-10 -right-10 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.24),transparent_70%)]" />
-          <div
-            className="pointer-events-none absolute inset-1.5 rounded-2xl opacity-30"
-            style={{
-              borderStyle: 'solid',
-              borderWidth: '14px',
-              borderImageSource: 'url(images/kenney/ui_fantasy_border.png)',
-              borderImageSlice: 16,
-              borderImageRepeat: 'stretch',
-            }}
-          />
+          <OrnateFrameOverlay opacityClass="opacity-35" />
 
           {/* Perspective Stone Dungeon Floor Strip */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(to_bottom,transparent,rgba(2,6,23,0.92)),repeating-linear-gradient(90deg,rgba(255,255,255,0.04)_0_48px,rgba(0,0,0,0.25)_48px_96px)]" />
@@ -1533,12 +1517,21 @@ export function DungeonCrawlerGame({
           <div className="relative z-10 grid flex-1 grid-cols-12 items-center gap-2 px-4 py-2 sm:px-8">
             {/* LEFT: HERO */}
             <div className="relative col-span-5 flex flex-col items-center justify-end">
-              {/* Level Up Ring Burst */}
+              {/* Level Up Ring + Kenney Particle Burst */}
               {levelUpFlash > 0 && (
-                <div
-                  key={`lvl-${levelUpFlash}`}
-                  className="animate-dungeon-levelup-ring pointer-events-none absolute top-1/2 left-1/2 h-40 w-40 rounded-full border-4 border-amber-300/80 shadow-[0_0_30px_rgba(251,191,36,0.7)]"
-                />
+                <div key={`lvl-${levelUpFlash}`} className="pointer-events-none absolute top-1/2 left-1/2 z-30">
+                  <div className="animate-dungeon-levelup-ring h-40 w-40 rounded-full border-4 border-amber-300/80 shadow-[0_0_30px_rgba(251,191,36,0.7)]" />
+                  <img
+                    src="images/kenney/v2/vfx_light.png"
+                    alt=""
+                    className="vfx-screen animate-vfx-burst absolute top-0 left-0 h-44 w-44 object-contain"
+                  />
+                  <img
+                    src="images/kenney/v2/vfx_star.png"
+                    alt=""
+                    className="vfx-screen animate-vfx-burst absolute top-0 left-0 h-32 w-32 object-contain"
+                  />
+                </div>
               )}
 
               {/* Floating Numbers over Hero */}
@@ -1613,20 +1606,13 @@ export function DungeonCrawlerGame({
                 </div>
               )}
               {slashVfx && (
-                <div key={slashVfx.key} className="pointer-events-none absolute inset-0 z-30">
-                  {slashVfx.style === 'heal' ? (
-                    <div className="animate-arcade-ring absolute top-1/2 left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-emerald-300/80 shadow-[0_0_25px_rgba(52,211,153,0.7)]" />
-                  ) : (
-                    <div
-                      className={`animate-dungeon-slash absolute top-1/2 left-1/2 h-4 w-36 rounded-full blur-[1px] ${
-                        slashVfx.style === 'bomb'
-                          ? 'bg-gradient-to-r from-orange-500 via-yellow-200 to-rose-500 shadow-[0_0_24px_rgba(249,115,22,0.9)]'
-                          : slashVfx.style === 'skill'
-                            ? 'bg-gradient-to-r from-cyan-400 via-white to-violet-400 shadow-[0_0_24px_rgba(56,189,248,0.9)]'
-                            : 'bg-gradient-to-r from-transparent via-amber-200 to-white shadow-[0_0_16px_rgba(255,255,255,0.8)]'
-                      }`}
-                    />
-                  )}
+                <div
+                  key={slashVfx.key}
+                  className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2"
+                >
+                  <GameVfxBurst
+                    kind={slashVfx.style === 'bomb' ? 'explosion' : slashVfx.style}
+                  />
                 </div>
               )}
             </div>
@@ -1724,9 +1710,9 @@ export function DungeonCrawlerGame({
                         ATK {monster.atk}
                       </span>
                     </div>
-                    <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-black/70 ring-1 ring-white/10">
+                    <div className="game-hp-track mt-1 h-2.5 rounded-full">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-orange-400 transition-all duration-300"
+                        className="game-hp-fill h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-orange-400 transition-all duration-300"
                         style={{
                           width: `${Math.max(0, Math.round((monster.hp / monster.maxHp) * 100))}%`,
                         }}

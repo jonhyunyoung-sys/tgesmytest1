@@ -50,6 +50,7 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { OrnateFrameOverlay } from './GameUiChrome';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -660,11 +661,17 @@ export function IslandSurvivalGame({
       <main className="grid flex-1 min-h-0 grid-cols-1 gap-3 overflow-hidden p-3 md:grid-cols-12">
         {/* LEFT COLUMN (8/12): Weather Backdrop + Vitals + 6-Slot Island Map */}
         <section className="relative flex min-h-0 flex-col justify-between overflow-hidden rounded-3xl border-2 border-white/15 bg-slate-900 p-3 shadow-2xl md:col-span-8">
+          <img
+            src="images/kenney/v2/bg_grass.png"
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15"
+          />
           <div
-            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-30 transition-all duration-700"
+            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-28 transition-all duration-700"
             style={{ backgroundImage: `url(${weather.backdropImage})` }}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/55 to-slate-950/90" />
+          <OrnateFrameOverlay opacityClass="opacity-25" />
 
           {/* Weather & Rescue Progress Header */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-slate-950/70 px-3 py-2 backdrop-blur-xs">
@@ -711,9 +718,9 @@ export function IslandSurvivalGame({
                   </span>
                   <span className="font-mono">{hp}%</span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                <div className="game-hp-track mt-1 h-2 rounded-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all"
+                    className="game-hp-fill h-full rounded-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all"
                     style={{ width: `${hp}%` }}
                   />
                 </div>
@@ -727,9 +734,9 @@ export function IslandSurvivalGame({
                   </span>
                   <span className="font-mono">{waterVital}%</span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                <div className="game-hp-track mt-1 h-2 rounded-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all"
+                    className="game-hp-fill h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all"
                     style={{ width: `${waterVital}%` }}
                   />
                 </div>
@@ -743,9 +750,9 @@ export function IslandSurvivalGame({
                   </span>
                   <span className="font-mono">{warmthVital}%</span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                <div className="game-hp-track mt-1 h-2 rounded-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all"
+                    className="game-hp-fill h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all"
                     style={{ width: `${warmthVital}%` }}
                   />
                 </div>
@@ -807,6 +814,13 @@ export function IslandSurvivalGame({
                   {built && def ? (
                     <div className="my-1.5 flex items-center gap-2.5">
                       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-slate-950">
+                        {built.facilityId === 'rescue_beacon' && (
+                          <img
+                            src="images/kenney/v2/vfx_light.png"
+                            alt=""
+                            className="vfx-screen animate-vfx-spin-glow pointer-events-none absolute inset-0 h-full w-full object-contain opacity-75"
+                          />
+                        )}
                         <img
                           src={def.image}
                           alt={def.name}

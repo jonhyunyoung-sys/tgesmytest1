@@ -3,7 +3,12 @@ Source: https://kenney.nl/assets
 Packs used for non-commercial educational science gamification:
 - UI Pack: Sci-Fi (glassPanel_corners, glassPanel_projection)
 - UI Pack: Adventure (banner_modern, panel_grid_blueprint, panel_grey_bolts_detail_a)
-- Fantasy UI Borders (panel-border-004, panel-border-010)
+- Fantasy UI Borders (panel-border-004, panel-border-010, divider-000, divider-fade-000)
+- Particle Pack (slash_01, slash_02, magic_03, magic_05, spark_06, star_07, flame_04, light_01, twirl_02, smoke_04)
+- UI Pack: RPG Expansion (panel_brown, panel_beige, buttonLong_brown, buttonLong_blue)
+- UI Pack: Adventure (banner_modern, panel_grey)
+- Boardgame Pack (dieWhite_border1..6, cardBack_blue1, cardBack_red1)
+- Background Elements Redux (backgroundCastles, backgroundForest, backgroundColorGrass, backgroundDesert)
 - Medals (shaded_medal1, 2, 3, 5, 7, 9)
 - New Platformer Pack (coins, gems, mystery/gold blocks)
 - Puzzle Pack 1 (glossy diamonds, cartoon star particle)

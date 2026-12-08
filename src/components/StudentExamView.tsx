@@ -77,6 +77,7 @@ import {
   type PvpCompletionPayload,
 } from './PvpBattleArena';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
+import { OrnateDivider } from './GameUiChrome';
 import {
   saveDiceWindowSession,
   type SelectedStrategyGame,
@@ -895,8 +896,13 @@ export function StudentExamView({
               {/* Left Column in Game Lobby: Strategy Game Picker (#1 Dice Marble + #2 Dungeon Crawl) */}
               {playMode === 'game' && (
                 <div className="flex flex-col justify-between space-y-3 md:col-span-7">
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5">
-                    <div className="mb-2.5 flex items-center justify-between">
+                  <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5">
+                    <img
+                      src="images/kenney/v2/bg_castle_hills.png"
+                      alt=""
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15"
+                    />
+                    <div className="relative z-10 mb-1 flex items-center justify-between">
                       <p className="text-xs font-extrabold text-slate-800 lg:text-sm">
                         {lockedStrategyGame
                           ? '선생님이 지정한 전략 탐험 게임'
@@ -936,8 +942,9 @@ export function StudentExamView({
                         )}
                       </span>
                     </div>
+                    <OrnateDivider className="relative z-10 mb-2" />
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="relative z-10 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {/* GAME #1: 사이언스 마블 */}
                       {(!lockedStrategyGame || lockedStrategyGame === 'dice_board') && (
                         <button
@@ -963,7 +970,8 @@ export function StudentExamView({
                               className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
                             <div className="relative z-10 p-2.5 text-white">
-                              <span className="inline-flex rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                <img src="images/kenney/rpg_dice_3d.png" alt="" className="h-3 w-3 object-contain" />
                                 #1 주사위 보드
                               </span>
                               <p className="font-arcade mt-1 text-base">사이언스 마블</p>
@@ -1000,7 +1008,8 @@ export function StudentExamView({
                               className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
                             <div className="relative z-10 p-2.5 text-white">
-                              <span className="inline-flex rounded-full bg-rose-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                <img src="images/kenney/rpg_sword.png" alt="" className="h-3 w-3 object-contain" />
                                 #2 던전크롤 RPG
                               </span>
                               <p className="font-arcade mt-1 text-base">사이언스 던전</p>
@@ -1037,7 +1046,8 @@ export function StudentExamView({
                               className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
                             <div className="relative z-10 p-2.5 text-white">
-                              <span className="inline-flex rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                <img src="images/kenney/rpg_tower.png" alt="" className="h-3 w-3 object-contain" />
                                 #3 타워 디펜스
                               </span>
                               <p className="font-arcade mt-1 text-base">사이언스 디펜스</p>
@@ -1074,7 +1084,8 @@ export function StudentExamView({
                               className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
                             <div className="relative z-10 p-2.5 text-white">
-                              <span className="inline-flex rounded-full bg-violet-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-violet-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                <img src="images/kenney/rpg_book.png" alt="" className="h-3 w-3 object-contain" />
                                 #4 카드 덱빌더
                               </span>
                               <p className="font-arcade mt-1 text-base">사이언스 덱빌더</p>
@@ -1111,7 +1122,8 @@ export function StudentExamView({
                               className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
                             <div className="relative z-10 p-2.5 text-white">
-                              <span className="inline-flex rounded-full bg-emerald-300 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-300 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                <img src="images/kenney/rpg_campfire.png" alt="" className="h-3 w-3 object-contain" />
                                 #5 서바이벌 타이쿤
                               </span>
                               <p className="font-arcade mt-1 text-base">무인도 과학 생존</p>
@@ -1148,7 +1160,8 @@ export function StudentExamView({
                               className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
                             />
                             <div className="relative z-10 p-2.5 text-white">
-                              <span className="inline-flex rounded-full bg-rose-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                <img src="images/kenney/icon_trophy.png" alt="" className="h-3 w-3 object-contain" />
                                 #6 실시간 1:1 대전
                               </span>
                               <p className="font-arcade mt-1 text-base">사이언스 대전</p>

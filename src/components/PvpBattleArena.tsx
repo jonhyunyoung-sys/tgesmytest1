@@ -55,6 +55,7 @@ import type {
   Submission,
 } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { GameVfxBurst, OrnateDivider, OrnateFrameOverlay } from './GameUiChrome';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -1362,16 +1363,16 @@ export function PvpBattleArena({
                   {meState.shield > 0 ? ` (+🛡️${meState.shield})` : ''}
                 </span>
               </div>
-              <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/70">
+              <div className="game-hp-track mt-0.5 h-2 rounded-full">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
+                  className="game-hp-fill h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
                   style={{ width: `${myHpPct}%` }}
                 />
               </div>
               <div className="mt-1 flex items-center gap-1.5">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+                <div className="game-hp-track h-1.5 flex-1 rounded-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-300"
+                    className="game-hp-fill h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-300"
                     style={{ width: `${Math.min(100, meState.energy)}%` }}
                   />
                 </div>
@@ -1429,9 +1430,9 @@ export function PvpBattleArena({
                   {oppState?.displayName ?? '상대'}
                 </span>
               </div>
-              <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/70">
+              <div className="game-hp-track mt-0.5 h-2 rounded-full">
                 <div
-                  className="ml-auto h-full rounded-full bg-gradient-to-l from-rose-500 to-orange-400 transition-all duration-300"
+                  className="game-hp-fill ml-auto h-full rounded-full bg-gradient-to-l from-rose-500 to-orange-400 transition-all duration-300"
                   style={{ width: `${oppHpPct}%` }}
                 />
               </div>
@@ -1451,16 +1452,12 @@ export function PvpBattleArena({
       {/* === CENTER ARENA STAGE === */}
       <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-2.5 p-2.5 md:p-3.5">
         <section className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden rounded-3xl border-2 border-amber-300/35 bg-slate-950/75 shadow-2xl backdrop-blur-sm">
-          <div
-            className="pointer-events-none absolute inset-1.5 rounded-2xl opacity-30"
-            style={{
-              borderStyle: 'solid',
-              borderWidth: '14px',
-              borderImageSource: 'url(images/kenney/ui_fantasy_border.png)',
-              borderImageSlice: 16,
-              borderImageRepeat: 'stretch',
-            }}
+          <img
+            src="images/kenney/v2/bg_castle_hills.png"
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-22"
           />
+          <OrnateFrameOverlay opacityClass="opacity-35" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_bottom,transparent,rgba(2,6,23,0.92))]" />
 
           {/* Status Strip */}
@@ -1519,8 +1516,10 @@ export function PvpBattleArena({
                 {slashVfx?.target === 'me' && (
                   <div
                     key={slashVfx.key}
-                    className="animate-dungeon-slash pointer-events-none absolute top-1/2 left-1/2 z-30 h-4 w-36 rounded-full bg-gradient-to-r from-rose-500 via-white to-orange-400"
-                  />
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <GameVfxBurst kind={slashVfx.ult ? 'ultimate' : 'slash'} />
+                  </div>
                 )}
                 <img
                   src={myFighter.image}
@@ -1537,6 +1536,7 @@ export function PvpBattleArena({
               <span className="font-arcade rounded-2xl border border-amber-300/40 bg-black/55 px-3 py-1.5 text-lg text-amber-300 shadow-lg sm:text-2xl">
                 VS
               </span>
+              <OrnateDivider className="mt-1" />
             </div>
 
             {/* OPPONENT */}
@@ -1577,12 +1577,10 @@ export function PvpBattleArena({
                 {slashVfx?.target === 'opp' && (
                   <div
                     key={slashVfx.key}
-                    className={`animate-dungeon-slash pointer-events-none absolute top-1/2 left-1/2 z-30 h-4 w-36 rounded-full ${
-                      slashVfx.ult
-                        ? 'bg-gradient-to-r from-amber-300 via-white to-rose-500 shadow-[0_0_26px_rgba(251,191,36,0.95)]'
-                        : 'bg-gradient-to-r from-cyan-300 via-white to-amber-200'
-                    }`}
-                  />
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <GameVfxBurst kind={slashVfx.ult ? 'ultimate' : 'slash'} />
+                  </div>
                 )}
                 <img
                   src={oppFighter.image}

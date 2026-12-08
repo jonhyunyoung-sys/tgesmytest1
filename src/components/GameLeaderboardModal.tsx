@@ -338,14 +338,20 @@ export function GameLeaderboardPanel({
             }`}
           >
             <img
-              src="images/textbook/u2_clouds_sky.webp"
+              src="images/kenney/v2/bg_castle_hills.png"
               alt=""
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28"
             />
             <div className="relative z-10 grid grid-cols-3 items-end gap-2 sm:gap-3">
               {podiumOrder.map(({ entry, place }) => {
                 const theme = getSafeTheme(entry.themeId);
                 const mine = isMe(entry);
+                const medalSrc =
+                  place === 1
+                    ? 'images/kenney/medal_1.png'
+                    : place === 2
+                      ? 'images/kenney/medal_2.png'
+                      : 'images/kenney/medal_3.png';
                 const pedestalCls =
                   place === 1
                     ? 'border-amber-300 bg-gradient-to-b from-amber-400/30 to-amber-600/20 pt-3'
@@ -362,21 +368,31 @@ export function GameLeaderboardPanel({
                 return (
                   <div
                     key={`${entry.className}-${entry.studentNumber}-${place}`}
-                    className={`flex flex-col items-center rounded-2xl border px-2 pb-2.5 text-center backdrop-blur-xs ${pedestalCls} ${
+                    className={`relative flex flex-col items-center overflow-hidden rounded-2xl border px-2 pb-2.5 text-center backdrop-blur-xs ${pedestalCls} ${
                       mine ? 'ring-2 ring-cyan-300' : ''
                     } ${place === 1 ? 'order-2 -mt-1' : place === 2 ? 'order-1' : 'order-3'}`}
                   >
-                    <span
-                      className={`mb-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-black shadow-xs ${badgeCls}`}
-                    >
-                      {place === 1 && <Crown className="h-3 w-3" />}
-                      {place === 1 ? '1ST' : place === 2 ? '2ND' : '3RD'}
-                    </span>
+                    {place === 1 && (
+                      <img
+                        src="images/kenney/v2/vfx_light.png"
+                        alt=""
+                        className="vfx-screen animate-vfx-spin-glow pointer-events-none absolute -top-4 left-1/2 h-32 w-32 -translate-x-1/2 object-contain opacity-65"
+                      />
+                    )}
+                    <div className="relative z-10 mb-1 flex items-center gap-1">
+                      <img src={medalSrc} alt="" className="h-5 w-5 object-contain drop-shadow" />
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-black shadow-xs ${badgeCls}`}
+                      >
+                        {place === 1 && <Crown className="h-3 w-3" />}
+                        {place === 1 ? '1ST' : place === 2 ? '2ND' : '3RD'}
+                      </span>
+                    </div>
 
                     <img
                       src={theme.heroImage}
                       alt={theme.shortName}
-                      className={`w-auto object-contain drop-shadow-md ${
+                      className={`relative z-10 w-auto object-contain drop-shadow-md ${
                         place === 1
                           ? compact
                             ? 'h-12 sm:h-14'

@@ -44,6 +44,7 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { GameVfxBurst, OrnateFrameOverlay } from './GameUiChrome';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -1023,7 +1024,8 @@ export function DeckbuilderGame({
           className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25 transition-all duration-500"
           style={{ backgroundImage: `url(${enemy.backdropImage})` }}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/55 to-slate-950/95" />
+        <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/55 to-slate-950/95" />
+        <OrnateFrameOverlay opacityClass="opacity-25" />
 
         {/* Arena Top Status Strip */}
         <div className="relative z-10 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-900/80 px-3.5 py-2 backdrop-blur-xs">
@@ -1055,6 +1057,11 @@ export function DeckbuilderGame({
           >
             <div className="flex w-full items-center gap-3">
               <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-cyan-300/60 bg-slate-950/80 p-1 shadow-xl sm:h-24 sm:w-24">
+                {playerHitFlash && (
+                  <div className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
+                    <GameVfxBurst kind="slash" />
+                  </div>
+                )}
                 <img
                   src={archetype.avatarImage}
                   alt={archetype.name}
@@ -1076,9 +1083,9 @@ export function DeckbuilderGame({
                     {playerHp} / {playerMaxHp}
                   </span>
                 </div>
-                <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="game-hp-track mt-1 h-3 w-full rounded-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-300"
+                    className="game-hp-fill h-full rounded-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-300"
                     style={{ width: `${playerHpPct}%` }}
                   />
                 </div>
@@ -1144,6 +1151,11 @@ export function DeckbuilderGame({
 
             <div className="flex w-full items-center gap-3">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-rose-400/70 bg-slate-950 shadow-xl sm:h-24 sm:w-24">
+                {enemyHitFlash && (
+                  <div className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
+                    <GameVfxBurst kind="skill" />
+                  </div>
+                )}
                 <img
                   src={enemy.image}
                   alt={enemy.name}
@@ -1172,9 +1184,9 @@ export function DeckbuilderGame({
                     {enemy.hp} / {enemy.maxHp}
                   </span>
                 </div>
-                <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="game-hp-track mt-1 h-3 w-full rounded-full">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
+                    className={`game-hp-fill h-full rounded-full transition-all duration-300 ${
                       enemy.isBoss
                         ? 'bg-gradient-to-r from-amber-500 to-rose-500'
                         : 'bg-gradient-to-r from-rose-600 to-orange-400'
@@ -1218,12 +1230,22 @@ export function DeckbuilderGame({
             </div>
 
             <div className="grid grid-cols-2 gap-1 text-[10px] font-bold">
-              <div className="rounded-lg bg-white/5 py-1">
-                <p className="text-slate-400">뽑을 덱</p>
+              <div className="flex flex-col items-center rounded-lg bg-white/5 py-1">
+                <img
+                  src="images/kenney/v2/card_back_blue.png"
+                  alt=""
+                  className="mb-0.5 h-5 w-4 object-contain"
+                />
+                <p className="text-[9px] text-slate-400">뽑을 덱</p>
                 <p className="font-mono text-xs font-black text-cyan-200">{drawPile.length}</p>
               </div>
-              <div className="rounded-lg bg-white/5 py-1">
-                <p className="text-slate-400">버린 덱</p>
+              <div className="flex flex-col items-center rounded-lg bg-white/5 py-1">
+                <img
+                  src="images/kenney/v2/card_back_red.png"
+                  alt=""
+                  className="mb-0.5 h-5 w-4 object-contain"
+                />
+                <p className="text-[9px] text-slate-400">버린 덱</p>
                 <p className="font-mono text-xs font-black text-slate-300">{discardPile.length}</p>
               </div>
             </div>

@@ -43,42 +43,9 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { OrnateFrameOverlay } from './GameUiChrome';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
-
-const PIP_POSITIONS: Record<number, Array<[number, number]>> = {
-  1: [[50, 50]],
-  2: [
-    [28, 28],
-    [72, 72],
-  ],
-  3: [
-    [26, 26],
-    [50, 50],
-    [74, 74],
-  ],
-  4: [
-    [28, 28],
-    [72, 28],
-    [28, 72],
-    [72, 72],
-  ],
-  5: [
-    [26, 26],
-    [74, 26],
-    [50, 50],
-    [26, 74],
-    [74, 74],
-  ],
-  6: [
-    [28, 24],
-    [72, 24],
-    [28, 50],
-    [72, 50],
-    [28, 76],
-    [72, 76],
-  ],
-};
 
 function DieFace({
   value,
@@ -90,29 +57,30 @@ function DieFace({
   accent?: 'white' | 'gold' | 'cursed';
 }) {
   const safeVal = Math.max(1, Math.min(6, Math.round(value)));
-  const pips = PIP_POSITIONS[safeVal] ?? PIP_POSITIONS[1];
-  const bgClass =
+  const ringClass =
     accent === 'gold'
-      ? 'border-amber-300 bg-gradient-to-br from-amber-100 via-yellow-50 to-amber-200 shadow-[0_8px_22px_rgba(251,191,36,0.45)]'
+      ? 'ring-2 ring-amber-300 bg-amber-300/20 shadow-[0_8px_24px_rgba(251,191,36,0.5)]'
       : accent === 'cursed'
-        ? 'border-purple-400 bg-gradient-to-br from-purple-200 via-fuchsia-100 to-purple-300 shadow-[0_8px_22px_rgba(168,85,247,0.45)]'
-        : 'border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-200 shadow-[0_10px_24px_rgba(0,0,0,0.45)]';
+        ? 'ring-2 ring-purple-400 bg-purple-500/25 shadow-[0_8px_24px_rgba(168,85,247,0.5)]'
+        : 'bg-white/10 shadow-[0_10px_24px_rgba(0,0,0,0.45)]';
 
   return (
     <div
-      className={`relative h-16 w-16 rounded-2xl border-2 border-b-4 transition-transform duration-150 sm:h-20 sm:w-20 ${bgClass} ${
-        rolling ? 'animate-spin scale-110' : 'hover:scale-105'
+      className={`relative flex h-16 w-16 items-center justify-center rounded-2xl p-1 transition-transform duration-150 sm:h-20 sm:w-20 ${ringClass} ${
+        rolling ? 'animate-dice-tumble scale-110' : 'hover:scale-105'
       }`}
     >
-      {pips.map(([x, y], idx) => (
-        <span
-          key={idx}
-          className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-inner sm:h-3.5 sm:w-3.5 ${
-            safeVal === 1 ? 'bg-rose-600' : accent === 'cursed' ? 'bg-purple-900' : 'bg-slate-900'
-          }`}
-          style={{ left: `${x}%`, top: `${y}%` }}
-        />
-      ))}
+      <img
+        src={`images/kenney/v2/die_${safeVal}.png`}
+        alt={`주사위 ${safeVal}`}
+        className={`h-full w-full object-contain drop-shadow-lg ${
+          accent === 'gold'
+            ? 'sepia-[.35] saturate-150'
+            : accent === 'cursed'
+              ? 'hue-rotate-[245deg] saturate-150'
+              : ''
+        }`}
+      />
     </div>
   );
 }
@@ -776,17 +744,12 @@ export function DiceBoardGame({
 
           {/* CENTER BOARD PLAZA (cols 2..7, rows 2..5) */}
           <div className="relative col-span-6 col-start-2 row-span-4 row-start-2 flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-amber-300/35 bg-slate-900/85 p-3 shadow-2xl backdrop-blur-md sm:p-4">
-            {/* Ornate Kenney CC0 Fantasy Board Frame */}
-            <div
-              className="pointer-events-none absolute inset-1 rounded-2xl opacity-25"
-              style={{
-                borderStyle: 'solid',
-                borderWidth: '14px',
-                borderImageSource: 'url(images/kenney/ui_fantasy_border.png)',
-                borderImageSlice: 16,
-                borderImageRepeat: 'stretch',
-              }}
+            <img
+              src="images/kenney/v2/bg_grass.png"
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15"
             />
+            <OrnateFrameOverlay opacityClass="opacity-30" />
             {/* Plaza Top: Streak + Token Picker + Active Buffs + Curse Banner */}
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -887,7 +850,17 @@ export function DiceBoardGame({
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-center gap-4">
+                  <div className="relative flex items-center justify-center gap-4">
+                    <img
+                      src="images/kenney/v2/vfx_light.png"
+                      alt=""
+                      className="vfx-screen animate-vfx-spin-glow pointer-events-none absolute top-1/2 left-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 object-contain opacity-55"
+                    />
+                    <img
+                      src="images/kenney/v2/vfx_star.png"
+                      alt=""
+                      className="vfx-screen pointer-events-none absolute -top-4 -right-6 h-12 w-12 object-contain opacity-70"
+                    />
                     <DieFace
                       value={dieFace1}
                       rolling={isMoving && lastRollTotal === null}

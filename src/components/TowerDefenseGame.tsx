@@ -42,6 +42,7 @@ import {
 } from '../lib/towerDefenseEngine';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { GameVfxBurst, OrnateFrameOverlay } from './GameUiChrome';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
@@ -638,16 +639,18 @@ export function TowerDefenseGame({
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-indigo-950/85 to-slate-950/90" />
       </div>
 
-      {/* Full-Screen Purify Ultimate Flash */}
+      {/* Full-Screen Purify Ultimate Flash + Kenney Particle Burst */}
       {purifyFlashKey > 0 && (
         <div
           key={purifyFlashKey}
-          className="animate-hit-flash pointer-events-none fixed inset-0 z-40"
+          className="animate-hit-flash pointer-events-none fixed inset-0 z-40 flex items-center justify-center"
           style={{
             background:
               'radial-gradient(circle at 50% 50%, rgba(165,243,252,0.72), rgba(251,191,36,0.35) 55%, transparent 100%)',
           }}
-        />
+        >
+          <GameVfxBurst kind="ultimate" className="scale-150" />
+        </div>
       )}
 
       {/* Floating Banner */}
@@ -801,20 +804,16 @@ export function TowerDefenseGame({
           {/* Interactive 1000×520 S-Curve Map Arena */}
           <div className="relative flex-1 overflow-hidden rounded-2xl border-2 border-white/15 bg-slate-950/90">
             <img
+              src="images/kenney/v2/bg_forest.png"
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+            />
+            <img
               src={mapBackdrop}
               alt="방어전 배경"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-22"
             />
-            <div
-              className="pointer-events-none absolute inset-0 opacity-20"
-              style={{
-                borderStyle: 'solid',
-                borderWidth: '12px',
-                borderImageSource: 'url(images/kenney/ui_fantasy_border.png)',
-                borderImageSlice: 16,
-                borderImageRepeat: 'stretch',
-              }}
-            />
+            <OrnateFrameOverlay opacityClass="opacity-30" />
 
             {/* SVG S-Curve Path + Range Ring + Live Beams */}
             <svg
