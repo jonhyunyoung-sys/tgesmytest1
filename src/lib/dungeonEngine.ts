@@ -845,3 +845,68 @@ export function getDungeonRankGrade(score: number): {
     gradient: 'from-emerald-500 via-teal-600 to-cyan-600',
   };
 }
+
+export interface CombatPreview {
+  normalMinDmg: number;
+  normalCritDmg: number;
+  skillDmg: number; // 0 for alchemist
+  skillHeal: number; // 38 for alchemist, 0 otherwise
+  expectedCounterDmg: number; // 0 if monster stunned or no active monster
+  isEnraged: boolean;
+  isArmored: boolean;
+  hasVenomRisk: boolean;
+}
+
+export function computeCombatPreview(state: DungeonState): CombatPreview {
+  const cls = HERO_CLASSES[state.heroClass];
+  const room = state.rooms[state.roomIndex];
+  const monster = room?.monster;
+
+  const weakMult = state.debuff?.kind === 'weak' ? 0.7 : 1;
+  const buffMult = state.atkBuffTurns > 0 ? 1.35 : 1;
+  const isArmored = Boolean(monster?.trait === 'armored');
+  const armorMult = isArmored ? 0.75 : 1;
+
+  const normalMinDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult));
+  const normalCritDmg = Math.max(8, Math.round(state.atk * weakMult * buffMult * armorMult * 1.55));
+  const skillMult =
+    cls.id === 'knight' ? 2.0 : cls.id === 'mage' ? 2.5 : cls.id === 'ranger' ? 2.4 : 0;
+  const skillDmg =
+    cls.id === 'alchemist' ? 0 : Math.max(8, Math.round(state.atk * weakMult * buffMult * skillMult));
+  const skillHeal = cls.id === 'alchemist' ? 38 : 0;
+  const isEnraged = Boolean(
+    monster && monster.trait === 'enrage' && monster.hp <= monster.maxHp * 0.5
+  );
+
+  if (!monster || monster.hp <= 0 || room?.cleared || monster.stunnedTurns > 0) {
+    return {
+      normalMinDmg,
+      normalCritDmg,
+      skillDmg,
+      skillHeal,
+      expectedCounterDmg: 0,
+      isEnraged,
+      isArmored,
+      hasVenomRisk: false,
+    };
+  }
+
+  const fragileMult = state.debuff?.kind === 'fragile' ? 1.4 : 1;
+  const shieldMult = state.shieldBuffTurns > 0 ? 0.5 : 1;
+  const enrageMult = isEnraged ? 1.35 : 1;
+  const expectedCounterDmg = Math.max(
+    3,
+    Math.round((monster.atk * enrageMult - state.def) * fragileMult * shieldMult)
+  );
+
+  return {
+    normalMinDmg,
+    normalCritDmg,
+    skillDmg,
+    skillHeal,
+    expectedCounterDmg,
+    isEnraged,
+    isArmored,
+    hasVenomRisk: monster.trait === 'venom',
+  };
+}
