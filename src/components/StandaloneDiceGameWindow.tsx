@@ -32,13 +32,19 @@ import {
   IslandSurvivalGame,
   type IslandSurvivalCompletionPayload,
 } from './IslandSurvivalGame';
+import {
+  PvpBattleArena,
+  PvpCompletionView,
+  type PvpCompletionPayload,
+} from './PvpBattleArena';
 
 export type SelectedStrategyGame =
   | 'dice_board'
   | 'dungeon_crawl'
   | 'tower_defense'
   | 'deck_builder'
-  | 'island_survival';
+  | 'island_survival'
+  | 'pvp_arena';
 
 export const DICE_WINDOW_SESSION_KEY = 'science_5_2_dice_window_session';
 export const DICE_WINDOW_RESULT_KEY = 'science_5_2_dice_window_last_submission';
@@ -75,7 +81,8 @@ export function loadDiceWindowSession(): DiceWindowSessionPayload | null {
         parsed.gameType === 'dungeon_crawl' ||
         parsed.gameType === 'tower_defense' ||
         parsed.gameType === 'deck_builder' ||
-        parsed.gameType === 'island_survival'
+        parsed.gameType === 'island_survival' ||
+        parsed.gameType === 'pvp_arena'
           ? parsed.gameType
           : 'dice_board',
       googleScriptUrl: parsed.googleScriptUrl || '',
@@ -112,6 +119,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
   const [tdSummary, setTdSummary] = useState<TdCompletionPayload | null>(null);
   const [deckSummary, setDeckSummary] = useState<DeckbuilderCompletionPayload | null>(null);
   const [islandSummary, setIslandSummary] = useState<IslandSurvivalCompletionPayload | null>(null);
+  const [pvpSummary, setPvpSummary] = useState<PvpCompletionPayload | null>(null);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; caption: string } | null>(null);
 
   const startedAtMsRef = useRef<number>(Date.now());
@@ -269,6 +277,7 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     setTdSummary(null);
     setDeckSummary(null);
     setIslandSummary(null);
+    setPvpSummary(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
     startedAtIsoRef.current = new Date().toISOString();
@@ -385,6 +394,27 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
     );
   }
 
+  if (submittedRecord && pvpSummary) {
+    return (
+      <PvpCompletionView
+        submission={submittedRecord}
+        summary={pvpSummary}
+        questions={questions}
+        examConfig={session.examConfig}
+        currentSetIndex={currentSetIndex}
+        currentDifficulty={currentDifficulty}
+        retryIds={retryIds}
+        googleScriptUrl={session.googleScriptUrl}
+        accessCode={session.accessCode}
+        errorMessage={errorMessage}
+        onStartNextSet={
+          currentSetIndex + 1 < session.examConfig.totalSets ? handleStartNextSet : undefined
+        }
+        onRestart={handleCloseWindow}
+      />
+    );
+  }
+
   const sharedProps = {
     googleScriptUrl: session.googleScriptUrl,
     accessCode: session.accessCode,
@@ -409,7 +439,23 @@ export function StandaloneDiceGameWindow({ onSubmitted }: StandaloneDiceGameWind
 
   return (
     <>
-      {session.gameType === 'island_survival' ? (
+      {session.gameType === 'pvp_arena' ? (
+        <PvpBattleArena
+          key={`win-pvp-${currentSetIndex}-${currentDifficulty}`}
+          {...sharedProps}
+          onComplete={(summary) => {
+            setPvpSummary(summary);
+            void finalizeSubmission({
+              rp: summary.score,
+              maxCombo: summary.maxStreak,
+              bossesDefeated: summary.wins,
+              themeId: 'pvp_arena',
+              rankGrade: summary.rankGrade,
+              focusRate: summary.focusRate,
+            });
+          }}
+        />
+      ) : session.gameType === 'island_survival' ? (
         <IslandSurvivalGame
           key={`win-island-${currentSetIndex}-${currentDifficulty}`}
           {...sharedProps}

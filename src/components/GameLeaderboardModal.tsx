@@ -51,7 +51,35 @@ const ISLAND_THEME_META = {
   heroImage: 'images/game/char_trio.webp',
 };
 
+const PVP_THEME_META = {
+  shortName: '사이언스 대전',
+  iconImage: 'images/kenney/rpg_sword.png',
+  heroImage: 'images/game/char_boy.webp',
+};
+
+type LeaderboardThemeFilter =
+  | 'all'
+  | 'pvp_arena'
+  | 'dice_board'
+  | 'dungeon_crawl'
+  | 'tower_defense'
+  | 'deck_builder'
+  | 'island_survival';
+
+const THEME_FILTER_OPTIONS: Array<{ id: LeaderboardThemeFilter; label: string }> = [
+  { id: 'all', label: '전체' },
+  { id: 'pvp_arena', label: '대전(PvP)' },
+  { id: 'dice_board', label: '마블' },
+  { id: 'dungeon_crawl', label: '던전' },
+  { id: 'tower_defense', label: '디펜스' },
+  { id: 'deck_builder', label: '덱빌더' },
+  { id: 'island_survival', label: '무인도' },
+];
+
 function getSafeTheme(themeId: string) {
+  if (themeId === 'pvp_arena') {
+    return PVP_THEME_META;
+  }
   if (themeId === 'dice_board') {
     return DICE_BOARD_THEME_META;
   }
@@ -86,29 +114,59 @@ export function GameLeaderboardPanel({
     currentClassName.trim() ? 'class' : 'all'
   );
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [liveCount, setLiveCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [themeFilter, setThemeFilter] = useState<LeaderboardThemeFilter>('all');
+  const [lastUpdatedLabel, setLastUpdatedLabel] = useState('');
   const [source, setSource] = useState<'sheets' | 'local'>('local');
   const [unsupported, setUnsupported] = useState(false);
 
-  const loadLeaderboard = useCallback(async () => {
-    setLoading(true);
-    const res = await fetchLeaderboardFromSheets(googleScriptUrl, accessCode);
-    setEntries(res.entries);
-    setSource(res.source);
-    setUnsupported(Boolean(res.unsupported));
-    setLoading(false);
-  }, [googleScriptUrl, accessCode]);
+  const loadLeaderboard = useCallback(
+    async (silent = false) => {
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      const res = await fetchLeaderboardFromSheets(googleScriptUrl, accessCode);
+      setEntries(res.entries);
+      setLiveCount(res.liveCount ?? res.entries.filter((e) => e.isLive).length);
+      setSource(res.source);
+      setUnsupported(Boolean(res.unsupported));
+      setLastUpdatedLabel(
+        new Date().toLocaleTimeString('ko-KR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      );
+      setLoading(false);
+      setRefreshing(false);
+    },
+    [googleScriptUrl, accessCode]
+  );
 
   useEffect(() => {
-    void loadLeaderboard();
+    void loadLeaderboard(false);
   }, [loadLeaderboard]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const id = window.setInterval(() => {
+      void loadLeaderboard(true);
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [autoRefresh, loadLeaderboard]);
 
   const classEntries = useMemo(() => {
     if (!currentClassName.trim()) return entries;
     return entries.filter((e) => e.className.trim() === currentClassName.trim());
   }, [entries, currentClassName]);
 
-  const displayedEntries = scope === 'class' && currentClassName.trim() ? classEntries : entries;
+  const scopedEntries = scope === 'class' && currentClassName.trim() ? classEntries : entries;
+  const displayedEntries = useMemo(() => {
+    if (themeFilter === 'all') return scopedEntries;
+    return scopedEntries.filter((e) => e.themeId === themeFilter);
+  }, [scopedEntries, themeFilter]);
 
   const isMe = useCallback(
     (entry: LeaderboardEntry) =>
@@ -180,7 +238,29 @@ export function GameLeaderboardPanel({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {liveCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-black text-emerald-800">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              현재 {liveCount}명 접속 중
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setAutoRefresh((prev) => !prev)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold transition ${
+              autoRefresh
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-slate-50 text-slate-500'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                autoRefresh ? 'animate-pulse bg-emerald-500' : 'bg-slate-400'
+              }`}
+            />
+            LIVE 6초
+          </button>
           {typeof currentLiveRp === 'number' && (
             <span className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-black text-amber-900">
               내 현재 {currentLiveRp.toLocaleString()} RP
@@ -188,20 +268,45 @@ export function GameLeaderboardPanel({
           )}
           <button
             type="button"
-            disabled={loading}
-            onClick={() => void loadLeaderboard()}
+            disabled={loading || refreshing}
+            onClick={() => void loadLeaderboard(true)}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || refreshing ? 'animate-spin' : ''}`} />
             새로고침
           </button>
         </div>
       </div>
 
+      {/* Game Filter Tabs & Updated Time */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1">
+          {THEME_FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setThemeFilter(opt.id)}
+              className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                themeFilter === opt.id
+                  ? 'border-indigo-500 bg-indigo-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {lastUpdatedLabel && (
+          <span className="font-mono text-[10px] font-semibold text-slate-400">
+            갱신 {lastUpdatedLabel}
+          </span>
+        )}
+      </div>
+
       {unsupported && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
-          현재 이 기기의 기록만 표시 중입니다. 학급 전체 실시간 순위를 공유하려면 선생님이 Apps
-          Script(<code>Code.gs v2.1</code>)를 한 번 업데이트해 주시면 됩니다.
+          현재 이 기기의 기록만 표시 중입니다. 학급 전체 실시간 순위 &amp; 1:1 대전을 공유하려면
+          선생님이 Apps Script(<code>Code.gs v3.0</code>)를 한 번 업데이트해 주시면 됩니다.
         </div>
       )}
 
@@ -299,7 +404,16 @@ export function GameLeaderboardPanel({
                       <span className="text-[10px] font-bold text-slate-300">RP</span>
                     </div>
 
-                    <div className="mt-1 flex items-center gap-1.5 text-[10px] font-bold text-slate-300">
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-[10px] font-bold text-slate-300">
+                      {entry.isLive && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/25 px-1.5 py-0.2 text-[9px] font-black text-emerald-200">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                          진행중{' '}
+                          {entry.progressTotal
+                            ? `${entry.progressCurrent ?? 0}/${entry.progressTotal}`
+                            : ''}
+                        </span>
+                      )}
                       <span
                         className={`rounded px-1.5 py-0.2 font-mono text-[9px] font-black ${
                           RANK_BADGE_STYLE[entry.rankGrade] || RANK_BADGE_STYLE.C
@@ -358,6 +472,15 @@ export function GameLeaderboardPanel({
                           {mine && (
                             <span className="ml-1.5 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-black text-white">
                               나
+                            </span>
+                          )}
+                          {entry.isLive && (
+                            <span className="ml-1.5 inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-800">
+                              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                              진행중{' '}
+                              {entry.progressTotal
+                                ? `${entry.progressCurrent ?? 0}/${entry.progressTotal}`
+                                : ''}
                             </span>
                           )}
                         </p>

@@ -124,7 +124,8 @@ export function App() {
       rawGame === 'dungeon_crawl' ||
       rawGame === 'tower_defense' ||
       rawGame === 'deck_builder' ||
-      rawGame === 'island_survival'
+      rawGame === 'island_survival' ||
+      rawGame === 'pvp_arena'
         ? rawGame
         : undefined;
 

@@ -42,6 +42,7 @@ import {
 } from '../lib/towerDefenseEngine';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 interface LiveEnemy extends WaveEnemySpec {
@@ -747,14 +748,20 @@ export function TowerDefenseGame({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowLeaderboard(true)}
-              className="rounded-xl border border-amber-300/40 bg-amber-400/15 p-2 text-amber-200 hover:bg-amber-400/25"
-              title="명예의 전당"
-            >
-              <Trophy className="h-4 w-4" />
-            </button>
+            <LiveRankTicker
+              googleScriptUrl={googleScriptUrl}
+              accessCode={accessCode}
+              className={className}
+              studentNumber={studentNumber}
+              studentName={studentName}
+              themeId="tower_defense"
+              rp={tdScore}
+              maxCombo={td.maxStreak}
+              bossesDefeated={td.bossesDefeated}
+              progressCurrent={nextQuestionIdx}
+              progressTotal={questions.length}
+              onOpenLeaderboard={() => setShowLeaderboard(true)}
+            />
             <button
               type="button"
               onClick={toggleMute}

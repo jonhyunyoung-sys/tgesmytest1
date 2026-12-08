@@ -19,6 +19,7 @@ import {
   Swords,
   Layers,
   Flame,
+  Users,
 } from 'lucide-react';
 import {
   getActiveBankSource,
@@ -70,6 +71,11 @@ import {
   IslandSurvivalGame,
   type IslandSurvivalCompletionPayload,
 } from './IslandSurvivalGame';
+import {
+  PvpBattleArena,
+  PvpCompletionView,
+  type PvpCompletionPayload,
+} from './PvpBattleArena';
 import { GameLeaderboardModal } from './GameLeaderboardModal';
 import {
   saveDiceWindowSession,
@@ -136,6 +142,8 @@ export function StudentExamView({
     useState<DeckbuilderCompletionPayload | null>(null);
   const [completedIslandSummary, setCompletedIslandSummary] =
     useState<IslandSurvivalCompletionPayload | null>(null);
+  const [completedPvpSummary, setCompletedPvpSummary] =
+    useState<PvpCompletionPayload | null>(null);
   const [showLobbyLeaderboard, setShowLobbyLeaderboard] = useState(false);
   const [accessCodeInput, setAccessCodeInput] = useState(
     initialAccessCode ? normalizeAccessCode(initialAccessCode) : ''
@@ -410,6 +418,7 @@ export function StudentExamView({
     setCompletedTdSummary(null);
     setCompletedDeckSummary(null);
     setCompletedIslandSummary(null);
+    setCompletedPvpSummary(null);
     setSubmittedRecord(null);
     setErrorMessage('');
     startedAtMsRef.current = Date.now();
@@ -432,7 +441,8 @@ export function StudentExamView({
     dungeonSummary?: DungeonCompletionPayload,
     tdSummary?: TdCompletionPayload,
     deckSummary?: DeckbuilderCompletionPayload,
-    islandSummary?: IslandSurvivalCompletionPayload
+    islandSummary?: IslandSurvivalCompletionPayload,
+    pvpSummary?: PvpCompletionPayload
   ) => {
     if (!skipUnansweredConfirm) {
       const unanswered = questions.filter((q) => {
@@ -457,32 +467,45 @@ export function StudentExamView({
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
       setCompletedIslandSummary(null);
+      setCompletedPvpSummary(null);
     } else if (dungeonSummary) {
       setCompletedDungeonSummary(dungeonSummary);
       setCompletedBoardSummary(null);
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
       setCompletedIslandSummary(null);
+      setCompletedPvpSummary(null);
     } else if (tdSummary) {
       setCompletedTdSummary(tdSummary);
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
       setCompletedDeckSummary(null);
       setCompletedIslandSummary(null);
+      setCompletedPvpSummary(null);
     } else if (deckSummary) {
       setCompletedDeckSummary(deckSummary);
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
       setCompletedIslandSummary(null);
+      setCompletedPvpSummary(null);
     } else if (islandSummary) {
       setCompletedIslandSummary(islandSummary);
       setCompletedBoardSummary(null);
       setCompletedDungeonSummary(null);
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
+      setCompletedPvpSummary(null);
+    } else if (pvpSummary) {
+      setCompletedPvpSummary(pvpSummary);
+      setCompletedBoardSummary(null);
+      setCompletedDungeonSummary(null);
+      setCompletedTdSummary(null);
+      setCompletedDeckSummary(null);
+      setCompletedIslandSummary(null);
     } else {
       setCompletedIslandSummary(null);
+      setCompletedPvpSummary(null);
     }
 
     const graded = gradeSubmission(questions, responses, {
@@ -548,7 +571,16 @@ export function StudentExamView({
                   rankGrade: islandSummary.rankGrade,
                   focusRate: islandSummary.focusRate,
                 }
-              : undefined;
+              : pvpSummary
+                ? {
+                    rp: pvpSummary.score,
+                    maxCombo: pvpSummary.maxStreak,
+                    bossesDefeated: pvpSummary.wins,
+                    themeId: 'pvp_arena' as const,
+                    rankGrade: pvpSummary.rankGrade,
+                    focusRate: pvpSummary.focusRate,
+                  }
+                : undefined;
 
     const submission: Submission = {
       submissionId: `SUB-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -600,7 +632,9 @@ export function StudentExamView({
         </div>
         <h2 className="font-arcade text-2xl text-slate-900">
           새 창에서{' '}
-          {selectedGame === 'island_survival'
+          {selectedGame === 'pvp_arena'
+            ? '사이언스 배틀 아레나 (1:1 대전)'
+            : selectedGame === 'island_survival'
             ? '무인도 과학 생존'
             : selectedGame === 'deck_builder'
             ? '사이언스 덱빌더'
@@ -617,7 +651,9 @@ export function StudentExamView({
           </strong>{' '}
           학생의{' '}
           <strong>
-            {selectedGame === 'island_survival'
+            {selectedGame === 'pvp_arena'
+              ? '1:1 실시간 학생 대전 창'
+              : selectedGame === 'island_survival'
               ? '서바이벌 기지 건설 창'
               : selectedGame === 'deck_builder'
               ? '로그라이크 카드 배틀 창'
@@ -867,7 +903,12 @@ export function StudentExamView({
                           : '원하는 전략 게임을 골라 보세요! (새 창 실행)'}
                       </p>
                       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-black text-indigo-900">
-                        {selectedGame === 'island_survival' ? (
+                        {selectedGame === 'pvp_arena' ? (
+                          <>
+                            <Users className="h-3.5 w-3.5 text-rose-600" />
+                            사이언스 대전 (1:1)
+                          </>
+                        ) : selectedGame === 'island_survival' ? (
                           <>
                             <Flame className="h-3.5 w-3.5 text-emerald-600" />
                             무인도 과학 생존
@@ -1051,11 +1092,11 @@ export function StudentExamView({
                           type="button"
                           disabled={Boolean(lockedStrategyGame)}
                           onClick={() => setSelectedGame('island_survival')}
-                          className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition sm:col-span-2 ${
+                          className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
                             selectedGame === 'island_survival'
                               ? 'border-emerald-500 ring-2 ring-amber-300 shadow-lg'
                               : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
-                          }`}
+                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
                         >
                           <div className="relative h-28 w-full overflow-hidden bg-slate-900">
                             <img
@@ -1081,11 +1122,90 @@ export function StudentExamView({
                           </div>
                         </button>
                       )}
+
+                      {/* GAME #6: 사이언스 배틀 아레나 (1:1 학생 대전) */}
+                      {(!lockedStrategyGame || lockedStrategyGame === 'pvp_arena') && (
+                        <button
+                          type="button"
+                          disabled={Boolean(lockedStrategyGame)}
+                          onClick={() => setSelectedGame('pvp_arena')}
+                          className={`arcade-btn-3d group relative overflow-hidden rounded-2xl border-2 border-b-4 text-left transition ${
+                            selectedGame === 'pvp_arena'
+                              ? 'border-rose-500 ring-2 ring-amber-300 shadow-lg'
+                              : 'border-slate-200 border-b-slate-300 opacity-80 hover:opacity-100'
+                          } ${lockedStrategyGame ? 'sm:col-span-2' : ''}`}
+                        >
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
+                            <img
+                              src="images/game/bg_unit3_fire.webp"
+                              alt="사이언스 대전"
+                              className="h-full w-full object-cover opacity-50 transition group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-rose-950/90 via-indigo-950/80 to-amber-900/50" />
+                            <img
+                              src="images/game/char_boy.webp"
+                              alt="아레나 파이터"
+                              className="absolute right-1 bottom-1 h-20 w-auto object-contain drop-shadow-lg"
+                            />
+                            <div className="relative z-10 p-2.5 text-white">
+                              <span className="inline-flex rounded-full bg-rose-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+                                #6 실시간 1:1 대전
+                              </span>
+                              <p className="font-arcade mt-1 text-base">사이언스 대전</p>
+                              <p className="mt-0.5 max-w-[70%] text-[10px] leading-snug text-slate-200">
+                                방 코드 1:1 PvP · 공방 태세 · 필살기 · 고스트 라이벌
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Dynamic Rules Card for Selected Game */}
-                  {selectedGame === 'island_survival' ? (
+                  {selectedGame === 'pvp_arena' ? (
+                    <div className="rounded-2xl border-2 border-rose-300 bg-gradient-to-br from-rose-50 via-indigo-50/70 to-amber-50 p-3.5 text-xs text-slate-900">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-rose-900">
+                        <Users className="h-4 w-4 text-rose-600" />
+                        사이언스 배틀 아레나 (실시간 1:1 학생 대전) 핵심 규칙
+                      </p>
+                      <ul className="space-y-1.5 leading-relaxed font-medium text-slate-800">
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/rpg_sword.png"
+                            alt="1:1 대전"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>4자리 방 코드로 친구와 실시간 1:1 대결!</strong> · 또는 우리 반
+                            친구의 기록(고스트 라이벌)에 언제든 바로 도전할 수 있어요!
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/icon_shield.png"
+                            alt="공방 태세"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>공격 · 방어 · 폭주 태세 선택 후 문제 풀이!</strong> · 정답을 맞히면
+                            상대 체력을 깎고 방어막·필살기 게이지를 모아 <strong>필살 과학 폭격!</strong>
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <img
+                            src="images/kenney/icon_trophy.png"
+                            alt="실시간 순위"
+                            className="mt-0.5 h-4 w-4 shrink-0 object-contain"
+                          />
+                          <span>
+                            <strong>오답 시 자세 반동 피해!</strong> · 실시간 리더보드에서 우리 반
+                            친구들의 진행 현황과 순위를 바로 확인할 수 있습니다!
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  ) : selectedGame === 'island_survival' ? (
                     <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-amber-50 p-3.5 text-xs text-slate-900">
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-emerald-900">
                         <Flame className="h-4 w-4 text-emerald-600" />
@@ -1608,7 +1728,9 @@ export function StudentExamView({
                     type="submit"
                     className={`arcade-btn-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 py-4 text-base font-extrabold text-white shadow-lg transition ${
                       playMode === 'game'
-                        ? selectedGame === 'island_survival'
+                        ? selectedGame === 'pvp_arena'
+                          ? 'font-arcade border-rose-900 bg-gradient-to-r from-rose-600 via-indigo-600 to-amber-500 text-xl hover:brightness-110'
+                          : selectedGame === 'island_survival'
                           ? 'font-arcade border-emerald-900 bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 text-xl hover:brightness-110'
                           : selectedGame === 'deck_builder'
                           ? 'font-arcade border-violet-900 bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-500 text-xl hover:brightness-110'
@@ -1621,7 +1743,9 @@ export function StudentExamView({
                     }`}
                   >
                     {playMode === 'game' &&
-                      (selectedGame === 'island_survival' ? (
+                      (selectedGame === 'pvp_arena' ? (
+                        <Users className="h-6 w-6 text-amber-300" />
+                      ) : selectedGame === 'island_survival' ? (
                         <Flame className="h-6 w-6 text-amber-300" />
                       ) : selectedGame === 'deck_builder' ? (
                         <Layers className="h-6 w-6 text-amber-300" />
@@ -1634,7 +1758,9 @@ export function StudentExamView({
                       ))}
                     <span>
                       {playMode === 'game'
-                        ? selectedGame === 'island_survival'
+                        ? selectedGame === 'pvp_arena'
+                          ? '사이언스 대전 (1:1) 새 창으로 시작!'
+                          : selectedGame === 'island_survival'
                           ? '무인도 과학 생존 새 창으로 시작!'
                           : selectedGame === 'deck_builder'
                           ? '사이언스 덱빌더 새 창으로 시작!'
@@ -1675,8 +1801,30 @@ export function StudentExamView({
       setCompletedTdSummary(null);
       setCompletedDeckSummary(null);
       setCompletedIslandSummary(null);
+      setCompletedPvpSummary(null);
       setStep('info');
     };
+
+    if (playMode === 'game' && completedPvpSummary) {
+      return (
+        <PvpCompletionView
+          submission={submittedRecord}
+          summary={completedPvpSummary}
+          questions={questions}
+          examConfig={examConfig}
+          currentSetIndex={currentSetIndex}
+          currentDifficulty={currentDifficulty}
+          retryIds={activeRetryIds}
+          googleScriptUrl={googleScriptUrl}
+          accessCode={accessCodeInput}
+          errorMessage={errorMessage}
+          onStartNextSet={
+            currentSetIndex + 1 < examConfig.totalSets ? handleStartNextSet : undefined
+          }
+          onRestart={handleResetToStart}
+        />
+      );
+    }
 
     if (playMode === 'game' && completedIslandSummary) {
       return (
@@ -1869,7 +2017,30 @@ export function StudentExamView({
   if (playMode === 'game') {
     return (
       <>
-        {selectedGame === 'island_survival' ? (
+        {selectedGame === 'pvp_arena' ? (
+          <PvpBattleArena
+            key={`pvp-set-${currentSetIndex}-${currentDifficulty}`}
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCodeInput}
+            className={className}
+            studentNumber={studentNumber}
+            studentName={studentName}
+            presetTitle={selectedPreset.title}
+            questions={questions}
+            examConfig={examConfig}
+            currentSetIndex={currentSetIndex}
+            currentDifficulty={currentDifficulty}
+            retryQuestionIds={activeRetryIds}
+            responses={responses}
+            setResponses={setResponses}
+            submitting={submitting}
+            onBlockedPaste={handleBlockedPaste}
+            onZoomImage={setZoomedImage}
+            onComplete={(summary) => {
+              void submitCurrentExam(true, undefined, undefined, undefined, undefined, undefined, summary);
+            }}
+          />
+        ) : selectedGame === 'island_survival' ? (
           <IslandSurvivalGame
             key={`island-set-${currentSetIndex}-${currentDifficulty}`}
             googleScriptUrl={googleScriptUrl}

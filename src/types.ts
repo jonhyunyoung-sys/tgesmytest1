@@ -191,6 +191,7 @@ export type GameSummaryThemeId =
   | 'tower_defense'
   | 'deck_builder'
   | 'island_survival'
+  | 'pvp_arena'
   | 'rhythm'
   | 'jump'
   | 'tower'
@@ -217,6 +218,67 @@ export interface LeaderboardEntry {
   themeId: GameSummaryThemeId;
   rankGrade: 'S' | 'A' | 'B' | 'C';
   focusRate: number;
+  isLive?: boolean;
+  progressCurrent?: number;
+  progressTotal?: number;
+  liveStatus?: 'playing' | 'finished';
+  lastSeenMs?: number;
+}
+
+export type PvpAvatarId = 'knight' | 'mage' | 'ranger' | 'alchemist';
+export type PvpStance = 'attack' | 'defend' | 'overload';
+
+export interface PvpPlayerState {
+  studentKey: string;
+  className: string;
+  studentNumber: string;
+  displayName: string;
+  avatarId: PvpAvatarId;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  energy: number;
+  score: number;
+  streak: number;
+  maxStreak: number;
+  answeredCount: number;
+  correctCount: number;
+  finishedQuestions: boolean;
+  lastActionAtMs: number;
+}
+
+export interface PvpBattleEvent {
+  seq: number;
+  atMs: number;
+  actorSide: 'host' | 'guest';
+  kind:
+    | 'start'
+    | 'answer_attack'
+    | 'answer_shield'
+    | 'answer_overload'
+    | 'answer_miss'
+    | 'ultimate'
+    | 'finish_questions';
+  damage?: number;
+  shieldGain?: number;
+  healGain?: number;
+  text: string;
+}
+
+export interface PvpRoom {
+  roomCode: string;
+  className: string;
+  presetId: string;
+  questionIds: string[];
+  status: 'waiting' | 'playing' | 'finished';
+  createdAtMs: number;
+  updatedAtMs: number;
+  startedAtMs: number | null;
+  winnerSide: 'host' | 'guest' | 'draw' | null;
+  winReason: string;
+  host: PvpPlayerState;
+  guest: PvpPlayerState | null;
+  events: PvpBattleEvent[];
 }
 
 export interface SubmissionSetInfo {

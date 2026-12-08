@@ -48,6 +48,7 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 export interface DungeonCompletionPayload {
@@ -1394,14 +1395,20 @@ export function DungeonCrawlerGame({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowLeaderboard(true)}
-              className="rounded-xl border border-amber-300/40 bg-amber-400/15 p-2 text-amber-200 hover:bg-amber-400/25"
-              title="명예의 전당"
-            >
-              <Trophy className="h-4 w-4" />
-            </button>
+            <LiveRankTicker
+              googleScriptUrl={googleScriptUrl}
+              accessCode={accessCode}
+              className={className}
+              studentNumber={studentNumber}
+              studentName={studentName}
+              themeId="dungeon_crawl"
+              rp={dungeonScore}
+              maxCombo={dungeon.maxStreak}
+              bossesDefeated={dungeon.bossesDefeated}
+              progressCurrent={nextQuestionIdx}
+              progressTotal={questions.length}
+              onOpenLeaderboard={() => setShowLeaderboard(true)}
+            />
             <button
               type="button"
               onClick={toggleMute}

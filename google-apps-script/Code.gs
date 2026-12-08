@@ -1,5 +1,5 @@
 /**
- * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v2.1)
+ * 5학년 2학기 과학 교과 평가 웹앱 - Google Apps Script 백엔드 (v3.0)
  *
  * 역할:
  * 1. 학생 시험 제출 저장 (POST action: "submit") + 게임 모드 시 리더보드 자동 기록
@@ -9,7 +9,8 @@
  * 5. [v2.0] 수업 입장 코드 검증 & 비공개 문항은행 로딩 (GET action: "get_exam", accessCode 필요)
  * 6. [v2.0] 수업 입장 코드 실시간 변경 (POST action: "set_access_code", teacherPin 필요)
  * 7. [v2.0] 비공개 문항은행 시트 업로드/청크 분할 저장 (POST action: "upload_bank", teacherPin 필요)
- * 8. [v2.1 신규] 게임 명예의 전당 리더보드 조회 (GET action: "leaderboard", accessCode 필요 · 실명 마스킹 & 게임 RP 전용)
+ * 8. [v3.0] 실시간 라이브 리더보드 (GET "leaderboard", POST "live_heartbeat")
+ * 9. [v3.0] 학생 1:1 실시간 PvP 대전 (GET "pvp_list" / "pvp_state", POST "pvp_create" / "pvp_join" / "pvp_action")
  *
  * 보안 설정:
  * 아래 TEACHER_PIN 값을 교사 대시보드 연동 설정의 '교사 PIN'과 동일하게 맞춘 뒤 배포하세요.
@@ -24,6 +25,13 @@ const SHEET_RECORDS = '교과학습발달사항';
 const SHEET_SETTINGS = '설정';
 const SHEET_BANK = '문항은행';
 const SHEET_LEADERBOARD = '리더보드';
+
+const CACHE_TTL_SECONDS = 21600; // 6시간
+const LIVE_PRUNE_MS = 900000; // 15분 미활동 시 캐시 정리
+const LIVE_ACTIVE_WINDOW_MS = 90000; // 90초 이내 하트비트를 실시간 접속자로 표시
+const CACHE_LIVE_PLAYERS = 'LIVE_PLAYERS_V3';
+const CACHE_PVP_INDEX = 'PVP_ROOMS_INDEX_V3';
+const CACHE_PVP_PREFIX = 'PVP_ROOM_V3_';
 
 function normalizeCode(raw) {
   return String(raw || '')
@@ -199,6 +207,206 @@ function readLeaderboardEntries() {
   return list;
 }
 
+/* ============================
+ * v3.0 LIVE CACHE & PVP HELPERS
+ * ============================ */
+
+function readLivePlayersMap() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const raw = cache.get(CACHE_LIVE_PLAYERS);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const nowMs = Date.now();
+    const clean = {};
+    const keys = Object.keys(parsed);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const item = parsed[k];
+      if (item && nowMs - Number(item.lastSeenMs || 0) <= LIVE_PRUNE_MS) {
+        clean[k] = item;
+      }
+    }
+    return clean;
+  } catch (err) {
+    return {};
+  }
+}
+
+function writeLivePlayersMap(map) {
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.put(CACHE_LIVE_PLAYERS, JSON.stringify(map || {}), CACHE_TTL_SECONDS);
+  } catch (err) {}
+}
+
+function buildMergedLeaderboard() {
+  const sheetEntries = readLeaderboardEntries();
+  const liveMap = readLivePlayersMap();
+  const nowMs = Date.now();
+  const mergedMap = {};
+
+  for (let i = 0; i < sheetEntries.length; i++) {
+    const s = sheetEntries[i];
+    const key = String(s.className).trim() + '-' + String(s.studentNumber).trim();
+    mergedMap[key] = s;
+  }
+
+  let liveCount = 0;
+  const liveKeys = Object.keys(liveMap);
+  for (let i = 0; i < liveKeys.length; i++) {
+    const key = liveKeys[i];
+    const live = liveMap[key];
+    if (!live) continue;
+    const isCurrentlyLive = nowMs - Number(live.lastSeenMs || 0) <= LIVE_ACTIVE_WINDOW_MS;
+    if (isCurrentlyLive) liveCount += 1;
+
+    const existing = mergedMap[key];
+    if (!existing) {
+      mergedMap[key] = {
+        submissionId: 'LIVE-' + key,
+        updatedAt: live.updatedAt || '',
+        className: live.className,
+        studentNumber: live.studentNumber,
+        displayName: live.displayName,
+        rp: Number(live.rp || 0),
+        maxCombo: Number(live.maxCombo || 0),
+        bossesDefeated: Number(live.bossesDefeated || 0),
+        themeId: live.themeId || 'dice_board',
+        rankGrade: live.rankGrade || 'C',
+        focusRate: Number(live.focusRate || 100),
+        isLive: isCurrentlyLive,
+        progressCurrent: Number(live.progressCurrent || 0),
+        progressTotal: Number(live.progressTotal || 0),
+        liveStatus: live.liveStatus || 'playing',
+        lastSeenMs: Number(live.lastSeenMs || nowMs),
+      };
+    } else {
+      const liveRp = Number(live.rp || 0);
+      const useLiveStats = liveRp >= Number(existing.rp || 0);
+      mergedMap[key] = {
+        submissionId: existing.submissionId,
+        updatedAt: useLiveStats ? live.updatedAt || existing.updatedAt : existing.updatedAt,
+        className: existing.className,
+        studentNumber: existing.studentNumber,
+        displayName: existing.displayName || live.displayName,
+        rp: useLiveStats ? liveRp : existing.rp,
+        maxCombo: useLiveStats ? Math.max(Number(existing.maxCombo || 0), Number(live.maxCombo || 0)) : existing.maxCombo,
+        bossesDefeated: useLiveStats
+          ? Math.max(Number(existing.bossesDefeated || 0), Number(live.bossesDefeated || 0))
+          : existing.bossesDefeated,
+        themeId: isCurrentlyLive || useLiveStats ? live.themeId || existing.themeId : existing.themeId,
+        rankGrade: useLiveStats ? live.rankGrade || existing.rankGrade : existing.rankGrade,
+        focusRate: existing.focusRate,
+        isLive: isCurrentlyLive,
+        progressCurrent: Number(live.progressCurrent || 0),
+        progressTotal: Number(live.progressTotal || 0),
+        liveStatus: live.liveStatus || 'playing',
+        lastSeenMs: Number(live.lastSeenMs || nowMs),
+      };
+    }
+  }
+
+  const list = [];
+  const allKeys = Object.keys(mergedMap);
+  for (let i = 0; i < allKeys.length; i++) {
+    list.push(mergedMap[allKeys[i]]);
+  }
+  list.sort(function (a, b) {
+    if (b.rp !== a.rp) return b.rp - a.rp;
+    if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+    return b.bossesDefeated - a.bossesDefeated;
+  });
+
+  return {
+    entries: list,
+    liveCount: liveCount,
+    serverTimeMs: nowMs,
+  };
+}
+
+function readPvpIndex() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const raw = cache.get(CACHE_PVP_INDEX);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+function writePvpIndex(codes) {
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.put(CACHE_PVP_INDEX, JSON.stringify((codes || []).slice(-40)), CACHE_TTL_SECONDS);
+  } catch (err) {}
+}
+
+function readPvpRoom(code) {
+  try {
+    const clean = String(code || '').trim();
+    if (!clean) return null;
+    const cache = CacheService.getScriptCache();
+    const raw = cache.get(CACHE_PVP_PREFIX + clean);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (err) {
+    return null;
+  }
+}
+
+function writePvpRoom(room) {
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.put(CACHE_PVP_PREFIX + room.roomCode, JSON.stringify(room), CACHE_TTL_SECONDS);
+  } catch (err) {}
+}
+
+function generateRoomCode(existingSet) {
+  for (let i = 0; i < 40; i++) {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    if (!existingSet[code]) return code;
+  }
+  return String(1000 + (Date.now() % 9000));
+}
+
+function listActivePvpRooms(classNameFilter) {
+  const index = readPvpIndex();
+  const nowMs = Date.now();
+  const activeRooms = [];
+  const nextIndex = [];
+  const seen = {};
+  const filterCls = String(classNameFilter || '').trim();
+
+  for (let i = 0; i < index.length; i++) {
+    const code = String(index[i] || '').trim();
+    if (!code || seen[code]) continue;
+    seen[code] = true;
+    const room = readPvpRoom(code);
+    if (!room) continue;
+    if (nowMs - Number(room.updatedAtMs || room.createdAtMs || 0) > LIVE_PRUNE_MS) continue;
+    nextIndex.push(code);
+    if (filterCls && String(room.className || '').trim() !== filterCls) continue;
+    activeRooms.push(room);
+  }
+
+  if (nextIndex.length !== index.length) {
+    writePvpIndex(nextIndex);
+  }
+
+  activeRooms.sort(function (a, b) {
+    return Number(b.updatedAtMs || 0) - Number(a.updatedAtMs || 0);
+  });
+  return activeRooms;
+}
+
+/* ============================
+ * SETTINGS / BANK / EXAM
+ * ============================ */
+
 function getActiveAccessCode() {
   const sheet = getSettingsSheet();
   const rows = sheet.getDataRange().getValues();
@@ -262,7 +470,6 @@ function writePrivateBankToSheet(bankJsonStr) {
   const sheet = getBankSheet();
   const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
 
-  // 기존 데이터 행 초기화 (헤더 유지)
   const lastRow = sheet.getLastRow();
   if (lastRow > 1) {
     sheet.getRange(2, 1, lastRow - 1, 3).clearContent();
@@ -285,6 +492,12 @@ function jsonResponse(payload) {
   );
 }
 
+function verifyStudentAccessCode(rawCode) {
+  const entered = normalizeCode(rawCode);
+  const expected = getActiveAccessCode();
+  return Boolean(entered && entered === expected);
+}
+
 function doGet(e) {
   try {
     const params = (e && e.parameter) || {};
@@ -294,34 +507,74 @@ function doGet(e) {
       const bank = readPrivateBankFromSheet();
       return jsonResponse({
         ok: true,
-        version: '2.1',
+        version: '3.0',
         accessCodeEnabled: true,
         hasPrivateBank: Boolean(bank),
         leaderboardEnabled: true,
-        message: 'Science 5-2 Exam API v2.1 is running.',
+        realtimeEnabled: true,
+        pvpEnabled: true,
+        message: 'Science 5-2 Exam API v3.0 is running.',
       });
     }
 
     if (action === 'leaderboard') {
-      const entered = normalizeCode(params.accessCode);
-      const expected = getActiveAccessCode();
-      if (!entered || entered !== expected) {
+      if (!verifyStudentAccessCode(params.accessCode)) {
         return jsonResponse({
           ok: false,
           invalidCode: true,
           error: '수업 입장 코드 확인 후 리더보드를 볼 수 있습니다.',
         });
       }
+      const merged = buildMergedLeaderboard();
       return jsonResponse({
         ok: true,
-        entries: readLeaderboardEntries(),
+        entries: merged.entries,
+        liveCount: merged.liveCount,
+        serverTimeMs: merged.serverTimeMs,
+      });
+    }
+
+    if (action === 'pvp_list') {
+      if (!verifyStudentAccessCode(params.accessCode)) {
+        return jsonResponse({
+          ok: false,
+          invalidCode: true,
+          error: '수업 입장 코드 확인 후 대전 목록을 볼 수 있습니다.',
+        });
+      }
+      return jsonResponse({
+        ok: true,
+        rooms: listActivePvpRooms(params.className || ''),
+        serverTimeMs: Date.now(),
+      });
+    }
+
+    if (action === 'pvp_state') {
+      if (!verifyStudentAccessCode(params.accessCode)) {
+        return jsonResponse({
+          ok: false,
+          invalidCode: true,
+          error: '수업 입장 코드가 올바르지 않습니다.',
+        });
+      }
+      const code = String(params.roomCode || '').trim();
+      const room = readPvpRoom(code);
+      if (!room) {
+        return jsonResponse({
+          ok: false,
+          notFound: true,
+          error: '해당 대전 방(' + code + ')을 찾을 수 없거나 만료되었습니다.',
+        });
+      }
+      return jsonResponse({
+        ok: true,
+        room: room,
+        serverTimeMs: Date.now(),
       });
     }
 
     if (action === 'get_exam') {
-      const entered = normalizeCode(params.accessCode);
-      const expected = getActiveAccessCode();
-      if (!entered || entered !== expected) {
+      if (!verifyStudentAccessCode(params.accessCode)) {
         return jsonResponse({
           ok: false,
           invalidCode: true,
@@ -452,6 +705,280 @@ function doPost(e) {
       }
 
       return jsonResponse({ ok: true, submissionId: submissionId, submittedAt: now });
+    }
+
+    if (action === 'live_heartbeat') {
+      if (!verifyStudentAccessCode(body.accessCode)) {
+        return jsonResponse({ ok: false, invalidCode: true, error: '입장 코드가 올바르지 않습니다.' });
+      }
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3000);
+      try {
+        const cls = String(body.className || '').trim();
+        const num = String(body.studentNumber || '').trim();
+        const key = cls + '-' + num;
+        const map = readLivePlayersMap();
+        const nowMs = Date.now();
+        const nowStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+
+        map[key] = {
+          className: cls,
+          studentNumber: num,
+          displayName: maskDisplayName(body.studentName),
+          themeId: String(body.themeId || 'dice_board'),
+          rp: Math.max(0, Math.round(Number(body.rp || 0))),
+          maxCombo: Math.max(0, Math.round(Number(body.maxCombo || 0))),
+          bossesDefeated: Math.max(0, Math.round(Number(body.bossesDefeated || 0))),
+          rankGrade: String(body.rankGrade || 'C'),
+          focusRate: 100,
+          progressCurrent: Math.max(0, Math.round(Number(body.progressCurrent || 0))),
+          progressTotal: Math.max(0, Math.round(Number(body.progressTotal || 0))),
+          liveStatus: body.liveStatus === 'finished' ? 'finished' : 'playing',
+          lastSeenMs: nowMs,
+          updatedAt: nowStr,
+        };
+        writeLivePlayersMap(map);
+        const merged = buildMergedLeaderboard();
+        return jsonResponse({
+          ok: true,
+          entries: merged.entries,
+          liveCount: merged.liveCount,
+          serverTimeMs: merged.serverTimeMs,
+        });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    if (action === 'pvp_create') {
+      if (!verifyStudentAccessCode(body.accessCode)) {
+        return jsonResponse({ ok: false, invalidCode: true, error: '입장 코드가 올바르지 않습니다.' });
+      }
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3000);
+      try {
+        const index = readPvpIndex();
+        const existingSet = {};
+        for (let i = 0; i < index.length; i++) {
+          existingSet[String(index[i])] = true;
+        }
+        const roomCode = generateRoomCode(existingSet);
+        const nowMs = Date.now();
+        const cls = String(body.className || '').trim();
+        const num = String(body.studentNumber || '').trim();
+        const studentKey = cls + '-' + num;
+
+        const room = {
+          roomCode: roomCode,
+          className: cls,
+          presetId: String(body.presetId || 'personalized_20'),
+          questionIds: Array.isArray(body.questionIds) ? body.questionIds : [],
+          status: 'waiting',
+          createdAtMs: nowMs,
+          updatedAtMs: nowMs,
+          startedAtMs: null,
+          winnerSide: null,
+          winReason: '',
+          host: {
+            studentKey: studentKey,
+            className: cls,
+            studentNumber: num,
+            displayName: maskDisplayName(body.studentName),
+            avatarId: String(body.avatarId || 'knight'),
+            hp: 120,
+            maxHp: 120,
+            shield: 0,
+            energy: 0,
+            score: 0,
+            streak: 0,
+            maxStreak: 0,
+            answeredCount: 0,
+            correctCount: 0,
+            finishedQuestions: false,
+            lastActionAtMs: nowMs,
+          },
+          guest: null,
+          events: [],
+        };
+
+        writePvpRoom(room);
+        index.push(roomCode);
+        writePvpIndex(index);
+
+        return jsonResponse({ ok: true, room: room, serverTimeMs: nowMs });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    if (action === 'pvp_join') {
+      if (!verifyStudentAccessCode(body.accessCode)) {
+        return jsonResponse({ ok: false, invalidCode: true, error: '입장 코드가 올바르지 않습니다.' });
+      }
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3000);
+      try {
+        const code = String(body.roomCode || '').trim();
+        const room = readPvpRoom(code);
+        if (!room) {
+          return jsonResponse({ ok: false, error: '해당 방 코드(' + code + ')를 찾을 수 없습니다.' });
+        }
+        const cls = String(body.className || '').trim();
+        const num = String(body.studentNumber || '').trim();
+        const studentKey = cls + '-' + num;
+        const nowMs = Date.now();
+
+        if (room.host && room.host.studentKey === studentKey) {
+          return jsonResponse({ ok: true, room: room, serverTimeMs: nowMs });
+        }
+        if (room.guest && room.guest.studentKey === studentKey) {
+          return jsonResponse({ ok: true, room: room, serverTimeMs: nowMs });
+        }
+        if (room.status !== 'waiting' || room.guest) {
+          return jsonResponse({ ok: false, error: '이미 다른 학생이 대전 중인 방입니다.' });
+        }
+
+        const guestName = maskDisplayName(body.studentName);
+        room.guest = {
+          studentKey: studentKey,
+          className: cls,
+          studentNumber: num,
+          displayName: guestName,
+          avatarId: String(body.avatarId || 'mage'),
+          hp: 120,
+          maxHp: 120,
+          shield: 0,
+          energy: 0,
+          score: 0,
+          streak: 0,
+          maxStreak: 0,
+          answeredCount: 0,
+          correctCount: 0,
+          finishedQuestions: false,
+          lastActionAtMs: nowMs,
+        };
+        room.status = 'playing';
+        room.startedAtMs = nowMs;
+        room.updatedAtMs = nowMs;
+        room.events = [
+          {
+            seq: 1,
+            atMs: nowMs,
+            actorSide: 'guest',
+            kind: 'start',
+            text: guestName + ' 님이 대전에 참가했습니다!',
+          },
+        ];
+
+        writePvpRoom(room);
+        return jsonResponse({ ok: true, room: room, serverTimeMs: nowMs });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    if (action === 'pvp_action') {
+      if (!verifyStudentAccessCode(body.accessCode)) {
+        return jsonResponse({ ok: false, invalidCode: true, error: '입장 코드가 올바르지 않습니다.' });
+      }
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3000);
+      try {
+        const code = String(body.roomCode || '').trim();
+        const side = body.side === 'guest' ? 'guest' : 'host';
+        const room = readPvpRoom(code);
+        if (!room) {
+          return jsonResponse({ ok: false, error: '대전 방을 찾을 수 없습니다.' });
+        }
+        const nowMs = Date.now();
+        if (room.status !== 'playing' || !room.guest) {
+          return jsonResponse({ ok: true, room: room, serverTimeMs: nowMs });
+        }
+
+        const actor = side === 'host' ? room.host : room.guest;
+        const opp = side === 'host' ? room.guest : room.host;
+        const kind = String(body.kind || 'answer_attack');
+        const damage = Math.max(0, Math.round(Number(body.damage || 0)));
+        const shieldGain = Math.max(0, Math.round(Number(body.shieldGain || 0)));
+        const healGain = Math.max(0, Math.round(Number(body.healGain || 0)));
+        const selfDamage = Math.max(0, Math.round(Number(body.selfDamage || 0)));
+        const energyGain = Math.max(0, Math.round(Number(body.energyGain || 0)));
+        const scoreDelta = Math.max(0, Math.round(Number(body.scoreDelta || 0)));
+
+        if (kind === 'finish_questions') {
+          actor.finishedQuestions = true;
+        } else if (kind === 'ultimate') {
+          actor.energy = 0;
+          actor.score += scoreDelta;
+          actor.shield += shieldGain;
+          actor.hp = Math.min(actor.maxHp, Math.max(0, actor.hp + healGain - selfDamage));
+        } else {
+          actor.answeredCount += 1;
+          if (Boolean(body.isCorrect)) {
+            actor.correctCount += 1;
+            actor.streak += 1;
+            actor.maxStreak = Math.max(actor.maxStreak, actor.streak);
+          } else {
+            actor.streak = 0;
+          }
+          actor.score += scoreDelta;
+          actor.shield += shieldGain;
+          actor.hp = Math.min(actor.maxHp, Math.max(0, actor.hp + healGain - selfDamage));
+          actor.energy = Math.min(100, actor.energy + energyGain);
+        }
+        actor.lastActionAtMs = nowMs;
+
+        if (damage > 0) {
+          const absorbed = Math.min(opp.shield, damage);
+          opp.shield = Math.max(0, opp.shield - absorbed);
+          const remainingDmg = damage - absorbed;
+          opp.hp = Math.max(0, opp.hp - remainingDmg);
+        }
+
+        const prevEvents = Array.isArray(room.events) ? room.events : [];
+        const prevSeq = prevEvents.length > 0 ? Number(prevEvents[prevEvents.length - 1].seq || 0) : 0;
+        const nextEvent = {
+          seq: prevSeq + 1,
+          atMs: nowMs,
+          actorSide: side,
+          kind: kind,
+          damage: damage,
+          shieldGain: shieldGain,
+          healGain: healGain,
+          text: String(body.text || actor.displayName + ' 행동 완료'),
+        };
+        room.events = prevEvents.concat([nextEvent]).slice(-15);
+        room.updatedAtMs = nowMs;
+
+        if (opp.hp <= 0) {
+          room.status = 'finished';
+          room.winnerSide = side;
+          room.winReason = 'KO 승리!';
+        } else if (actor.hp <= 0) {
+          room.status = 'finished';
+          room.winnerSide = side === 'host' ? 'guest' : 'host';
+          room.winReason = '폭주 역류 KO!';
+        } else if (room.host.finishedQuestions && room.guest.finishedQuestions) {
+          room.status = 'finished';
+          if (room.host.hp > room.guest.hp) {
+            room.winnerSide = 'host';
+          } else if (room.guest.hp > room.host.hp) {
+            room.winnerSide = 'guest';
+          } else if (room.host.score > room.guest.score) {
+            room.winnerSide = 'host';
+          } else if (room.guest.score > room.host.score) {
+            room.winnerSide = 'guest';
+          } else {
+            room.winnerSide = 'draw';
+          }
+          room.winReason = '전체 문항 완료 판정!';
+        }
+
+        writePvpRoom(room);
+        return jsonResponse({ ok: true, room: room, serverTimeMs: nowMs });
+      } finally {
+        lock.releaseLock();
+      }
     }
 
     if (action === 'set_access_code') {

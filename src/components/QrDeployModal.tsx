@@ -492,7 +492,7 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50'
                     }`}
                   >
-                    학생 자유 (5종)
+                    학생 자유 (6종)
                   </button>
                   <button
                     type="button"
@@ -548,6 +548,17 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
                     }`}
                   >
                     무인도 생존
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrategyGameChoice('pvp_arena')}
+                    className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${
+                      strategyGameChoice === 'pvp_arena'
+                        ? 'border-rose-600 bg-rose-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-rose-50'
+                    }`}
+                  >
+                    사이언스 대전 (1:1)
                   </button>
                 </div>
               </div>
@@ -796,8 +807,10 @@ export function QrDeployModal({ settings, onSaveSettings, onClose }: QrDeployMod
               >
                 {playMode === 'game'
                   ? strategyGameChoice === 'student_choice'
-                    ? '전략 게임 (5종 자유 선택)'
-                    : strategyGameChoice === 'island_survival'
+                    ? '전략 게임 (6종 자유 선택)'
+                    : strategyGameChoice === 'pvp_arena'
+                      ? '사이언스 대전 (1:1 학생 PvP)'
+                      : strategyGameChoice === 'island_survival'
                       ? '무인도 과학 생존 (서바이벌 타이쿤)'
                       : strategyGameChoice === 'deck_builder'
                         ? '사이언스 덱빌더 (로그라이크 카드)'

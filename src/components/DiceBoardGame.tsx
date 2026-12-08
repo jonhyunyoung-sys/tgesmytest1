@@ -43,6 +43,7 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 const PIP_POSITIONS: Record<number, Array<[number, number]>> = {
@@ -659,15 +660,21 @@ export function DiceBoardGame({
               </button>
             )}
 
-            {/* 순위표 & 음소거 */}
-            <button
-              type="button"
-              onClick={() => setShowLeaderboard(true)}
-              title="명예의 전당"
-              className="rounded-xl border border-amber-300/40 bg-amber-400/15 p-2 text-amber-200 transition hover:bg-amber-400/25"
-            >
-              <Trophy className="h-4 w-4" />
-            </button>
+            {/* 실시간 순위표 & 음소거 */}
+            <LiveRankTicker
+              googleScriptUrl={googleScriptUrl}
+              accessCode={accessCode}
+              className={className}
+              studentNumber={studentNumber}
+              studentName={studentName}
+              themeId="dice_board"
+              rp={totalAssets}
+              maxCombo={board.maxStreak}
+              bossesDefeated={board.bossVisits}
+              progressCurrent={nextQuestionIdx}
+              progressTotal={questions.length}
+              onOpenLeaderboard={() => setShowLeaderboard(true)}
+            />
             <button
               type="button"
               onClick={toggleMute}

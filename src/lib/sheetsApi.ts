@@ -1,6 +1,10 @@
 import type {
+  GameSummaryThemeId,
   IntegrityTelemetry,
   LeaderboardEntry,
+  PvpAvatarId,
+  PvpBattleEvent,
+  PvpRoom,
   QuestionBankData,
   SavedRecord,
   StandardSummaryItem,
@@ -420,12 +424,46 @@ export async function uploadQuestionBankToSheets(
   }
 }
 
+function isUnsupportedError(err?: string): boolean {
+  return Boolean(err && err.includes('알 수 없는 요청'));
+}
+
+function mergeLeaderboardEntries(
+  serverEntries: LeaderboardEntry[],
+  localFallback: LeaderboardEntry[]
+): LeaderboardEntry[] {
+  const mergedMap = new Map<string, LeaderboardEntry>();
+  for (const item of serverEntries) {
+    mergedMap.set(`${item.className.trim()}-${item.studentNumber.trim()}`, item);
+  }
+  for (const item of localFallback) {
+    const k = `${item.className.trim()}-${item.studentNumber.trim()}`;
+    const existing = mergedMap.get(k);
+    if (!existing) {
+      mergedMap.set(k, item);
+    } else if (existing.isLive) {
+      if (item.rp > existing.rp) {
+        mergedMap.set(k, { ...existing, rp: item.rp });
+      }
+    } else if (item.rp > existing.rp) {
+      mergedMap.set(k, item);
+    }
+  }
+  return Array.from(mergedMap.values()).sort((a, b) => {
+    if (b.rp !== a.rp) return b.rp - a.rp;
+    if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
+    return b.bossesDefeated - a.bossesDefeated;
+  });
+}
+
 export async function fetchLeaderboardFromSheets(
   scriptUrl: string,
   accessCode: string
 ): Promise<{
   ok: boolean;
   entries: LeaderboardEntry[];
+  liveCount?: number;
+  serverTimeMs?: number;
   source: 'sheets' | 'local';
   unsupported?: boolean;
   error?: string;
@@ -433,7 +471,7 @@ export async function fetchLeaderboardFromSheets(
   const localFallback = loadLocalLeaderboard();
 
   if (!scriptUrl.trim() || !accessCode.trim()) {
-    return { ok: true, entries: localFallback, source: 'local' };
+    return { ok: true, entries: localFallback, liveCount: 0, source: 'local' };
   }
 
   try {
@@ -445,13 +483,16 @@ export async function fetchLeaderboardFromSheets(
     const data = (await res.json()) as {
       ok: boolean;
       entries?: LeaderboardEntry[];
+      liveCount?: number;
+      serverTimeMs?: number;
       error?: string;
     };
 
-    if (!data.ok && data.error && data.error.includes('알 수 없는 요청')) {
+    if (!data.ok && isUnsupportedError(data.error)) {
       return {
         ok: true,
         entries: localFallback,
+        liveCount: 0,
         source: 'local',
         unsupported: true,
       };
@@ -461,36 +502,282 @@ export async function fetchLeaderboardFromSheets(
       return {
         ok: false,
         entries: localFallback,
+        liveCount: 0,
         source: 'local',
         error: data.error || '리더보드를 불러오지 못했습니다.',
       };
     }
 
-    // Merge server entries with any brand-new local entry not yet reflected
     const serverEntries = Array.isArray(data.entries) ? data.entries : [];
-    const mergedMap = new Map<string, LeaderboardEntry>();
-    for (const item of serverEntries) {
-      mergedMap.set(`${item.className}-${item.studentNumber}`, item);
-    }
-    for (const item of localFallback) {
-      const k = `${item.className}-${item.studentNumber}`;
-      const existing = mergedMap.get(k);
-      if (!existing || item.rp > existing.rp) {
-        mergedMap.set(k, item);
-      }
-    }
-    const merged = Array.from(mergedMap.values()).sort((a, b) => {
-      if (b.rp !== a.rp) return b.rp - a.rp;
-      if (b.maxCombo !== a.maxCombo) return b.maxCombo - a.maxCombo;
-      return b.bossesDefeated - a.bossesDefeated;
-    });
+    const merged = mergeLeaderboardEntries(serverEntries, localFallback);
 
-    return { ok: true, entries: merged, source: 'sheets' };
+    return {
+      ok: true,
+      entries: merged,
+      liveCount: typeof data.liveCount === 'number' ? data.liveCount : merged.filter((e) => e.isLive).length,
+      serverTimeMs: data.serverTimeMs,
+      source: 'sheets',
+    };
   } catch {
     return {
       ok: true,
       entries: localFallback,
+      liveCount: 0,
       source: 'local',
     };
+  }
+}
+
+export async function sendLiveHeartbeat(
+  scriptUrl: string,
+  accessCode: string,
+  payload: {
+    className: string;
+    studentNumber: string;
+    studentName: string;
+    themeId: GameSummaryThemeId;
+    rp: number;
+    maxCombo: number;
+    bossesDefeated: number;
+    rankGrade: 'S' | 'A' | 'B' | 'C';
+    progressCurrent: number;
+    progressTotal: number;
+    liveStatus?: 'playing' | 'finished';
+  }
+): Promise<{
+  ok: boolean;
+  entries: LeaderboardEntry[];
+  liveCount: number;
+  source: 'sheets' | 'local';
+  unsupported?: boolean;
+}> {
+  const nowStr = new Date().toLocaleTimeString('ko-KR');
+  const localUpdated = saveLocalLeaderboardEntry({
+    submissionId: `LIVE-${payload.className}-${payload.studentNumber}`,
+    updatedAt: nowStr,
+    className: payload.className,
+    studentNumber: payload.studentNumber,
+    displayName: maskDisplayName(payload.studentName),
+    rp: Math.max(0, Math.round(payload.rp)),
+    maxCombo: Math.max(0, Math.round(payload.maxCombo)),
+    bossesDefeated: Math.max(0, Math.round(payload.bossesDefeated)),
+    themeId: payload.themeId,
+    rankGrade: payload.rankGrade,
+    focusRate: 100,
+    isLive: true,
+    progressCurrent: payload.progressCurrent,
+    progressTotal: payload.progressTotal,
+    liveStatus: payload.liveStatus ?? 'playing',
+    lastSeenMs: Date.now(),
+  });
+
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: true, entries: localUpdated, liveCount: 1, source: 'local' };
+  }
+
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'live_heartbeat',
+        accessCode: accessCode.trim(),
+        ...payload,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      entries?: LeaderboardEntry[];
+      liveCount?: number;
+      error?: string;
+    };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: true, entries: localUpdated, liveCount: 1, source: 'local', unsupported: true };
+    }
+    if (!data.ok) {
+      return { ok: false, entries: localUpdated, liveCount: 1, source: 'local' };
+    }
+    const serverEntries = Array.isArray(data.entries) ? data.entries : [];
+    const merged = mergeLeaderboardEntries(serverEntries, localUpdated);
+    return {
+      ok: true,
+      entries: merged,
+      liveCount: typeof data.liveCount === 'number' ? data.liveCount : merged.filter((e) => e.isLive).length,
+      source: 'sheets',
+    };
+  } catch {
+    return { ok: true, entries: localUpdated, liveCount: 1, source: 'local' };
+  }
+}
+
+export async function fetchPvpRooms(
+  scriptUrl: string,
+  accessCode: string,
+  className?: string
+): Promise<{ ok: boolean; rooms: PvpRoom[]; unsupported?: boolean; error?: string }> {
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: false, rooms: [], unsupported: true, error: 'Google Apps Script URL이 필요합니다.' };
+  }
+  try {
+    const url = new URL(scriptUrl.trim());
+    url.searchParams.set('action', 'pvp_list');
+    url.searchParams.set('accessCode', accessCode.trim());
+    if (className?.trim()) url.searchParams.set('className', className.trim());
+
+    const res = await fetch(url.toString(), { method: 'GET' });
+    const data = (await res.json()) as {
+      ok: boolean;
+      rooms?: PvpRoom[];
+      error?: string;
+    };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: false, rooms: [], unsupported: true, error: data.error };
+    }
+    return {
+      ok: Boolean(data.ok),
+      rooms: Array.isArray(data.rooms) ? data.rooms : [],
+      error: data.error,
+    };
+  } catch (err) {
+    return { ok: false, rooms: [], error: String(err) };
+  }
+}
+
+export async function createPvpRoom(
+  scriptUrl: string,
+  accessCode: string,
+  payload: {
+    className: string;
+    studentNumber: string;
+    studentName: string;
+    avatarId: PvpAvatarId;
+    presetId: string;
+    questionIds: string[];
+  }
+): Promise<{ ok: boolean; room?: PvpRoom; unsupported?: boolean; error?: string }> {
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: false, unsupported: true, error: 'Apps Script 연결이 필요합니다.' };
+  }
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'pvp_create',
+        accessCode: accessCode.trim(),
+        ...payload,
+      }),
+    });
+    const data = (await res.json()) as { ok: boolean; room?: PvpRoom; error?: string };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: false, unsupported: true, error: data.error };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+export async function joinPvpRoom(
+  scriptUrl: string,
+  accessCode: string,
+  payload: {
+    roomCode: string;
+    className: string;
+    studentNumber: string;
+    studentName: string;
+    avatarId: PvpAvatarId;
+  }
+): Promise<{ ok: boolean; room?: PvpRoom; unsupported?: boolean; error?: string }> {
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: false, unsupported: true, error: 'Apps Script 연결이 필요합니다.' };
+  }
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'pvp_join',
+        accessCode: accessCode.trim(),
+        ...payload,
+      }),
+    });
+    const data = (await res.json()) as { ok: boolean; room?: PvpRoom; error?: string };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: false, unsupported: true, error: data.error };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+export async function fetchPvpRoomState(
+  scriptUrl: string,
+  accessCode: string,
+  roomCode: string
+): Promise<{ ok: boolean; room?: PvpRoom; notFound?: boolean; unsupported?: boolean; error?: string }> {
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: false, unsupported: true, error: 'Apps Script 연결이 필요합니다.' };
+  }
+  try {
+    const url = new URL(scriptUrl.trim());
+    url.searchParams.set('action', 'pvp_state');
+    url.searchParams.set('accessCode', accessCode.trim());
+    url.searchParams.set('roomCode', roomCode.trim());
+
+    const res = await fetch(url.toString(), { method: 'GET' });
+    const data = (await res.json()) as {
+      ok: boolean;
+      room?: PvpRoom;
+      notFound?: boolean;
+      error?: string;
+    };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: false, unsupported: true, error: data.error };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+export async function sendPvpAction(
+  scriptUrl: string,
+  accessCode: string,
+  payload: {
+    roomCode: string;
+    side: 'host' | 'guest';
+    kind: PvpBattleEvent['kind'];
+    isCorrect?: boolean;
+    damage?: number;
+    shieldGain?: number;
+    healGain?: number;
+    selfDamage?: number;
+    energyGain?: number;
+    scoreDelta?: number;
+    text: string;
+  }
+): Promise<{ ok: boolean; room?: PvpRoom; unsupported?: boolean; error?: string }> {
+  if (!scriptUrl.trim() || !accessCode.trim()) {
+    return { ok: false, unsupported: true, error: 'Apps Script 연결이 필요합니다.' };
+  }
+  try {
+    const res = await fetch(scriptUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'pvp_action',
+        accessCode: accessCode.trim(),
+        ...payload,
+      }),
+    });
+    const data = (await res.json()) as { ok: boolean; room?: PvpRoom; error?: string };
+    if (!data.ok && isUnsupportedError(data.error)) {
+      return { ok: false, unsupported: true, error: data.error };
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: String(err) };
   }
 }

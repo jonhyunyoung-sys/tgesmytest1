@@ -44,6 +44,7 @@ import { getDifficultyLabel } from '../lib/personalizedExam';
 import { gameSound } from '../lib/soundEffects';
 import type { DifficultyMode, ExamConfig, Question, Submission } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
+import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
 
 export interface DeckbuilderCompletionPayload {
@@ -962,14 +963,20 @@ export function DeckbuilderGame({
             <span>덱 {masterDeck.length}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowLeaderboard(true)}
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
-          >
-            <Trophy className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">순위</span>
-          </button>
+          <LiveRankTicker
+            googleScriptUrl={googleScriptUrl}
+            accessCode={accessCode}
+            className={className}
+            studentNumber={studentNumber}
+            studentName={studentName}
+            themeId="deck_builder"
+            rp={gold + stagesCleared * 260 + bossesDefeated * 420}
+            maxCombo={maxStreak}
+            bossesDefeated={bossesDefeated}
+            progressCurrent={answeredCount}
+            progressTotal={totalQuestions}
+            onOpenLeaderboard={() => setShowLeaderboard(true)}
+          />
 
           <button
             type="button"
