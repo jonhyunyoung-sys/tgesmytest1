@@ -450,7 +450,19 @@ export type DungeonItemId =
   | 'prism_elixir'
   | 'condensation_orb'
   | 'typhoon_scroll'
-  | 'alchemist_stone';
+  | 'alchemist_stone'
+  | 'wpn_copper_blade'
+  | 'wpn_magnet_lance'
+  | 'wpn_storm_staff'
+  | 'wpn_thermal_greatsword'
+  | 'wpn_cryo_bow'
+  | 'wpn_solar_halberd'
+  | 'arm_wool_cloak'
+  | 'arm_double_mail'
+  | 'arm_copper_plate'
+  | 'arm_storm_mantle'
+  | 'arm_cryo_aegis'
+  | 'arm_fusion_aegis';
 
 export interface DungeonItemDef {
   id: DungeonItemId;
@@ -462,6 +474,15 @@ export interface DungeonItemDef {
   shopPrice: number;
   image: string;
   textbookImage: string;
+  category?: 'consumable' | 'weapon' | 'armor';
+  equipSlot?: 'weapon' | 'armor';
+  bonusAtk?: number;
+  bonusDef?: number;
+  bonusMaxHp?: number;
+  critBonus?: number;
+  skillDamageBonus?: number;
+  overlayImage?: string;
+  accentColor?: string;
 }
 
 export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
@@ -619,9 +640,259 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     image: 'images/dungeon/px_diamond_gold.png',
     textbookImage: 'images/dungeon/ev_u1_saltern.png',
   },
+  // === ⚔️ WEAPONS (무기 6종) ===
+  wpn_copper_blade: {
+    id: 'wpn_copper_blade',
+    name: '구리 열전도 검',
+    rarity: 'common',
+    rarityLabel: '일반',
+    description: '장착 시 ATK +5 · 캐릭터 손에 구리 도검 외형 반영!',
+    energyCost: 0,
+    shopPrice: 95,
+    image: 'images/equipment/icon_wpn_copper_blade.png',
+    textbookImage: 'images/equipment/icon_wpn_copper_blade.png',
+    category: 'weapon',
+    equipSlot: 'weapon',
+    bonusAtk: 5,
+    overlayImage: 'images/equipment/overlay_wpn_copper_blade.png',
+    accentColor: '#f59e0b',
+  },
+  wpn_magnet_lance: {
+    id: 'wpn_magnet_lance',
+    name: '전자석 쌍극 창',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '장착 시 ATK +9 · 치명타 +10% · 전자석 쌍극 창 외형 반영!',
+    energyCost: 0,
+    shopPrice: 160,
+    image: 'images/equipment/icon_wpn_magnet_lance.png',
+    textbookImage: 'images/equipment/icon_wpn_magnet_lance.png',
+    category: 'weapon',
+    equipSlot: 'weapon',
+    bonusAtk: 9,
+    critBonus: 0.1,
+    overlayImage: 'images/equipment/overlay_wpn_magnet_lance.png',
+    accentColor: '#38bdf8',
+  },
+  wpn_storm_staff: {
+    id: 'wpn_storm_staff',
+    name: '뇌전 기압 지팡이',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '장착 시 ATK +10 · 스킬 피해 +15% · 보라 뇌전 지팡이 외형 반영!',
+    energyCost: 0,
+    shopPrice: 175,
+    image: 'images/equipment/icon_wpn_storm_staff.png',
+    textbookImage: 'images/equipment/icon_wpn_storm_staff.png',
+    category: 'weapon',
+    equipSlot: 'weapon',
+    bonusAtk: 10,
+    skillDamageBonus: 0.15,
+    overlayImage: 'images/equipment/overlay_wpn_storm_staff.png',
+    accentColor: '#a855f7',
+  },
+  wpn_thermal_greatsword: {
+    id: 'wpn_thermal_greatsword',
+    name: '열화상 용암 대검',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '장착 시 ATK +13 · 최대 HP +10 · 불타는 용암 대검 외형 반영!',
+    energyCost: 0,
+    shopPrice: 210,
+    image: 'images/equipment/icon_wpn_thermal_greatsword.png',
+    textbookImage: 'images/equipment/icon_wpn_thermal_greatsword.png',
+    category: 'weapon',
+    equipSlot: 'weapon',
+    bonusAtk: 13,
+    bonusMaxHp: 10,
+    overlayImage: 'images/equipment/overlay_wpn_thermal_greatsword.png',
+    accentColor: '#f97316',
+  },
+  wpn_cryo_bow: {
+    id: 'wpn_cryo_bow',
+    name: '극저온 얼음활',
+    rarity: 'legendary',
+    rarityLabel: '전설',
+    description: '장착 시 ATK +16 · 치명타 +15% · 빙결 수정활 외형 반영!',
+    energyCost: 0,
+    shopPrice: 270,
+    image: 'images/equipment/icon_wpn_cryo_bow.png',
+    textbookImage: 'images/equipment/icon_wpn_cryo_bow.png',
+    category: 'weapon',
+    equipSlot: 'weapon',
+    bonusAtk: 16,
+    critBonus: 0.15,
+    overlayImage: 'images/equipment/overlay_wpn_cryo_bow.png',
+    accentColor: '#22d3ee',
+  },
+  wpn_solar_halberd: {
+    id: 'wpn_solar_halberd',
+    name: '태양 복사 황금 할버드',
+    rarity: 'legendary',
+    rarityLabel: '전설',
+    description: '장착 시 ATK +21 · 스킬 피해 +22% · 황금 신화 미늘창 외형 반영!',
+    energyCost: 0,
+    shopPrice: 320,
+    image: 'images/equipment/icon_wpn_solar_halberd.png',
+    textbookImage: 'images/equipment/icon_wpn_solar_halberd.png',
+    category: 'weapon',
+    equipSlot: 'weapon',
+    bonusAtk: 21,
+    skillDamageBonus: 0.22,
+    overlayImage: 'images/equipment/overlay_wpn_solar_halberd.png',
+    accentColor: '#facc15',
+  },
+  // === 🛡️ ARMORS (방어구 6종) ===
+  arm_wool_cloak: {
+    id: 'arm_wool_cloak',
+    name: '단열 양털 외투',
+    rarity: 'common',
+    rarityLabel: '일반',
+    description: '장착 시 DEF +2 · 최대 HP +14 · 보온 망토 & 어깨 장갑 외형 반영!',
+    energyCost: 0,
+    shopPrice: 90,
+    image: 'images/equipment/icon_arm_wool_cloak.png',
+    textbookImage: 'images/equipment/icon_arm_wool_cloak.png',
+    category: 'armor',
+    equipSlot: 'armor',
+    bonusDef: 2,
+    bonusMaxHp: 14,
+    overlayImage: 'images/equipment/overlay_arm_wool_cloak.png',
+    accentColor: '#d97706',
+  },
+  arm_double_mail: {
+    id: 'arm_double_mail',
+    name: '이중창 강철 갑옷',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '장착 시 DEF +4 · 최대 HP +24 · 강철 견갑 & 방패 문장 외형 반영!',
+    energyCost: 0,
+    shopPrice: 155,
+    image: 'images/equipment/icon_arm_double_mail.png',
+    textbookImage: 'images/equipment/icon_arm_double_mail.png',
+    category: 'armor',
+    equipSlot: 'armor',
+    bonusDef: 4,
+    bonusMaxHp: 24,
+    overlayImage: 'images/equipment/overlay_arm_double_mail.png',
+    accentColor: '#cbd5e1',
+  },
+  arm_copper_plate: {
+    id: 'arm_copper_plate',
+    name: '구리 방열 흉갑',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '장착 시 DEF +5 · 최대 HP +28 · ATK +2 · 구리 중갑 외형 반영!',
+    energyCost: 0,
+    shopPrice: 185,
+    image: 'images/equipment/icon_arm_copper_plate.png',
+    textbookImage: 'images/equipment/icon_arm_copper_plate.png',
+    category: 'armor',
+    equipSlot: 'armor',
+    bonusDef: 5,
+    bonusMaxHp: 28,
+    bonusAtk: 2,
+    overlayImage: 'images/equipment/overlay_arm_copper_plate.png',
+    accentColor: '#fb923c',
+  },
+  arm_storm_mantle: {
+    id: 'arm_storm_mantle',
+    name: '태풍 마력 예복',
+    rarity: 'rare',
+    rarityLabel: '레어',
+    description: '장착 시 DEF +5 · 최대 HP +26 · 스킬 피해 +10% · 번개 후광 외형 반영!',
+    energyCost: 0,
+    shopPrice: 195,
+    image: 'images/equipment/icon_arm_storm_mantle.png',
+    textbookImage: 'images/equipment/icon_arm_storm_mantle.png',
+    category: 'armor',
+    equipSlot: 'armor',
+    bonusDef: 5,
+    bonusMaxHp: 26,
+    skillDamageBonus: 0.1,
+    overlayImage: 'images/equipment/overlay_arm_storm_mantle.png',
+    accentColor: '#c084fc',
+  },
+  arm_cryo_aegis: {
+    id: 'arm_cryo_aegis',
+    name: '절대영도 빙결 갑주',
+    rarity: 'legendary',
+    rarityLabel: '전설',
+    description: '장착 시 DEF +7 · 최대 HP +40 · 서리 견갑·빙결 방패 외형 반영!',
+    energyCost: 0,
+    shopPrice: 265,
+    image: 'images/equipment/icon_arm_cryo_aegis.png',
+    textbookImage: 'images/equipment/icon_arm_cryo_aegis.png',
+    category: 'armor',
+    equipSlot: 'armor',
+    bonusDef: 7,
+    bonusMaxHp: 40,
+    overlayImage: 'images/equipment/overlay_arm_cryo_aegis.png',
+    accentColor: '#38bdf8',
+  },
+  arm_fusion_aegis: {
+    id: 'arm_fusion_aegis',
+    name: '융합 단열 성갑',
+    rarity: 'legendary',
+    rarityLabel: '전설',
+    description: '장착 시 DEF +9 · 최대 HP +55 · ATK +4 · 황금 날개 성갑 & 후광 반영!',
+    energyCost: 0,
+    shopPrice: 320,
+    image: 'images/equipment/icon_arm_fusion_aegis.png',
+    textbookImage: 'images/equipment/icon_arm_fusion_aegis.png',
+    category: 'armor',
+    equipSlot: 'armor',
+    bonusDef: 9,
+    bonusMaxHp: 55,
+    bonusAtk: 4,
+    overlayImage: 'images/equipment/overlay_arm_fusion_aegis.png',
+    accentColor: '#fde047',
+  },
 };
 
+export const WEAPON_ITEM_IDS: DungeonItemId[] = [
+  'wpn_copper_blade',
+  'wpn_magnet_lance',
+  'wpn_storm_staff',
+  'wpn_thermal_greatsword',
+  'wpn_cryo_bow',
+  'wpn_solar_halberd',
+];
+
+export const ARMOR_ITEM_IDS: DungeonItemId[] = [
+  'arm_wool_cloak',
+  'arm_double_mail',
+  'arm_copper_plate',
+  'arm_storm_mantle',
+  'arm_cryo_aegis',
+  'arm_fusion_aegis',
+];
+
+export function isWeaponItem(id?: string): id is DungeonItemId {
+  return Boolean(id && (WEAPON_ITEM_IDS as string[]).includes(id));
+}
+
+export function isArmorItem(id?: string): id is DungeonItemId {
+  return Boolean(id && (ARMOR_ITEM_IDS as string[]).includes(id));
+}
+
+export function isEquipmentItem(id?: string): id is DungeonItemId {
+  return isWeaponItem(id) || isArmorItem(id);
+}
+
 export const SHOP_ITEM_IDS: DungeonItemId[] = [
+  'wpn_copper_blade',
+  'wpn_magnet_lance',
+  'wpn_storm_staff',
+  'wpn_thermal_greatsword',
+  'wpn_cryo_bow',
+  'wpn_solar_halberd',
+  'arm_wool_cloak',
+  'arm_double_mail',
+  'arm_copper_plate',
+  'arm_storm_mantle',
+  'arm_cryo_aegis',
+  'arm_fusion_aegis',
   'hp_potion',
   'antidote',
   'condensation_orb',
@@ -1001,10 +1272,113 @@ export interface DungeonState {
   bossesDefeated: number;
   chestsOpened: number;
   inventory: DungeonInventoryItem[];
+  equippedWeapon?: DungeonItemId;
+  equippedArmor?: DungeonItemId;
   debuff: ActiveDebuff | null;
   shieldBuffTurns: number;
   atkBuffTurns: number;
   logs: string[];
+}
+
+export function getEquipmentBonuses(
+  state: Pick<DungeonState, 'equippedWeapon' | 'equippedArmor'>
+): { critBonus: number; skillDamageMult: number } {
+  const wpn = state.equippedWeapon ? DUNGEON_ITEMS[state.equippedWeapon] : undefined;
+  const arm = state.equippedArmor ? DUNGEON_ITEMS[state.equippedArmor] : undefined;
+  return {
+    critBonus: (wpn?.critBonus ?? 0) + (arm?.critBonus ?? 0),
+    skillDamageMult: 1 + (wpn?.skillDamageBonus ?? 0) + (arm?.skillDamageBonus ?? 0),
+  };
+}
+
+export function equipItemInState(
+  state: DungeonState,
+  uid: string,
+  itemId: DungeonItemId
+): { nextState: DungeonState; replacedName?: string } {
+  const def = DUNGEON_ITEMS[itemId];
+  if (!def || !def.equipSlot) return { nextState: state };
+
+  const slot = def.equipSlot;
+  const prevEquipId = slot === 'weapon' ? state.equippedWeapon : state.equippedArmor;
+  const prevDef = prevEquipId ? DUNGEON_ITEMS[prevEquipId] : undefined;
+
+  let nextInventory =
+    uid === '__direct__' ? [...state.inventory] : state.inventory.filter((it) => it.uid !== uid);
+  if (prevEquipId && prevDef) {
+    nextInventory = [
+      ...nextInventory,
+      {
+        uid: `uneq-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        itemId: prevEquipId,
+      },
+    ];
+  }
+
+  const atkDelta = (def.bonusAtk ?? 0) - (prevDef?.bonusAtk ?? 0);
+  const defDelta = (def.bonusDef ?? 0) - (prevDef?.bonusDef ?? 0);
+  const hpDelta = (def.bonusMaxHp ?? 0) - (prevDef?.bonusMaxHp ?? 0);
+
+  const nextMaxHp = Math.max(40, state.maxHp + hpDelta);
+  const nextHp = Math.min(nextMaxHp, Math.max(1, state.hp + Math.max(0, hpDelta)));
+  const nextAtk = Math.max(1, state.atk + atkDelta);
+  const nextDef = Math.max(0, state.def + defDelta);
+
+  const slotLabel = slot === 'weapon' ? '무기' : '방어구';
+  const statBits: string[] = [];
+  if (def.bonusAtk) statBits.push(`ATK +${def.bonusAtk}`);
+  if (def.bonusDef) statBits.push(`DEF +${def.bonusDef}`);
+  if (def.bonusMaxHp) statBits.push(`HP +${def.bonusMaxHp}`);
+  if (def.critBonus) statBits.push(`치명 +${Math.round(def.critBonus * 100)}%`);
+  if (def.skillDamageBonus) statBits.push(`스킬 +${Math.round(def.skillDamageBonus * 100)}%`);
+
+  return {
+    replacedName: prevDef?.name,
+    nextState: {
+      ...state,
+      inventory: nextInventory,
+      equippedWeapon: slot === 'weapon' ? itemId : state.equippedWeapon,
+      equippedArmor: slot === 'armor' ? itemId : state.equippedArmor,
+      maxHp: nextMaxHp,
+      hp: nextHp,
+      atk: nextAtk,
+      def: nextDef,
+      logs: [
+        `[${slotLabel} 장착: ${def.name}] ${statBits.join(' · ')}${
+          prevDef ? ` (기존 ${prevDef.name} 보관)` : ''
+        }`,
+        ...state.logs,
+      ].slice(0, 8),
+    },
+  };
+}
+
+export function unequipSlotInState(state: DungeonState, slot: 'weapon' | 'armor'): DungeonState {
+  const prevEquipId = slot === 'weapon' ? state.equippedWeapon : state.equippedArmor;
+  if (!prevEquipId) return state;
+  const prevDef = DUNGEON_ITEMS[prevEquipId];
+  const atkDelta = -(prevDef?.bonusAtk ?? 0);
+  const defDelta = -(prevDef?.bonusDef ?? 0);
+  const hpDelta = -(prevDef?.bonusMaxHp ?? 0);
+  const nextMaxHp = Math.max(40, state.maxHp + hpDelta);
+  const nextHp = Math.min(nextMaxHp, Math.max(1, state.hp));
+  const nextAtk = Math.max(1, state.atk + atkDelta);
+  const nextDef = Math.max(0, state.def + defDelta);
+
+  return {
+    ...state,
+    inventory: [
+      ...state.inventory,
+      { uid: `uneq-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: prevEquipId },
+    ],
+    equippedWeapon: slot === 'weapon' ? undefined : state.equippedWeapon,
+    equippedArmor: slot === 'armor' ? undefined : state.equippedArmor,
+    maxHp: nextMaxHp,
+    hp: nextHp,
+    atk: nextAtk,
+    def: nextDef,
+    logs: [`[${prevDef?.name ?? slot} 해제] 가방으로 돌려보냈습니다.`, ...state.logs].slice(0, 8),
+  };
 }
 
 export interface DungeonFloorBiome {
@@ -1641,8 +2015,12 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
   );
   const promoDef = state.promotionId ? CLASS_PROMOTIONS[state.promotionId] : undefined;
   const awakDef = state.awakeningId ? CLASS_AWAKENINGS[state.awakeningId] : undefined;
+  const equipBonuses = getEquipmentBonuses(state);
   const promoSkillMult = (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1);
-  const skillMasteryMult = (state.boons.includes('typhoon_mastery') ? 1.25 : 1) * promoSkillMult;
+  const skillMasteryMult =
+    (state.boons.includes('typhoon_mastery') ? 1.25 : 1) *
+    promoSkillMult *
+    equipBonuses.skillDamageMult;
   const skillMult =
     cls.id === 'knight' ? 2.0 : cls.id === 'mage' ? 2.5 : cls.id === 'ranger' ? 2.4 : 0;
   const skillDmg =
@@ -2024,7 +2402,14 @@ export function applyDungeonEventChoice(
   if (eventId === 'thermal_vault') {
     if (choiceIndex === 0) {
       if (Math.random() < 0.55) {
-        const pool: DungeonItemId[] = ['thermal_bomb', 'atk_relic', 'armor_relic', 'legend_crown'];
+        const pool: DungeonItemId[] = [
+          'thermal_bomb',
+          'atk_relic',
+          'armor_relic',
+          'legend_crown',
+          'wpn_thermal_greatsword',
+          'arm_copper_plate',
+        ];
         const item = DUNGEON_ITEMS[pool[Math.floor(Math.random() * pool.length)]];
         return {
           nextState: {
@@ -2102,7 +2487,16 @@ export function applyDungeonEventChoice(
           tone: 'danger',
         };
       }
-      const pool: DungeonItemId[] = ['energy_crystal', 'thermal_bomb', 'atk_relic', 'armor_relic'];
+      const pool: DungeonItemId[] = [
+        'energy_crystal',
+        'thermal_bomb',
+        'atk_relic',
+        'armor_relic',
+        'wpn_copper_blade',
+        'arm_wool_cloak',
+        'wpn_magnet_lance',
+        'arm_double_mail',
+      ];
       const item = DUNGEON_ITEMS[pool[Math.floor(Math.random() * pool.length)]];
       return {
         nextState: {
@@ -2577,12 +2971,20 @@ export function createDungeonStateFromSavedHero(saved: SavedHeroProfile): Dungeo
     saved.awakeningId && saved.awakeningId in CLASS_AWAKENINGS
       ? (saved.awakeningId as AwakeningId)
       : undefined;
+  const validWeapon: DungeonItemId | undefined = isWeaponItem(saved.equippedWeapon)
+    ? saved.equippedWeapon
+    : undefined;
+  const validArmor: DungeonItemId | undefined = isArmorItem(saved.equippedArmor)
+    ? saved.equippedArmor
+    : undefined;
   const displayTitle = getEffectiveClassName(validClass, validPromo, validAwak);
 
   return {
     heroClass: validClass,
     promotionId: validPromo,
     awakeningId: validAwak,
+    equippedWeapon: validWeapon,
+    equippedArmor: validArmor,
     nickname: saved.nickname || displayTitle,
     clearCount: saved.clearCount || 1,
     previousBestFloor,

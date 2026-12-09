@@ -4,14 +4,19 @@ import {
   CLASS_AWAKENINGS,
   CLASS_PROMOTIONS,
   DUNGEON_BOONS,
+  DUNGEON_ITEMS,
   getEffectiveClassName,
   getEffectiveHeroImage,
   HERO_CLASSES,
+  isArmorItem,
+  isWeaponItem,
   type AwakeningId,
   type DungeonBoonId,
+  type DungeonItemId,
   type HeroClassId,
   type PromotionId,
 } from '../lib/dungeonEngine';
+import { HeroEquipmentAvatar } from './HeroEquipmentAvatar';
 import {
   buildCharacterKey,
   loadHeroCharacter,
@@ -206,19 +211,19 @@ export function LoadHeroModal({
         {foundHero && cls && (
           <div className="animate-game-pop relative z-10 mt-4 rounded-2xl border-2 border-emerald-400/70 bg-slate-950/90 p-4">
             <div className="flex items-center gap-3">
-              <div
-                className={`pixel-sprite-box flex h-16 w-16 shrink-0 items-center justify-center bg-gradient-to-br ${cls.accentGradient} p-1`}
-              >
-                <img
-                  src={getEffectiveHeroImage(
-                    (foundHero.heroClass as HeroClassId) ?? 'knight',
-                    foundHero.promotionId,
-                    foundHero.awakeningId
-                  )}
-                  alt={cls.name}
-                  className="pixel-art h-14 w-auto object-contain"
-                />
-              </div>
+              <HeroEquipmentAvatar
+                heroImage={getEffectiveHeroImage(
+                  (foundHero.heroClass as HeroClassId) ?? 'knight',
+                  foundHero.promotionId,
+                  foundHero.awakeningId
+                )}
+                alt={cls.name}
+                weaponId={foundHero.equippedWeapon}
+                armorId={foundHero.equippedArmor}
+                size="md"
+                showEquipPips
+                className="shrink-0"
+              />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
@@ -243,6 +248,19 @@ export function LoadHeroModal({
                   HP {foundHero.maxHp} · ATK {foundHero.atk} · DEF {foundHero.def} · 최고{' '}
                   {foundHero.bestScore.toLocaleString()} RP
                 </p>
+                {(isWeaponItem(foundHero.equippedWeapon) || isArmorItem(foundHero.equippedArmor)) && (
+                  <p className="mt-0.5 truncate text-[10px] font-bold text-amber-200">
+                    {isWeaponItem(foundHero.equippedWeapon)
+                      ? `⚔️ ${DUNGEON_ITEMS[foundHero.equippedWeapon as DungeonItemId].name}`
+                      : ''}
+                    {isWeaponItem(foundHero.equippedWeapon) && isArmorItem(foundHero.equippedArmor)
+                      ? ' · '
+                      : ''}
+                    {isArmorItem(foundHero.equippedArmor)
+                      ? `🛡️ ${DUNGEON_ITEMS[foundHero.equippedArmor as DungeonItemId].name}`
+                      : ''}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -299,6 +317,8 @@ interface SaveHeroCardProps {
   initialNickname?: string;
   promotionId?: string;
   awakeningId?: string;
+  equippedWeapon?: string;
+  equippedArmor?: string;
 }
 
 export function SaveHeroCard({
@@ -321,6 +341,8 @@ export function SaveHeroCard({
   initialNickname,
   promotionId,
   awakeningId,
+  equippedWeapon,
+  equippedArmor,
 }: SaveHeroCardProps) {
   const { grade, classNumber } = parseClassToGradeAndRoom(className);
   const stuNum = Math.max(1, Number(studentNumber) || 1);
@@ -368,6 +390,8 @@ export function SaveHeroCard({
       boons,
       promotionId: validPromo,
       awakeningId: validAwak,
+      equippedWeapon: isWeaponItem(equippedWeapon) ? equippedWeapon : undefined,
+      equippedArmor: isArmorItem(equippedArmor) ? equippedArmor : undefined,
       savedAt: new Date().toLocaleString('ko-KR'),
     };
 
@@ -446,8 +470,14 @@ export function SaveHeroCard({
       </div>
 
       <p className="mt-1.5 text-[10px] font-semibold text-amber-900/80">
-        저장 능력치: Lv.{level} · HP {maxHp} · ATK {atk} · DEF {def} · 축복 {boons.length}개 —
-        다음에 <strong>학년+반+출석번호+비밀번호 4자리</strong>로 불러올 수 있어요!
+        저장 능력치: Lv.{level} · HP {maxHp} · ATK {atk} · DEF {def} · 축복 {boons.length}개
+        {isWeaponItem(equippedWeapon)
+          ? ` · 무기 [${DUNGEON_ITEMS[equippedWeapon as DungeonItemId].name}]`
+          : ''}
+        {isArmorItem(equippedArmor)
+          ? ` · 방어구 [${DUNGEON_ITEMS[equippedArmor as DungeonItemId].name}]`
+          : ''}{' '}
+        — 다음에 <strong>학년+반+출석번호+비밀번호 4자리</strong>로 불러올 수 있어요!
       </p>
 
       {statusMsg && (

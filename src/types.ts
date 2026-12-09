@@ -301,6 +301,8 @@ export interface SavedHeroProfile {
   boons: string[];
   promotionId?: string;
   awakeningId?: string;
+  equippedWeapon?: string;
+  equippedArmor?: string;
   savedAt: string;
 }
 

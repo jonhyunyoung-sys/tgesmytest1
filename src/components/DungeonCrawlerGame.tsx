@@ -31,6 +31,7 @@ import {
   applyDungeonEventChoice,
   applyExpAndLevelUp,
   applyPromotionToState,
+  ARMOR_ITEM_IDS,
   CLASS_AWAKENING_LIST,
   CLASS_AWAKENINGS,
   CLASS_PROMOTIONS,
@@ -43,6 +44,7 @@ import {
   DUNGEON_BOONS,
   DUNGEON_EVENTS,
   DUNGEON_ITEMS,
+  equipItemInState,
   evaluateDungeonQuizAnswer,
   generateFloorRooms,
   generateNextRoomChoices,
@@ -51,14 +53,18 @@ import {
   getDungeonThreatTier,
   getEffectiveClassName,
   getEffectiveHeroImage,
+  getEquipmentBonuses,
   getHeroPowerSnapshot,
   getPendingPromotionTier,
   getPromotionsForClass,
   getRoomMonsters,
   HERO_CLASS_LIST,
   HERO_CLASSES,
+  isEquipmentItem,
   rollBoonDraft,
   SHOP_ITEM_IDS,
+  unequipSlotInState,
+  WEAPON_ITEM_IDS,
   type AwakeningId,
   type DungeonBoonDef,
   type DungeonBoonId,
@@ -80,6 +86,7 @@ import type {
 } from '../types';
 import { GameLeaderboardModal, GameLeaderboardPanel } from './GameLeaderboardModal';
 import { GameVfxBurst, OrnateDivider, OrnateFrameOverlay } from './GameUiChrome';
+import { HeroEquipmentAvatar } from './HeroEquipmentAvatar';
 import { LoadHeroModal, SaveHeroCard } from './HeroVaultModals';
 import { LiveRankTicker } from './LiveRankTicker';
 import { WrongAnswerReviewPanel } from './WrongAnswerReviewPanel';
@@ -104,6 +111,8 @@ export interface DungeonCompletionPayload {
   clearCount?: number;
   promotionId?: PromotionId;
   awakeningId?: AwakeningId;
+  equippedWeapon?: DungeonItemId;
+  equippedArmor?: DungeonItemId;
 }
 
 interface DungeonCrawlerGameProps {
@@ -177,8 +186,11 @@ export function DungeonCrawlerGame({
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizOutcome, setQuizOutcome] = useState<DungeonQuizResult | null>(null);
   const [bagOpen, setBagOpen] = useState(false);
+  const [bagTab, setBagTab] = useState<'equip' | 'consumable'>('equip');
   const [shopOpen, setShopOpen] = useState(false);
+  const [shopTab, setShopTab] = useState<'all' | 'weapon' | 'armor' | 'consumable'>('all');
   const [shopNotice, setShopNotice] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+  const [equipFlash, setEquipFlash] = useState(0);
   const [loopDraftAnswer, setLoopDraftAnswer] = useState<string | number | undefined>(undefined);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [loadHeroOpen, setLoadHeroOpen] = useState(false);
@@ -271,6 +283,7 @@ export function DungeonCrawlerGame({
       { itemId: DungeonItemId; firstUid: string; count: number }
     >();
     for (const entry of dungeon.inventory) {
+      if (isEquipmentItem(entry.itemId)) continue;
       const existing = seen.get(entry.itemId);
       if (existing) {
         existing.count += 1;
@@ -972,9 +985,12 @@ export function DungeonCrawlerGame({
     const hasThermal = dungeon.boons.includes('thermal_overdrive');
     const hasOptical = dungeon.boons.includes('optical_crit_lens');
     const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
-    const promoSkillMult = (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1);
+    const equipBonuses = getEquipmentBonuses(dungeon);
+    const promoSkillMult =
+      (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1) * equipBonuses.skillDamageMult;
     const critMultVal = hasOptical ? 1.85 : 1.55;
-    const critBonus = (hasThermal ? 0.08 : 0) + (awakDef?.critBonus ?? 0);
+    const critBonus =
+      (hasThermal ? 0.08 : 0) + (awakDef?.critBonus ?? 0) + equipBonuses.critBonus;
 
     const nextMonsters = roomMonsters.map((m) => ({ ...m }));
     const calcDamage = (
@@ -1118,10 +1134,13 @@ export function DungeonCrawlerGame({
     const hasThermal = dungeon.boons.includes('thermal_overdrive');
     const hasOptical = dungeon.boons.includes('optical_crit_lens');
     const hasTyphoon = dungeon.boons.includes('typhoon_mastery');
+    const equipBonuses = getEquipmentBonuses(dungeon);
     const promoSkillMult = (promoDef?.skillDamageMult ?? 1) * (awakDef?.skillDamageMult ?? 1);
-    const skillMasteryMult = (hasTyphoon ? 1.25 : 1) * promoSkillMult;
+    const skillMasteryMult =
+      (hasTyphoon ? 1.25 : 1) * promoSkillMult * equipBonuses.skillDamageMult;
     const critMultVal = hasOptical ? 1.85 : 1.55;
-    const critBonus = (hasThermal ? 0.08 : 0) + (awakDef?.critBonus ?? 0);
+    const critBonus =
+      (hasThermal ? 0.08 : 0) + (awakDef?.critBonus ?? 0) + equipBonuses.critBonus;
 
     const nextMonsters = roomMonsters.map((m) => ({ ...m }));
     let totalDmg = 0;
@@ -1253,7 +1272,17 @@ export function DungeonCrawlerGame({
       expEarned += defM.expReward;
       if (defM.isBoss) bossKills++;
       const dropPool: DungeonItemId[] = defM.isBoss
-        ? ['legend_crown', 'alchemist_stone', 'atk_relic', 'armor_relic', 'typhoon_scroll', 'magnet_emp']
+        ? [
+            'wpn_thermal_greatsword',
+            'wpn_cryo_bow',
+            'wpn_solar_halberd',
+            'arm_cryo_aegis',
+            'arm_fusion_aegis',
+            'legend_crown',
+            'alchemist_stone',
+            'atk_relic',
+            'armor_relic',
+          ]
         : [
             'hp_potion',
             'antidote',
@@ -1263,6 +1292,10 @@ export function DungeonCrawlerGame({
             'energy_crystal',
             'convection_cloak',
             'prism_elixir',
+            'wpn_copper_blade',
+            'arm_wool_cloak',
+            'wpn_magnet_lance',
+            'arm_double_mail',
           ];
       if (defM.isBoss || Math.random() < 0.28) {
         newDrops.push(dropPool[Math.floor(Math.random() * dropPool.length)]);
@@ -1470,7 +1503,22 @@ export function DungeonCrawlerGame({
     const goldFound = Math.round(
       (55 + dungeon.floor * 18 + Math.floor(Math.random() * 40)) * goldMult
     );
-    const pool: DungeonItemId[] = [
+    const gearPool: DungeonItemId[] =
+      dungeon.floor <= 1
+        ? ['wpn_copper_blade', 'arm_wool_cloak', 'wpn_magnet_lance', 'arm_double_mail']
+        : [
+            'wpn_magnet_lance',
+            'wpn_storm_staff',
+            'wpn_thermal_greatsword',
+            'wpn_cryo_bow',
+            'wpn_solar_halberd',
+            'arm_double_mail',
+            'arm_copper_plate',
+            'arm_storm_mantle',
+            'arm_cryo_aegis',
+            'arm_fusion_aegis',
+          ];
+    const consumablePool: DungeonItemId[] = [
       'hp_potion',
       'antidote',
       'condensation_orb',
@@ -1484,30 +1532,53 @@ export function DungeonCrawlerGame({
       'atk_relic',
       'armor_relic',
     ];
-    const item = DUNGEON_ITEMS[pool[Math.floor(Math.random() * pool.length)]];
+    const rollGear = Math.random() < 0.42;
+    const pickedPool = rollGear ? gearPool : consumablePool;
+    const item = DUNGEON_ITEMS[pickedPool[Math.floor(Math.random() * pickedPool.length)]];
 
     const updatedRooms = dungeon.rooms.map((r, idx) =>
       idx === dungeon.roomIndex ? { ...r, cleared: true, chestOpened: true } : r
     );
-    const baseNext: DungeonState = {
+    const emptySlotMatch =
+      (item.equipSlot === 'weapon' && !dungeon.equippedWeapon) ||
+      (item.equipSlot === 'armor' && !dungeon.equippedArmor);
+
+    let baseNext: DungeonState = {
       ...dungeon,
       rooms: updatedRooms,
       gold: dungeon.gold + goldFound,
       chestsOpened: dungeon.chestsOpened + 1,
-      inventory: [
-        ...dungeon.inventory,
-        { uid: `ch-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: item.id },
+      inventory: emptySlotMatch
+        ? dungeon.inventory
+        : [
+            ...dungeon.inventory,
+            { uid: `ch-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId: item.id },
+          ],
+      logs: [
+        emptySlotMatch
+          ? `보물상자 개봉! +${goldFound}G · [${item.name}] 즉시 장착!`
+          : `보물상자 개봉! +${goldFound}G · [${item.name}] 획득!`,
+        ...dungeon.logs,
       ],
-      logs: [`보물상자 개봉! +${goldFound}G · [${item.name}] 획득!`, ...dungeon.logs],
     };
+    if (emptySlotMatch) {
+      baseNext = equipItemInState(baseNext, '__direct__', item.id).nextState;
+      setEquipFlash((k) => k + 1);
+    }
     const { next: leveled, leveledUp } = applyExpAndLevelUp(baseNext, 18);
     setDungeon(applyTurnTick(leveled, 1));
     spawnFloat('hero', `+${goldFound}G`, 'gold');
+    if (emptySlotMatch) spawnFloat('hero', `⚔️ ${item.name}!`, 'level', 200);
     if (leveledUp) {
       setLevelUpFlash((k) => k + 1);
       spawnFloat('hero', 'LEVEL UP!', 'level', 260);
     }
-    showBanner(`보물상자 대박! +${goldFound}G & [${item.name}]!`, 'loot');
+    showBanner(
+      emptySlotMatch
+        ? `보물상자 대박! [${item.name}] 즉시 장착 & 외형 반영!`
+        : `보물상자 대박! +${goldFound}G & [${item.name}]!`,
+      'loot'
+    );
   };
 
   // ACTION 4: Rest at Camp (⚡1)
@@ -1691,9 +1762,29 @@ export function DungeonCrawlerGame({
     showBanner(`로그라이크 축복 획득! [${def.name}]`, 'loot');
   };
 
-  // ACTION 6: Use Item (⚡1, Energy Crystal is ⚡0)
+  // ACTION 6: Equip / Unequip Gear (⚡0 Free Swap!) & Use Item
+  const handleEquipItem = (uid: string, itemId: DungeonItemId) => {
+    const def = DUNGEON_ITEMS[itemId];
+    if (!def.equipSlot) return;
+    gameSound.playUpgradeBuy();
+    setDungeon((prev) => equipItemInState(prev, uid, itemId).nextState);
+    setEquipFlash((k) => k + 1);
+    spawnFloat('hero', `${def.equipSlot === 'weapon' ? '⚔️' : '🛡️'} ${def.name}`, 'level');
+    showBanner(`${def.equipSlot === 'weapon' ? '⚔️' : '🛡️'} [${def.name}] 장착! 캐릭터 외형 반영!`, 'loot');
+  };
+
+  const handleUnequipSlot = (slot: 'weapon' | 'armor') => {
+    gameSound.playSelect();
+    setDungeon((prev) => unequipSlotInState(prev, slot));
+    showBanner(`${slot === 'weapon' ? '무기' : '방어구'}를 가방으로 해제했습니다.`, 'hit');
+  };
+
   const handleUseItem = (uid: string, itemId: DungeonItemId) => {
     const def = DUNGEON_ITEMS[itemId];
+    if (def.equipSlot) {
+      handleEquipItem(uid, itemId);
+      return;
+    }
     if (def.energyCost > 0 && !requireEnergy(def.energyCost)) return;
 
     const combatOnlyItems: DungeonItemId[] = ['thermal_bomb', 'cryo_grenade', 'magnet_emp', 'typhoon_scroll'];
@@ -1998,23 +2089,46 @@ export function DungeonCrawlerGame({
       return;
     }
     gameSound.playUpgradeBuy();
+    const shouldAutoEquip = Boolean(
+      (def.equipSlot === 'weapon' && !dungeon.equippedWeapon) ||
+        (def.equipSlot === 'armor' && !dungeon.equippedArmor)
+    );
     setDungeon((prev) => {
       if (prev.gold < def.shopPrice) return prev;
-      return {
+      const paidState: DungeonState = {
         ...prev,
         gold: prev.gold - def.shopPrice,
-        inventory: [
-          ...prev.inventory,
-          { uid: `shp-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId },
-        ],
+        inventory: shouldAutoEquip
+          ? prev.inventory
+          : [
+              ...prev.inventory,
+              { uid: `shp-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId },
+            ],
         logs: [`던전 상점에서 [${def.name}] 구입 (-${def.shopPrice}G)`, ...prev.logs].slice(0, 8),
       };
+      const slotEmptyNow =
+        (def.equipSlot === 'weapon' && !paidState.equippedWeapon) ||
+        (def.equipSlot === 'armor' && !paidState.equippedArmor);
+      if (shouldAutoEquip && slotEmptyNow && def.equipSlot) {
+        return equipItemInState(paidState, '__direct__', itemId).nextState;
+      }
+      return paidState;
     });
-    setShopNotice({
-      text: `[${def.name}] 구입 완료! 가방에 추가되었습니다. (-${def.shopPrice}G)`,
-      tone: 'ok',
-    });
-    showBanner(`[${def.name}] 구입 완료!`, 'loot');
+    if (shouldAutoEquip && def.equipSlot) {
+      setEquipFlash((k) => k + 1);
+      spawnFloat('hero', `${def.equipSlot === 'weapon' ? '⚔️' : '🛡️'} ${def.name}`, 'level');
+      setShopNotice({
+        text: `[${def.name}] 구입 및 즉시 장착! 캐릭터 외형에 반영되었습니다. (-${def.shopPrice}G)`,
+        tone: 'ok',
+      });
+      showBanner(`[${def.name}] 구입 및 즉시 장착!`, 'loot');
+    } else {
+      setShopNotice({
+        text: `[${def.name}] 구입 완료! 가방에 추가되었습니다. (-${def.shopPrice}G)`,
+        tone: 'ok',
+      });
+      showBanner(`[${def.name}] 구입 완료!`, 'loot');
+    }
   };
 
   // QUIZ HANDLERS
@@ -2094,6 +2208,8 @@ export function DungeonCrawlerGame({
       clearCount: dungeon.clearCount,
       promotionId: dungeon.promotionId,
       awakeningId: dungeon.awakeningId,
+      equippedWeapon: dungeon.equippedWeapon,
+      equippedArmor: dungeon.equippedArmor,
     });
   };
 
@@ -2146,10 +2262,16 @@ export function DungeonCrawlerGame({
           <div className="flex items-center gap-3">
             <div
               onClick={onSecretLogoTap}
-              className={`pixel-sprite-box relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-amber-300 bg-[#090d1a] sm:h-16 sm:w-16`}
+              className="relative shrink-0 cursor-pointer"
             >
-              <img src={activeHeroImage} alt={effectiveClassTitle} className="pixel-art h-full w-full object-cover" />
-              <span className="font-pixel absolute right-0.5 bottom-0.5 border border-black bg-amber-400 px-1.5 py-0 text-[10px] font-black text-slate-950">
+              <HeroEquipmentAvatar
+                heroImage={activeHeroImage}
+                alt={effectiveClassTitle}
+                weaponId={dungeon.equippedWeapon}
+                armorId={dungeon.equippedArmor}
+                size="sm"
+              />
+              <span className="font-pixel absolute right-0.5 bottom-0.5 z-40 border border-black bg-amber-400 px-1.5 py-0 text-[10px] font-black text-slate-950">
                 Lv.{dungeon.level}
               </span>
             </div>
@@ -2570,16 +2692,27 @@ export function DungeonCrawlerGame({
                       : ''
                 }`}
               >
-                {dungeon.shieldBuffTurns > 0 && (
-                  <div className="pointer-events-none absolute -inset-2 border-4 border-cyan-300/80 bg-cyan-400/10 shadow-[0_0_0_2px_#000]" />
+                {equipFlash > 0 && (
+                  <div
+                    key={`eq-${equipFlash}`}
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-40 -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <GameVfxBurst kind="loot" />
+                  </div>
                 )}
-                <div className="pixel-sprite-box relative overflow-hidden border-2 border-amber-300 bg-[#090d1a]">
-                  <img
-                    src={activeHeroImage}
-                    alt={effectiveClassTitle}
-                    className="animate-pixel-bob pixel-art relative z-10 h-32 w-32 object-cover sm:h-40 sm:w-40 lg:h-48 lg:w-48"
-                  />
-                </div>
+                {dungeon.shieldBuffTurns > 0 && (
+                  <div className="pointer-events-none absolute -inset-2 z-30 border-4 border-cyan-300/80 bg-cyan-400/10 shadow-[0_0_0_2px_#000]" />
+                )}
+                <HeroEquipmentAvatar
+                  heroImage={activeHeroImage}
+                  alt={effectiveClassTitle}
+                  weaponId={dungeon.equippedWeapon}
+                  armorId={dungeon.equippedArmor}
+                  size="lg"
+                  bob
+                  isAttacking={heroAnim === 'lunge'}
+                  showEquipPips
+                />
               </div>
 
               {/* Ground Pixel Shadow */}
@@ -2601,6 +2734,24 @@ export function DungeonCrawlerGame({
                   CP {combatPreview.heroPower}
                 </span>
               </div>
+
+              {/* Equipped Gear Quick-Open Pill */}
+              <button
+                type="button"
+                onClick={() => {
+                  setBagTab('equip');
+                  setBagOpen(true);
+                }}
+                className="mt-1 flex max-w-xs items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/85 px-2.5 py-0.5 text-[10px] font-bold text-slate-200 transition hover:border-amber-300"
+              >
+                <span className="truncate text-amber-300">
+                  ⚔️ {dungeon.equippedWeapon ? DUNGEON_ITEMS[dungeon.equippedWeapon].name : '무기 없음'}
+                </span>
+                <span className="text-slate-600">·</span>
+                <span className="truncate text-cyan-300">
+                  🛡️ {dungeon.equippedArmor ? DUNGEON_ITEMS[dungeon.equippedArmor].name : '방어구 없음'}
+                </span>
+              </button>
             </div>
 
             {/* CENTER (1 col): SLASH / IMPACT VFX */}
@@ -3108,7 +3259,7 @@ export function DungeonCrawlerGame({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-pixel text-xs font-black text-cyan-200">아이템</span>
+                      <span className="font-pixel text-xs font-black text-cyan-200">장비·가방</span>
                       <span className="font-mono text-[10px] font-black text-cyan-300">
                         {dungeon.inventory.length}
                       </span>
@@ -3287,16 +3438,27 @@ export function DungeonCrawlerGame({
 
           {/* CENTER (4 cols): RPG Maker Actor Status Window */}
           <div className="rm-window flex items-center gap-3 p-2.5 md:col-span-4">
-            <div className="pixel-sprite-box relative h-16 w-16 shrink-0 border-2 border-amber-300 bg-[#090d1a]">
-              <img
-                src={activeHeroImage}
+            <button
+              type="button"
+              onClick={() => {
+                setBagTab('equip');
+                setBagOpen(true);
+              }}
+              title="장비 · 가방 열기"
+              className="relative shrink-0"
+            >
+              <HeroEquipmentAvatar
+                heroImage={activeHeroImage}
                 alt={effectiveClassTitle}
-                className="pixel-art h-full w-full object-cover"
+                weaponId={dungeon.equippedWeapon}
+                armorId={dungeon.equippedArmor}
+                size="md"
+                showEquipPips
               />
-              <span className="font-pixel absolute right-0 bottom-0 bg-amber-400 px-1 text-[9px] font-black text-slate-950">
+              <span className="font-pixel absolute right-0 bottom-0 z-40 bg-amber-400 px-1 text-[9px] font-black text-slate-950">
                 Lv{dungeon.level}
               </span>
-            </div>
+            </button>
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex items-center justify-between gap-1">
@@ -3307,6 +3469,20 @@ export function DungeonCrawlerGame({
                   ATK {dungeon.atk} · DEF {dungeon.def}
                 </span>
               </div>
+              {(dungeon.equippedWeapon || dungeon.equippedArmor) && (
+                <div className="flex items-center gap-1.5 truncate text-[9px] font-bold">
+                  {dungeon.equippedWeapon && (
+                    <span className="truncate rounded bg-amber-500/20 px-1.5 py-0 text-amber-200">
+                      ⚔️ {DUNGEON_ITEMS[dungeon.equippedWeapon].name}
+                    </span>
+                  )}
+                  {dungeon.equippedArmor && (
+                    <span className="truncate rounded bg-sky-500/20 px-1.5 py-0 text-sky-200">
+                      🛡️ {DUNGEON_ITEMS[dungeon.equippedArmor].name}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* HP Gauge */}
               <div className="flex items-center gap-2">
@@ -3730,77 +3906,220 @@ export function DungeonCrawlerGame({
         </div>
       )}
 
-      {/* ITEM BAG MODAL */}
-      {bagOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
-          onClick={() => setBagOpen(false)}
-        >
+      {/* EQUIPMENT & ITEM BAG MODAL (RPG MAKER LIVE PAPER-DOLL) */}
+      {bagOpen && (() => {
+        const equipEntries = dungeon.inventory.filter((it) => isEquipmentItem(it.itemId));
+        const consumableEntries = dungeon.inventory.filter((it) => !isEquipmentItem(it.itemId));
+        const activeWeaponDef = dungeon.equippedWeapon ? DUNGEON_ITEMS[dungeon.equippedWeapon] : null;
+        const activeArmorDef = dungeon.equippedArmor ? DUNGEON_ITEMS[dungeon.equippedArmor] : null;
+        const shownEntries = bagTab === 'equip' ? equipEntries : consumableEntries;
+
+        return (
           <div
-            className="animate-game-pop w-full max-w-2xl overflow-hidden rounded-3xl border-2 border-cyan-400/70 bg-slate-900 text-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setBagOpen(false);
+            }}
           >
-            <div className="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
-              <h3 className="font-arcade flex items-center gap-2 text-lg">
-                <Backpack className="h-5 w-5 text-cyan-300" />
-                던전 아이템 가방 ({dungeon.inventory.length}개)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setBagOpen(false)}
-                className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="max-h-[65dvh] space-y-2.5 overflow-y-auto p-5">
-              {dungeon.inventory.length === 0 ? (
-                <p className="rounded-2xl bg-white/5 p-6 text-center text-sm text-slate-300">
-                  보유한 아이템이 없습니다. 보물상자·몬스터 처치·연속 정답으로 모아보세요!
-                </p>
-              ) : (
-                dungeon.inventory.map((entry) => {
-                  const def = DUNGEON_ITEMS[entry.itemId];
-                  return (
-                    <div
-                      key={entry.uid}
-                      className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${RARITY_BORDER[def.rarity]}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="relative shrink-0">
-                          <img
-                            src={def.image}
-                            alt={def.name}
-                            className="pixel-art h-12 w-12 border border-white/30 bg-slate-950 p-1.5 object-contain"
-                          />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${RARITY_BADGE[def.rarity]}`}
-                            >
-                              {def.rarityLabel}
-                            </span>
-                            <p className="font-arcade text-base">{def.name}</p>
-                          </div>
-                          <p className="text-xs text-slate-300">{def.description}</p>
-                        </div>
+            <div
+              className="rm-window animate-game-pop w-full max-w-2xl overflow-hidden text-white"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-white/20 bg-slate-950/75 px-5 py-3.5">
+                <h3 className="font-pixel flex items-center gap-2 text-lg font-black">
+                  <Backpack className="h-5 w-5 text-cyan-300" />
+                  장비 · 아이템 가방 ({dungeon.inventory.length}개)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setBagOpen(false)}
+                  className="bg-white/10 p-1.5 hover:bg-white/20"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Live Equipped Character Preview + Weapon / Armor Slots */}
+              <div className="grid grid-cols-1 gap-3 border-b border-white/15 bg-slate-950/60 p-4 sm:grid-cols-12">
+                <div className="flex flex-col items-center justify-center sm:col-span-4">
+                  <HeroEquipmentAvatar
+                    heroImage={activeHeroImage}
+                    alt={effectiveClassTitle}
+                    weaponId={dungeon.equippedWeapon}
+                    armorId={dungeon.equippedArmor}
+                    size="xl"
+                    bob
+                    showEquipPips
+                  />
+                  <span className="font-pixel mt-1.5 text-xs font-black text-amber-200">
+                    {effectiveClassTitle}
+                  </span>
+                  <span className="font-mono text-[10px] font-bold text-slate-300">
+                    ATK {dungeon.atk} · DEF {dungeon.def} · HP {dungeon.maxHp}
+                  </span>
+                </div>
+
+                <div className="flex flex-col justify-center gap-2 sm:col-span-8">
+                  {/* Weapon Slot */}
+                  <div className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-400/45 bg-slate-900/90 px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={activeWeaponDef ? activeWeaponDef.image : 'images/dungeon/px_rpg_sword.png'}
+                        alt="무기"
+                        className={`pixel-art h-10 w-10 shrink-0 border border-amber-300/50 bg-slate-950 p-1 object-contain ${
+                          activeWeaponDef ? '' : 'opacity-35 grayscale'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-black text-amber-300">⚔️ 장착 무기</p>
+                        <p className="truncate font-pixel text-xs font-black text-white">
+                          {activeWeaponDef ? activeWeaponDef.name : '비어 있음'}
+                        </p>
+                        <p className="truncate text-[10px] text-slate-300">
+                          {activeWeaponDef
+                            ? activeWeaponDef.description
+                            : '상점이나 보물상자에서 무기를 구해보세요!'}
+                        </p>
                       </div>
+                    </div>
+                    {activeWeaponDef && (
                       <button
                         type="button"
-                        onClick={() => handleUseItem(entry.uid, entry.itemId)}
-                        className="arcade-btn-3d shrink-0 rounded-xl border-b-4 border-cyan-700 bg-cyan-400 px-3.5 py-2 text-xs font-black text-slate-950 hover:brightness-110"
+                        onClick={() => handleUnequipSlot('weapon')}
+                        className="shrink-0 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1 text-[10px] font-black text-slate-200 hover:bg-white/20"
                       >
-                        사용 (⚡{def.energyCost})
+                        해제
                       </button>
+                    )}
+                  </div>
+
+                  {/* Armor Slot */}
+                  <div className="flex items-center justify-between gap-2.5 rounded-xl border border-cyan-400/45 bg-slate-900/90 px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={activeArmorDef ? activeArmorDef.image : 'images/dungeon/px_icon_shield.png'}
+                        alt="방어구"
+                        className={`pixel-art h-10 w-10 shrink-0 border border-cyan-300/50 bg-slate-950 p-1 object-contain ${
+                          activeArmorDef ? '' : 'opacity-35 grayscale'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-black text-cyan-300">🛡️ 장착 방어구</p>
+                        <p className="truncate font-pixel text-xs font-black text-white">
+                          {activeArmorDef ? activeArmorDef.name : '비어 있음'}
+                        </p>
+                        <p className="truncate text-[10px] text-slate-300">
+                          {activeArmorDef
+                            ? activeArmorDef.description
+                            : '상점이나 보물상자에서 방어구를 구해보세요!'}
+                        </p>
+                      </div>
                     </div>
-                  );
-                })
-              )}
+                    {activeArmorDef && (
+                      <button
+                        type="button"
+                        onClick={() => handleUnequipSlot('armor')}
+                        className="shrink-0 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1 text-[10px] font-black text-slate-200 hover:bg-white/20"
+                      >
+                        해제
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bag Tabs */}
+              <div className="flex gap-1.5 border-b border-white/15 bg-slate-950/50 px-4 py-2">
+                <button
+                  type="button"
+                  onClick={() => setBagTab('equip')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                    bagTab === 'equip'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  ⚔️ 무기 / 방어구 ({equipEntries.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBagTab('consumable')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                    bagTab === 'consumable'
+                      ? 'bg-cyan-400 text-slate-950'
+                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  🧪 소비 · 유물 ({consumableEntries.length})
+                </button>
+              </div>
+
+              <div className="max-h-[42dvh] space-y-2.5 overflow-y-auto p-4">
+                {shownEntries.length === 0 ? (
+                  <p className="rounded-2xl bg-white/5 p-6 text-center text-sm text-slate-300">
+                    {bagTab === 'equip'
+                      ? '가방에 보관 중인 여분 무기/방어구가 없습니다. 캠프 상점이나 보물상자에서 구해보세요!'
+                      : '보유한 소비·유물 아이템이 없습니다. 보물상자·몬스터 처치·연속 정답으로 모아보세요!'}
+                  </p>
+                ) : (
+                  shownEntries.map((entry) => {
+                    const def = DUNGEON_ITEMS[entry.itemId];
+                    const isGear = Boolean(def.equipSlot);
+                    return (
+                      <div
+                        key={entry.uid}
+                        className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${RARITY_BORDER[def.rarity]}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="relative shrink-0">
+                            <img
+                              src={def.image}
+                              alt={def.name}
+                              className="pixel-art h-12 w-12 border border-white/30 bg-slate-950 p-1.5 object-contain"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-black ${RARITY_BADGE[def.rarity]}`}
+                              >
+                                {def.rarityLabel}
+                              </span>
+                              {def.equipSlot && (
+                                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                                  {def.equipSlot === 'weapon' ? '⚔️ 무기' : '🛡️ 방어구'}
+                                </span>
+                              )}
+                              <p className="font-arcade text-base">{def.name}</p>
+                            </div>
+                            <p className="text-xs text-slate-300">{def.description}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isGear
+                              ? handleEquipItem(entry.uid, entry.itemId)
+                              : handleUseItem(entry.uid, entry.itemId)
+                          }
+                          className={`arcade-btn-3d shrink-0 rounded-xl border-b-4 px-3.5 py-2 text-xs font-black text-slate-950 hover:brightness-110 ${
+                            isGear
+                              ? 'border-amber-700 bg-amber-400'
+                              : 'border-cyan-700 bg-cyan-400'
+                          }`}
+                        >
+                          {isGear ? '장착 (⚡0)' : `사용 (⚡${def.energyCost})`}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MERCHANT SHOP MODAL (RPG MAKER STYLE) */}
       {shopOpen && (
@@ -3831,6 +4150,30 @@ export function DungeonCrawlerGame({
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <div className="flex flex-wrap gap-1.5 border-b border-white/15 bg-slate-950/55 px-5 py-2.5">
+              {(
+                [
+                  { id: 'all', label: '전체' },
+                  { id: 'weapon', label: '⚔️ 무기 (6)' },
+                  { id: 'armor', label: '🛡️ 방어구 (6)' },
+                  { id: 'consumable', label: '🧪 소비·유물' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setShopTab(tab.id)}
+                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
+                    shopTab === tab.id
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             {shopNotice && (
               <div
                 className={`border-b border-white/15 px-5 py-2 text-xs font-black ${
@@ -3842,10 +4185,18 @@ export function DungeonCrawlerGame({
                 ▶ {shopNotice.text}
               </div>
             )}
-            <div className="grid max-h-[65dvh] grid-cols-1 gap-2.5 overflow-y-auto p-5 sm:grid-cols-2">
-              {SHOP_ITEM_IDS.map((id) => {
+            <div className="grid max-h-[58dvh] grid-cols-1 gap-2.5 overflow-y-auto p-5 sm:grid-cols-2">
+              {SHOP_ITEM_IDS.filter((id) => {
+                if (shopTab === 'weapon') return WEAPON_ITEM_IDS.includes(id);
+                if (shopTab === 'armor') return ARMOR_ITEM_IDS.includes(id);
+                if (shopTab === 'consumable') return !isEquipmentItem(id);
+                return true;
+              }).map((id) => {
                 const def = DUNGEON_ITEMS[id];
+                const ownedEntry = dungeon.inventory.find((it) => it.itemId === id);
                 const ownedCount = dungeon.inventory.filter((it) => it.itemId === id).length;
+                const isCurrentlyEquipped =
+                  dungeon.equippedWeapon === id || dungeon.equippedArmor === id;
                 return (
                   <div
                     key={id}
@@ -3860,34 +4211,59 @@ export function DungeonCrawlerGame({
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
                           <span
                             className={`inline-block rounded-full px-2 py-0 text-[9px] font-black ${RARITY_BADGE[def.rarity]}`}
                           >
                             {def.rarityLabel}
+                            {def.equipSlot === 'weapon'
+                              ? ' · 무기'
+                              : def.equipSlot === 'armor'
+                                ? ' · 방어구'
+                                : ''}
                           </span>
-                          {ownedCount > 0 && (
-                            <span className="font-mono text-[10px] font-black text-cyan-300">
-                              보유 {ownedCount}개
+                          {isCurrentlyEquipped ? (
+                            <span className="rounded-full bg-emerald-500/25 px-2 py-0 font-mono text-[10px] font-black text-emerald-200">
+                              ✓ 장착 중
                             </span>
+                          ) : (
+                            ownedCount > 0 && (
+                              <span className="font-mono text-[10px] font-black text-cyan-300">
+                                보유 {ownedCount}개
+                              </span>
+                            )
                           )}
                         </div>
                         <p className="font-pixel mt-0.5 text-sm font-black text-white">{def.name}</p>
                         <p className="mt-0.5 text-[11px] text-slate-300">{def.description}</p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={dungeon.gold < def.shopPrice}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBuyShopItem(id);
-                      }}
-                      className="rm-cmd-btn mt-3 inline-flex w-full items-center justify-center gap-1.5 border-amber-300 bg-amber-400/90 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40"
-                    >
-                      <img src="images/dungeon/px_coin_gold.png" alt="" className="pixel-art h-4 w-4 object-contain" />
-                      {def.shopPrice}G 구입
-                    </button>
+                    <div className="mt-3 flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={dungeon.gold < def.shopPrice}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleBuyShopItem(id);
+                        }}
+                        className="rm-cmd-btn inline-flex flex-1 items-center justify-center gap-1.5 border-amber-300 bg-amber-400/90 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40"
+                      >
+                        <img src="images/dungeon/px_coin_gold.png" alt="" className="pixel-art h-4 w-4 object-contain" />
+                        {def.shopPrice}G 구입
+                      </button>
+                      {def.equipSlot && ownedEntry && !isCurrentlyEquipped && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEquipItem(ownedEntry.uid, id);
+                          }}
+                          className="rm-cmd-btn shrink-0 border-cyan-300 bg-cyan-400/90 px-3 py-2 text-xs font-black text-slate-950 hover:bg-cyan-300"
+                        >
+                          장착
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -4132,10 +4508,37 @@ export function DungeonCompletionView({
           <div
             className={`relative flex flex-col items-center justify-center bg-gradient-to-br ${rank.gradient} px-6 py-8 text-center text-white md:col-span-5`}
           >
-            <img src={cls.image} alt={cls.name} className="h-24 w-auto object-contain drop-shadow-xl" />
+            <HeroEquipmentAvatar
+              heroImage={getEffectiveHeroImage(
+                summary.heroClass,
+                summary.promotionId,
+                summary.awakeningId
+              )}
+              alt={cls.name}
+              weaponId={summary.equippedWeapon}
+              armorId={summary.equippedArmor}
+              size="xl"
+              showEquipPips
+            />
             <span className="mt-3 rounded-full bg-black/30 px-4 py-1 text-xs font-black">
-              사이언스 던전 · Lv.{summary.level} {cls.name} · RANK {rank.grade}
+              사이언스 던전 · Lv.{summary.level}{' '}
+              {getEffectiveClassName(summary.heroClass, summary.promotionId, summary.awakeningId)} · RANK{' '}
+              {rank.grade}
             </span>
+            {(summary.equippedWeapon || summary.equippedArmor) && (
+              <div className="mt-1.5 flex flex-wrap justify-center gap-1.5 text-[11px] font-bold">
+                {summary.equippedWeapon && (
+                  <span className="rounded-full bg-black/35 px-2.5 py-0.5 text-amber-200">
+                    ⚔️ {DUNGEON_ITEMS[summary.equippedWeapon].name}
+                  </span>
+                )}
+                {summary.equippedArmor && (
+                  <span className="rounded-full bg-black/35 px-2.5 py-0.5 text-cyan-200">
+                    🛡️ {DUNGEON_ITEMS[summary.equippedArmor].name}
+                  </span>
+                )}
+              </div>
+            )}
             <h2 className="font-arcade mt-2 text-2xl lg:text-3xl">{rank.title}</h2>
             <p className="mt-1.5 text-xs text-white/95">{rank.subtitle}</p>
             <div className="mt-5 inline-flex items-baseline gap-2 rounded-2xl border border-white/30 bg-black/30 px-6 py-3">
@@ -4258,6 +4661,8 @@ export function DungeonCompletionView({
                   initialNickname={summary.nickname}
                   promotionId={summary.promotionId}
                   awakeningId={summary.awakeningId}
+                  equippedWeapon={summary.equippedWeapon}
+                  equippedArmor={summary.equippedArmor}
                 />
 
                 {errorMessage && (

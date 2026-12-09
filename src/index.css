@@ -962,3 +962,38 @@ body {
   height: 100%;
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 45%, rgba(0, 0, 0, 0.22) 100%);
 }
+
+/* === EQUIPMENT OVERLAY PIXEL ANIMATIONS === */
+@keyframes pixel-weapon-idle {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(0, -3px);
+  }
+}
+
+@keyframes pixel-weapon-swing {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  30% {
+    transform: translate(-3px, -5px) rotate(-18deg);
+  }
+  65% {
+    transform: translate(8px, 3px) rotate(24deg) scale(1.06);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+.animate-pixel-weapon-idle {
+  animation: pixel-weapon-idle 0.8s steps(2, end) infinite;
+}
+
+.animate-pixel-weapon-swing {
+  transform-origin: 72% 72%;
+  animation: pixel-weapon-swing 0.34s steps(4, end);
+}
