@@ -93,6 +93,7 @@ export function getAdaptiveSetQuestions(params: {
   difficultyMode: DifficultyMode;
   retryQuestionIds?: string[];
   excludeMasteredIds?: string[];
+  excludeDescriptive?: boolean;
 }): AdaptiveSetExamResult {
   const preset = getPresetById(params.presetId);
   return buildAdaptiveSetExam({
@@ -106,6 +107,7 @@ export function getAdaptiveSetQuestions(params: {
     difficultyMode: params.difficultyMode,
     retryQuestionIds: params.retryQuestionIds,
     excludeMasteredIds: params.excludeMasteredIds,
+    excludeDescriptive: params.excludeDescriptive,
   });
 }
 

@@ -178,6 +178,7 @@ export interface AdaptiveSetExamOptions {
   difficultyMode: DifficultyMode;
   retryQuestionIds?: string[];
   excludeMasteredIds?: string[];
+  excludeDescriptive?: boolean;
 }
 
 export interface AdaptiveSetExamResult {
@@ -200,13 +201,15 @@ export function buildAdaptiveSetExam(options: AdaptiveSetExamOptions): AdaptiveS
     difficultyMode,
     retryQuestionIds = [],
     excludeMasteredIds = [],
+    excludeDescriptive = false,
   } = options;
 
   const targetCount = Math.max(3, Math.min(30, questionsPerSet));
   const questionMap = new Map<string, Question>(allQuestions.map((q) => [q.id, q]));
 
-  // Exact fixed preset shortcut for Set 1 with default 20 & mixed & no retries
+  // Exact fixed preset shortcut for Set 1 with default 20 & mixed & no retries (unless game mode excludes descriptive)
   if (
+    !excludeDescriptive &&
     presetMode === 'fixed' &&
     setIndex === 0 &&
     difficultyMode === 'mixed' &&
@@ -226,10 +229,13 @@ export function buildAdaptiveSetExam(options: AdaptiveSetExamOptions): AdaptiveS
   );
   const rng = createRng(seed);
 
-  const scopePool =
+  const unitFilteredPool =
     presetMode === 'personalized_unit' && unitNumber
       ? allQuestions.filter((q) => q.unitNumber === unitNumber)
       : allQuestions;
+  const scopePool = excludeDescriptive
+    ? unitFilteredPool.filter((q) => q.type !== 'descriptive')
+    : unitFilteredPool;
 
   const standards =
     presetMode === 'personalized_unit' && unitNumber
@@ -251,6 +257,7 @@ export function buildAdaptiveSetExam(options: AdaptiveSetExamOptions): AdaptiveS
       .map((id) => questionMap.get(id))
       .filter((q): q is Question => {
         if (!q) return false;
+        if (excludeDescriptive && q.type === 'descriptive') return false;
         if (presetMode === 'personalized_unit' && unitNumber && q.unitNumber !== unitNumber) {
           return false;
         }
@@ -275,8 +282,16 @@ export function buildAdaptiveSetExam(options: AdaptiveSetExamOptions): AdaptiveS
     const fallbackPool = scopePool.filter((q) => !usedIds.has(q.id));
     const activePool = freshPool.length >= remainingSlots ? freshPool : fallbackPool;
 
-    // Desired descriptive count proportional to set size (~15%, at least 1 if >=5)
-    const desiredDescTotal = targetCount >= 25 ? 4 : targetCount >= 18 ? 3 : targetCount >= 12 ? 2 : 1;
+    // Desired descriptive count proportional to set size (0 when game mode excludes descriptive)
+    const desiredDescTotal = excludeDescriptive
+      ? 0
+      : targetCount >= 25
+        ? 4
+        : targetCount >= 18
+          ? 3
+          : targetCount >= 12
+            ? 2
+            : 1;
     const existingDesc = picked.filter((q) => q.type === 'descriptive').length;
     const needDesc = Math.max(0, desiredDescTotal - existingDesc);
 

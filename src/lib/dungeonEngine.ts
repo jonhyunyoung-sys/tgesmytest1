@@ -43,10 +43,10 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     image: 'images/heroes/hero_knight.png?v=px2',
     badgeIcon: 'images/dungeon/px_icon_shield.png',
     accentGradient: 'from-amber-500 via-orange-600 to-rose-600',
-    maxHp: 130,
-    baseAtk: 18,
-    baseDef: 6,
-    startEnergy: 4,
+    maxHp: 96,
+    baseAtk: 16,
+    baseDef: 5,
+    startEnergy: 3,
     passiveDesc: '오답·함정 피해 25% 자동 경감',
     skillName: '열방패 강타',
     skillCost: 3,
@@ -62,9 +62,9 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
       name: '용암 도발 파동',
       cost: 2,
       tag: '전체 충격파 + 방어막 + HP회복',
-      desc: '단열 방어막 2턴 + HP +10 회복 + 모든 적에게 DEF 비례 화염 충격파!',
+      desc: '단열 방어막 2턴 + HP +8 회복 + 모든 적에게 DEF 비례 화염 충격파!',
       effects: [
-        '🛡️ 2턴간 단열 방어막 발동 + 즉시 체력 +10 회복',
+        '🛡️ 2턴간 단열 방어막 발동 + 즉시 체력 +8 회복',
         '🔥 모든 적에게 (ATK×0.9 + DEF×2) 열전도 충격파 타격',
       ],
       icon: 'images/dungeon/px_rpg_fire.png',
@@ -78,10 +78,10 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     image: 'images/heroes/hero_mage.png?v=px2',
     badgeIcon: 'images/dungeon/px_diamond_purple.png',
     accentGradient: 'from-violet-600 via-purple-600 to-fuchsia-600',
-    maxHp: 95,
-    baseAtk: 24,
-    baseDef: 3,
-    startEnergy: 5,
+    maxHp: 72,
+    baseAtk: 21,
+    baseDef: 2,
+    startEnergy: 4,
     passiveDesc: '문제 정답마다 에너지 +1 추가 충전!',
     skillName: '태풍 번개 폭풍',
     skillCost: 3,
@@ -112,10 +112,10 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     image: 'images/heroes/hero_ranger.png?v=px2',
     badgeIcon: 'images/dungeon/px_gem_green.png',
     accentGradient: 'from-emerald-500 via-teal-600 to-cyan-600',
-    maxHp: 105,
-    baseAtk: 21,
-    baseDef: 4,
-    startEnergy: 4,
+    maxHp: 80,
+    baseAtk: 18,
+    baseDef: 3,
+    startEnergy: 3,
     passiveDesc: '치명타 35% + 처치/상자 골드 +30%',
     skillName: '정밀 분리 연사',
     skillCost: 2,
@@ -146,17 +146,17 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     image: 'images/heroes/hero_alchemist.png?v=px2',
     badgeIcon: 'images/dungeon/px_icon_flask.png',
     accentGradient: 'from-sky-500 via-blue-600 to-indigo-600',
-    maxHp: 115,
-    baseAtk: 17,
-    baseDef: 5,
-    startEnergy: 4,
-    passiveDesc: '다음 층 하강 시 체력 +15 자동 회복',
+    maxHp: 84,
+    baseAtk: 15,
+    baseDef: 4,
+    startEnergy: 3,
+    passiveDesc: '다음 층 하강 시 체력 +10 자동 회복',
     skillName: '정화의 영약',
     skillCost: 2,
-    skillTag: '대량 회복 + 정화 + 공업',
-    skillDesc: 'HP +38 즉시 회복 + 모든 디버프 해제 + 2턴 공격 강화!',
+    skillTag: '회복 + 정화 + 공업',
+    skillDesc: 'HP +26 즉시 회복 + 모든 디버프 해제 + 2턴 공격 강화!',
     skillEffects: [
-      '💚 즉시 체력 +38 대량 회복 및 중독/약화 디버프 완전 해제',
+      '💚 즉시 체력 +26 회복 및 중독/약화 디버프 완전 해제',
       '✨ 2턴간 일반 공격 피해 +35% 강화 버프 부여',
     ],
     skillIcon: 'images/dungeon/skill_alchemist_elixir.png?v=px2',
@@ -164,10 +164,10 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
       name: '산성 용해 플라스크',
       cost: 2,
       tag: '용해 광역 + 회복 + 정화',
-      desc: '모든 적에게 ×1.35 산성 용해 광역 피해 + HP +18 회복 & 디버프 정화!',
+      desc: '모든 적에게 ×1.35 산성 용해 광역 피해 + HP +12 회복 & 디버프 정화!',
       effects: [
         '🧪 모든 적에게 ×1.35 용해 화학 반응 광역 피해',
-        '💚 즉시 HP +18 회복 및 중독/약화 디버프 완전 해제',
+        '💚 즉시 HP +12 회복 및 중독/약화 디버프 완전 해제',
       ],
       icon: 'images/dungeon/px_icon_flask.png',
       isAoe: true,
@@ -201,6 +201,7 @@ export interface ClassPromotionDef {
   requiredLevel: number;
   name: string;
   titleBadge: string;
+  image: string;
   badgeIcon: string;
   summary: string;
   bonusHp: number;
@@ -217,6 +218,7 @@ export interface ClassAwakeningDef {
   requiredLevel: number;
   name: string;
   titleBadge: string;
+  image: string;
   badgeIcon: string;
   summary: string;
   bonusHp: number;
@@ -234,6 +236,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '마그마 요새기사',
     titleBadge: '1차 전직 · 불굴 방패',
+    image: 'images/heroes/promo_flame_bastion.png?v=px2',
     badgeIcon: 'images/dungeon/px_icon_shield.png',
     summary: '최대 HP +35 · DEF +4 · 스킬 피해 +20% · 전직 즉시 방어막 2턴',
     bonusHp: 35,
@@ -250,6 +253,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '태양 복사성기사',
     titleBadge: '1차 전직 · 복사 성광',
+    image: 'images/heroes/promo_radiant_paladin.png?v=px2',
     badgeIcon: 'images/dungeon/px_rpg_sword.png',
     summary: 'ATK +7 · 최대 HP +20 · DEF +2 · 스킬 피해 +28%',
     bonusHp: 20,
@@ -266,6 +270,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '태풍 지배자',
     titleBadge: '1차 전직 · 광역 뇌전',
+    image: 'images/heroes/promo_storm_caller.png?v=px2',
     badgeIcon: 'images/dungeon/px_diamond_purple.png',
     summary: 'ATK +8 · 최대 HP +18 · 스킬 피해 +30% · 에너지 +2 즉시 충전',
     bonusHp: 18,
@@ -282,6 +287,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '스펙트럼 대마도사',
     titleBadge: '1차 전직 · 정밀 마력',
+    image: 'images/heroes/promo_prism_sorcerer.png?v=px2',
     badgeIcon: 'images/dungeon/px_diamond_cyan.png',
     summary: 'ATK +6 · DEF +3 · 최대 HP +25 · 스킬 피해 +22%',
     bonusHp: 25,
@@ -298,6 +304,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '전자석 저격수',
     titleBadge: '1차 전직 · 초정밀 치명',
+    image: 'images/heroes/promo_mag_sniper.png?v=px2',
     badgeIcon: 'images/dungeon/px_gem_yellow.png',
     summary: 'ATK +8 · 최대 HP +20 · 스킬 피해 +28% · 치명/연쇄 특화',
     bonusHp: 20,
@@ -314,6 +321,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '크로마토 환영검사',
     titleBadge: '1차 전직 · 질풍 분리',
+    image: 'images/heroes/promo_chromatograph_blade.png?v=px2',
     badgeIcon: 'images/dungeon/px_gem_green.png',
     summary: 'ATK +6 · DEF +3 · 최대 HP +25 · 스킬 피해 +22%',
     bonusHp: 25,
@@ -330,6 +338,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '결정 연성현자',
     titleBadge: '1차 전직 · 산성 연성',
+    image: 'images/heroes/promo_transmute_sage.png?v=px2',
     badgeIcon: 'images/dungeon/px_icon_flask.png',
     summary: 'ATK +7 · 최대 HP +24 · DEF +2 · 스킬 피해 +30% · 회복 +10',
     bonusHp: 24,
@@ -346,6 +355,7 @@ export const CLASS_PROMOTIONS: Record<PromotionId, ClassPromotionDef> = {
     requiredLevel: 3,
     name: '생명 영약대사제',
     titleBadge: '1차 전직 · 불멸 치유',
+    image: 'images/heroes/promo_elixir_archon.png?v=px2',
     badgeIcon: 'images/dungeon/px_rpg_heart.png',
     summary: '최대 HP +36 · DEF +4 · ATK +4 · 회복량 +22 · 스킬 피해 +18%',
     bonusHp: 36,
@@ -364,6 +374,7 @@ export const CLASS_AWAKENINGS: Record<AwakeningId, ClassAwakeningDef> = {
     requiredLevel: 6,
     name: '초전도 열역학 패왕',
     titleBadge: '2차 각성 · 절대 화력',
+    image: 'images/heroes/awak_thermal_overlord.png?v=px2',
     badgeIcon: 'images/dungeon/px_icon_crown.png',
     summary: '영구 ATK +12 · 최대 HP +45 · DEF +4 · 모든 스킬 피해 +30% · 방어막 2턴',
     bonusHp: 45,
@@ -378,6 +389,7 @@ export const CLASS_AWAKENINGS: Record<AwakeningId, ClassAwakeningDef> = {
     requiredLevel: 6,
     name: '오로라 대현자 군주',
     titleBadge: '2차 각성 · 불멸 지혜',
+    image: 'images/heroes/awak_aurora_sovereign.png?v=px2',
     badgeIcon: 'images/dungeon/px_diamond_gold.png',
     summary: '영구 최대 HP +65 · DEF +7 · ATK +8 · 스킬 피해 +22% · 에너지 +3 & 공업 3턴',
     bonusHp: 65,
@@ -410,6 +422,18 @@ export function getEffectiveClassName(
   if (awak) return `${awak.name}`;
   if (promo) return `${promo.name}`;
   return base;
+}
+
+export function getEffectiveHeroImage(
+  heroClass: HeroClassId,
+  promotionId?: string,
+  awakeningId?: string
+): string {
+  const awak = awakeningId ? CLASS_AWAKENINGS[awakeningId as AwakeningId] : undefined;
+  if (awak) return awak.image;
+  const promo = promotionId ? CLASS_PROMOTIONS[promotionId as PromotionId] : undefined;
+  if (promo) return promo.image;
+  return HERO_CLASSES[heroClass]?.image ?? HERO_CLASSES.knight.image;
 }
 
 export type DungeonItemId =
@@ -446,9 +470,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '따뜻한 회복 팩',
     rarity: 'common',
     rarityLabel: '일반',
-    description: '체력을 +40 회복합니다.',
+    description: '체력을 +26 회복합니다.',
     energyCost: 1,
-    shopPrice: 60,
+    shopPrice: 75,
     image: 'images/dungeon/px_rpg_heart.png',
     textbookImage: 'images/dungeon/ev_u3_handwarmer.png',
   },
@@ -457,9 +481,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '간이 정수 해독제',
     rarity: 'common',
     rarityLabel: '일반',
-    description: '걸려 있는 모든 디버프(약화·중독·방어붕괴)를 해제하고 HP +15 회복!',
+    description: '걸려 있는 모든 디버프(약화·중독·방어붕괴)를 해제하고 HP +8 회복!',
     energyCost: 1,
-    shopPrice: 55,
+    shopPrice: 70,
     image: 'images/dungeon/px_icon_flask.png',
     textbookImage: 'images/dungeon/ev_u1_portable_filter.png',
   },
@@ -468,9 +492,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '열화상 플라즈마 폭탄',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '전투 중인 몬스터에게 방어 무시 48 고정 피해!',
+    description: '전투 중인 몬스터에게 방어 무시 38 고정 피해!',
     energyCost: 1,
-    shopPrice: 95,
+    shopPrice: 115,
     image: 'images/dungeon/px_rpg_fire.png',
     textbookImage: 'images/dungeon/ev_u3_thermal_camera.png',
   },
@@ -479,9 +503,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '태양 복사 에너지 결정',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '에너지 소모 없이 즉시 에너지 +4 충전!',
+    description: '에너지 소모 없이 즉시 에너지 +3 충전!',
     energyCost: 0,
-    shopPrice: 110,
+    shopPrice: 135,
     image: 'images/dungeon/px_diamond_cyan.png',
     textbookImage: 'images/dungeon/ev_u3_rad_sun_plate.png',
   },
@@ -490,9 +514,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '구리 전도 강화석',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '영구적으로 공격력 +5 상승!',
+    description: '영구적으로 공격력 +4 상승!',
     energyCost: 1,
-    shopPrice: 130,
+    shopPrice: 165,
     image: 'images/dungeon/px_rpg_sword.png',
     textbookImage: 'images/dungeon/ev_u3_copper_straight.png',
   },
@@ -501,9 +525,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '우주 단열 방패 코어',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '영구적으로 최대 HP +20 및 방어력 +2 상승!',
+    description: '영구적으로 최대 HP +15 및 방어력 +2 상승!',
     energyCost: 1,
-    shopPrice: 130,
+    shopPrice: 165,
     image: 'images/dungeon/px_icon_shield.png',
     textbookImage: 'images/dungeon/ev_u3_diy_insulator.png',
   },
@@ -512,9 +536,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '전설의 융합 단열 유물',
     rarity: 'legendary',
     rarityLabel: '전설',
-    description: '영구 공격력 +8 · 최대 HP +25 · HP 전체 회복 · 에너지 +3!',
+    description: '영구 공격력 +7 · 최대 HP +20 · HP 전체 회복 · 에너지 +2!',
     energyCost: 1,
-    shopPrice: 240,
+    shopPrice: 280,
     image: 'images/dungeon/px_icon_crown.png',
     textbookImage: 'images/dungeon/ev_u3_fusion_insulator.png',
   },
@@ -523,9 +547,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '냉각 응결탄',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '전투 중 모든 적에게 32 피해 + 적 전체 1턴 빙결 기절!',
+    description: '전투 중 모든 적에게 24 피해 + 적 전체 1턴 빙결 기절!',
     energyCost: 1,
-    shopPrice: 70,
+    shopPrice: 105,
     image: 'images/dungeon/px_diamond_cyan.png',
     textbookImage: 'images/dungeon/ev_u3_ice_cans.png',
   },
@@ -534,9 +558,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '전자석 충격기',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '모든 적에게 방어 무시 60 피해 + 50% 확률 2턴 기절!',
+    description: '모든 적에게 방어 무시 48 피해 + 50% 확률 2턴 기절!',
     energyCost: 1,
-    shopPrice: 115,
+    shopPrice: 135,
     image: 'images/dungeon/px_gem_yellow.png',
     textbookImage: 'images/dungeon/ev_u1_mineral_ore.png',
   },
@@ -545,9 +569,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '대류 단열 망토',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '3턴간 단열 방어막(피해 50% 감소) + 즉시 HP +20 회복!',
+    description: '2턴간 단열 방어막(피해 50% 감소) + 즉시 HP +12 회복!',
     energyCost: 1,
-    shopPrice: 85,
+    shopPrice: 110,
     image: 'images/dungeon/px_icon_shield.png',
     textbookImage: 'images/dungeon/ev_u3_diy_insulator.png',
   },
@@ -556,9 +580,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '스펙트럼 영약',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '3턴간 ATK +35% 버프 + 에너지 +2 충전 + HP +15 회복!',
-    energyCost: 0,
-    shopPrice: 105,
+    description: '2턴간 ATK +35% 버프 + 에너지 +1 충전 + HP +10 회복!',
+    energyCost: 1,
+    shopPrice: 130,
     image: 'images/dungeon/px_gem_red.png',
     textbookImage: 'images/dungeon/ev_u3_rad_sun_plate.png',
   },
@@ -567,9 +591,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '이슬 응결 보주',
     rarity: 'common',
     rarityLabel: '고급',
-    description: '에너지 소모 없이 HP +40 회복 + 에너지 +2 + 디버프 정화!',
-    energyCost: 0,
-    shopPrice: 90,
+    description: 'HP +24 회복 + 에너지 +1 + 디버프 정화!',
+    energyCost: 1,
+    shopPrice: 120,
     image: 'images/dungeon/px_gem_blue.png',
     textbookImage: 'images/dungeon/ev_u2_weather_window_rain.png',
   },
@@ -578,9 +602,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '저기압 돌풍 두루마리',
     rarity: 'rare',
     rarityLabel: '레어',
-    description: '전투 중 모든 적에게 72 거센 바람 광역 피해 + 디버프 정화!',
+    description: '전투 중 모든 적에게 56 거센 바람 광역 피해 + 디버프 정화!',
     energyCost: 1,
-    shopPrice: 120,
+    shopPrice: 145,
     image: 'images/dungeon/px_rpg_book.png',
     textbookImage: 'images/dungeon/ev_u2_kma_map.png',
   },
@@ -589,9 +613,9 @@ export const DUNGEON_ITEMS: Record<DungeonItemId, DungeonItemDef> = {
     name: '실험실 현자의 돌',
     rarity: 'legendary',
     rarityLabel: '전설',
-    description: '영구 ATK +5 · 영구 DEF +3 · 최대 HP +25 즉시 상승!',
+    description: '영구 ATK +5 · 영구 DEF +2 · 최대 HP +20 즉시 상승!',
     energyCost: 1,
-    shopPrice: 180,
+    shopPrice: 230,
     image: 'images/dungeon/px_diamond_gold.png',
     textbookImage: 'images/dungeon/ev_u1_saltern.png',
   },
@@ -884,8 +908,8 @@ export function getDungeonThreatTier(floor: number, progressRatio: number): Dung
     return {
       level: 3,
       label: '위험도 Lv.3 · 정예 위협',
-      quizMissBaseDmg: 24,
-      quizDebuffChance: 0.78,
+      quizMissBaseDmg: 27,
+      quizDebuffChance: 0.85,
       debuffTurns: 3,
       rewardMult: 1.4,
       badgeStyle: 'bg-orange-500/30 text-orange-200 ring-1 ring-orange-400',
@@ -895,8 +919,8 @@ export function getDungeonThreatTier(floor: number, progressRatio: number): Dung
     return {
       level: 2,
       label: '위험도 Lv.2 · 심화 구역',
-      quizMissBaseDmg: 19,
-      quizDebuffChance: 0.62,
+      quizMissBaseDmg: 21,
+      quizDebuffChance: 0.72,
       debuffTurns: 3,
       rewardMult: 1.2,
       badgeStyle: 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/70',
@@ -905,8 +929,8 @@ export function getDungeonThreatTier(floor: number, progressRatio: number): Dung
   return {
     level: 1,
     label: '위험도 Lv.1 · 탐색 구역',
-    quizMissBaseDmg: 14,
-    quizDebuffChance: 0.45,
+    quizMissBaseDmg: 16,
+    quizDebuffChance: 0.55,
     debuffTurns: 2,
     rewardMult: 1.0,
     badgeStyle: 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60',
@@ -1021,57 +1045,57 @@ const MONSTER_TEMPLATES = [
     name: '진흙 혼합물 슬라임',
     title: '1단원 하급 몬스터',
     image: 'images/monsters/mon_mud_slime.png?v=px2',
-    baseHp: 38,
-    baseAtk: 10,
+    baseHp: 46,
+    baseAtk: 13,
   },
   {
     name: '철가루 자석 골렘',
     title: '1단원 정예 몬스터',
     image: 'images/monsters/mon_magnet_golem.png?v=px2',
-    baseHp: 44,
-    baseAtk: 11,
+    baseHp: 54,
+    baseAtk: 14,
   },
   {
     name: '기름 유출 크라켄',
     title: '1단원 정예 몬스터',
     image: 'images/monsters/mon_oil_kraken.png?v=px2',
-    baseHp: 46,
-    baseAtk: 12,
+    baseHp: 58,
+    baseAtk: 15,
   },
   {
     name: '빗방울 안개 유령',
     title: '2단원 하급 몬스터',
     image: 'images/monsters/mon_rain_ghost.png?v=px2',
-    baseHp: 42,
-    baseAtk: 11,
+    baseHp: 52,
+    baseAtk: 14,
   },
   {
     name: '폭우 먹구름 정령',
     title: '2단원 정예 몬스터',
     image: 'images/monsters/mon_storm_elemental.png?v=px2',
-    baseHp: 48,
-    baseAtk: 12,
+    baseHp: 60,
+    baseAtk: 16,
   },
   {
     name: '태풍 소용돌이 와이번',
     title: '2단원 정예 몬스터',
     image: 'images/monsters/mon_typhoon_wyvern.png?v=px2',
-    baseHp: 52,
-    baseAtk: 13,
+    baseHp: 64,
+    baseAtk: 17,
   },
   {
     name: '난로 열폭주 정령',
     title: '3단원 하급 몬스터',
     image: 'images/monsters/mon_stove_spirit.png?v=px2',
-    baseHp: 50,
-    baseAtk: 13,
+    baseHp: 62,
+    baseAtk: 17,
   },
   {
     name: '열화상 플라즈마 드론',
     title: '3단원 정예 몬스터',
     image: 'images/monsters/mon_plasma_drone.png?v=px2',
-    baseHp: 56,
-    baseAtk: 14,
+    baseHp: 68,
+    baseAtk: 18,
   },
 ];
 
@@ -1117,16 +1141,16 @@ function createMonster(
 
   if (isBoss) {
     const tmpl = BOSS_TEMPLATES[(floor - 1) % BOSS_TEMPLATES.length];
-    const maxHp = Math.round(96 * diff.hpMult);
+    const maxHp = Math.round(128 * diff.hpMult);
     return {
       name: tmpl.name,
       title: `B${floor}F · ${tmpl.title}`,
       image: tmpl.image,
       hp: maxHp,
       maxHp,
-      atk: Math.round(16 * diff.atkMult),
+      atk: Math.round(20 * diff.atkMult),
       expReward: Math.round(58 * diff.hpMult),
-      goldReward: Math.round(165 * threat.rewardMult * diff.rewardMult),
+      goldReward: Math.round(125 * threat.rewardMult * diff.rewardMult),
       isBoss: true,
       stunnedTurns: 0,
       trait,
@@ -1145,7 +1169,7 @@ function createMonster(
     maxHp,
     atk: Math.round(tmpl.baseAtk * diff.atkMult),
     expReward: Math.round(28 * diff.hpMult),
-    goldReward: Math.round(68 * threat.rewardMult * diff.rewardMult),
+    goldReward: Math.round(48 * threat.rewardMult * diff.rewardMult),
     isBoss: false,
     stunnedTurns: 0,
     trait,
@@ -1289,7 +1313,7 @@ export function createInitialDungeonState(heroClass: HeroClassId): DungeonState 
     atk: cls.baseAtk,
     def: cls.baseDef,
     energy: cls.startEnergy,
-    gold: 80,
+    gold: 40,
     streak: 0,
     maxStreak: 0,
     correctCount: 0,
@@ -1298,10 +1322,7 @@ export function createInitialDungeonState(heroClass: HeroClassId): DungeonState 
     monstersDefeated: 0,
     bossesDefeated: 0,
     chestsOpened: 0,
-    inventory: [
-      { uid: 'init-potion', itemId: 'hp_potion' },
-      { uid: 'init-antidote', itemId: 'antidote' },
-    ],
+    inventory: [{ uid: 'init-potion', itemId: 'hp_potion' }],
     debuff: null,
     shieldBuffTurns: 0,
     atkBuffTurns: 0,
@@ -1326,9 +1347,9 @@ export function applyExpAndLevelUp(
     exp -= expToNext;
     level += 1;
     expToNext = Math.round(expToNext * 1.35);
-    maxHp += 16;
-    hp = Math.min(maxHp, hp + 28);
-    atk += 4;
+    maxHp += 10;
+    hp = Math.min(maxHp, hp + 14);
+    atk += 3;
     def += 1;
     leveledUp = true;
   }
@@ -1409,29 +1430,29 @@ export function evaluateDungeonQuizAnswer(params: {
     const mageBonus = cls.id === 'mage' ? 1 : 0;
     const boonEnergyBonus = state.boons.includes('solar_capacitor') ? 1 : 0;
     const energyGain =
-      (newStreak === 1 ? 3 : newStreak === 2 ? 4 : newStreak === 3 ? 5 : newStreak === 4 ? 6 : 7) +
+      (newStreak === 1 ? 2 : newStreak === 2 ? 3 : newStreak === 3 ? 4 : newStreak === 4 ? 4 : 5) +
       mageBonus +
       boonEnergyBonus;
     const goldGain = Math.round(
       ((newStreak === 1
-        ? 45
+        ? 25
         : newStreak === 2
-          ? 95
+          ? 45
           : newStreak === 3
-            ? 160
+            ? 75
             : newStreak === 4
-              ? 240
-              : 340) +
-        (wasFocused ? 15 : 0)) *
+              ? 110
+              : 150) +
+        (wasFocused ? 10 : 0)) *
         threat.rewardMult
     );
     const expGain = 15 + newStreak * 4;
 
     let bonusItem: DungeonItemDef | null = null;
-    if (newStreak >= 5) {
+    if (newStreak >= 6) {
       bonusItem = DUNGEON_ITEMS.legend_crown;
-    } else if (newStreak >= 3) {
-      bonusItem = DUNGEON_ITEMS[pickRandom<DungeonItemId>(['thermal_bomb', 'energy_crystal', 'atk_relic', 'armor_relic'])];
+    } else if (newStreak >= 4) {
+      bonusItem = DUNGEON_ITEMS[pickRandom<DungeonItemId>(['thermal_bomb', 'cryo_grenade', 'energy_crystal', 'convection_cloak'])];
     }
 
     const nextInv = bonusItem
@@ -1633,7 +1654,7 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
         );
   const skillSplashDmg =
     cls.id === 'mage' ? skillDmg : cls.id === 'knight' ? Math.max(6, Math.round(skillDmg * 0.45)) : 0;
-  const skillHeal = cls.id === 'alchemist' ? 38 + (promoDef?.healBonus ?? 0) : 0;
+  const skillHeal = cls.id === 'alchemist' ? 26 + (promoDef?.healBonus ?? 0) : 0;
   const secondaryRaw =
     cls.id === 'knight'
       ? (state.atk * 0.9 + state.def * 2) * weakMult * buffMult * skillMasteryMult * overwhelmBonusMult
@@ -1644,7 +1665,7 @@ export function computeCombatPreview(state: DungeonState, targetIdx = 0): Combat
           : state.atk * 1.35 * weakMult * buffMult * armorMult * skillMasteryMult * overwhelmBonusMult;
   const secondarySkillDmg = Math.max(10, Math.round(secondaryRaw));
   const secondarySkillHeal =
-    cls.id === 'knight' ? 10 : cls.id === 'alchemist' ? 18 + Math.round((promoDef?.healBonus ?? 0) * 0.5) : 0;
+    cls.id === 'knight' ? 8 : cls.id === 'alchemist' ? 12 + Math.round((promoDef?.healBonus ?? 0) * 0.5) : 0;
   const secondarySkillIsAoe = cls.secondarySkill.isAoe;
   const isEnraged = Boolean(
     monster && monster.trait === 'enrage' && monster.hp <= monster.maxHp * 0.5

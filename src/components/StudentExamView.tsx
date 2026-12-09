@@ -293,6 +293,7 @@ export function StudentExamView({
       difficultyMode: currentDifficulty,
       retryQuestionIds: examConfig.smartWrongRetry ? pendingRetryIds : [],
       excludeMasteredIds: masteredIds,
+      excludeDescriptive: playMode === 'game',
     });
   }, [
     selectedPreset.id,
@@ -304,6 +305,7 @@ export function StudentExamView({
     currentDifficulty,
     pendingRetryIds,
     masteredIds,
+    playMode,
   ]);
 
   const questions = activeSetResult.questions;

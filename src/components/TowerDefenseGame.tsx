@@ -138,6 +138,7 @@ export function TowerDefenseGame({
   // Modals & banners
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizOutcome, setQuizOutcome] = useState<TdQuizResult | null>(null);
+  const [loopDraftAnswer, setLoopDraftAnswer] = useState<string | number | undefined>(undefined);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [banner, setBanner] = useState<{
     key: number;
@@ -178,8 +179,26 @@ export function TowerDefenseGame({
 
   const remainingQuestions = Math.max(0, questions.length - nextQuestionIdx);
   const allQuestionsSolved = remainingQuestions === 0;
-  const activeQuestion = questions[nextQuestionIdx] ?? null;
-  const progressRatio = questions.length > 0 ? nextQuestionIdx / questions.length : 0;
+  const isLoopingExtra = nextQuestionIdx >= questions.length;
+  const activeQuestion = isLoopingExtra
+    ? questions.length > 0
+      ? questions[nextQuestionIdx % questions.length]
+      : null
+    : (questions[nextQuestionIdx] ?? null);
+  const currentQuizValue = isLoopingExtra
+    ? loopDraftAnswer
+    : activeQuestion
+      ? responses[activeQuestion.id]
+      : undefined;
+  const setCurrentQuizValue = (val: string | number) => {
+    if (!activeQuestion) return;
+    if (isLoopingExtra) {
+      setLoopDraftAnswer(val);
+    } else {
+      setResponses((prev) => ({ ...prev, [activeQuestion.id]: val }));
+    }
+  };
+  const progressRatio = questions.length > 0 ? Math.min(1, nextQuestionIdx / questions.length) : 0;
   const threatTier = getTdThreatTier(td.wave, progressRatio);
   const tdScore = useMemo(() => computeTdScore(td), [td]);
   const selectedTower = td.towers[selectedSlotId] ?? null;
@@ -548,15 +567,16 @@ export function TowerDefenseGame({
 
   // QUIZ HANDLERS
   const openQuizModal = () => {
-    if (allQuestionsSolved || waveActive) return;
+    if (!activeQuestion || waveActive) return;
     setQuizOutcome(null);
+    setLoopDraftAnswer(undefined);
     quizStartMsRef.current = Date.now();
     setQuizOpen(true);
   };
 
   const handleLockQuizAnswer = () => {
     if (!activeQuestion || quizOutcome) return;
-    const val = responses[activeQuestion.id];
+    const val = currentQuizValue;
     if (typeof val !== 'number' && String(val ?? '').trim().length === 0) return;
 
     const elapsedSeconds = Math.max(1, Math.round((Date.now() - quizStartMsRef.current) / 1000));
@@ -582,17 +602,17 @@ export function TowerDefenseGame({
     const nextIdx = nextQuestionIdx + 1;
     setNextQuestionIdx(nextIdx);
     setQuizOutcome(null);
-    if (nextIdx >= questions.length) {
-      setQuizOpen(false);
-      showBanner('모든 문제 풀이 완료! 마지막 웨이브를 즐기거나 [최종 제출]을 눌러주세요!', 'gold');
-    } else {
-      quizStartMsRef.current = Date.now();
+    setLoopDraftAnswer(undefined);
+    quizStartMsRef.current = Date.now();
+    if (nextIdx === questions.length) {
+      showBanner('1회전 완료! [최종 제출하기]가 열렸으며, 계속 무한 충전도 가능합니다!', 'gold');
     }
   };
 
   const handleCloseQuiz = () => {
     if (quizOutcome) setNextQuestionIdx((prev) => prev + 1);
     setQuizOutcome(null);
+    setLoopDraftAnswer(undefined);
     setQuizOpen(false);
   };
 
@@ -726,20 +746,21 @@ export function TowerDefenseGame({
               <span className="font-mono text-sm">{td.gold}G</span>
             </div>
 
-            {/* [문제 풀기] or [최종 제출] */}
-            {!allQuestionsSolved ? (
-              <button
-                type="button"
-                disabled={waveActive}
-                onClick={openQuizModal}
-                className={`arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-orange-800 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-3.5 py-2 text-xs text-white shadow-[0_0_18px_rgba(249,115,22,0.5)] hover:brightness-110 disabled:opacity-45 sm:text-sm ${
-                  td.cores < 60 && !waveActive ? 'animate-pulse ring-2 ring-amber-200' : ''
-                }`}
-              >
-                <BookOpen className="h-4 w-4" />
-                <span>문제 풀기 ({remainingQuestions})</span>
-              </button>
-            ) : (
+            {/* [문제 풀기] (무한 순환) + 1회전 완료 시 [최종 제출] */}
+            <button
+              type="button"
+              disabled={waveActive}
+              onClick={openQuizModal}
+              className={`arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-orange-800 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-3.5 py-2 text-xs text-white shadow-[0_0_18px_rgba(249,115,22,0.5)] hover:brightness-110 disabled:opacity-45 sm:text-sm ${
+                td.cores < 60 && !waveActive ? 'animate-pulse ring-2 ring-amber-200' : ''
+              }`}
+            >
+              <BookOpen className="h-4 w-4" />
+              <span>
+                {!allQuestionsSolved ? `문제 풀기 (${remainingQuestions})` : '무한 코어 충전'}
+              </span>
+            </button>
+            {allQuestionsSolved && (
               <button
                 type="button"
                 disabled={submitting || waveActive}
@@ -1228,13 +1249,15 @@ export function TowerDefenseGame({
           </div>
 
           {/* Quick Quiz Recharge Tip */}
-          {!allQuestionsSolved && !waveActive && (
+          {!waveActive && (
             <button
               type="button"
               onClick={openQuizModal}
               className="w-full rounded-xl border border-amber-300/50 bg-amber-400/15 py-2 text-xs font-black text-amber-200 hover:bg-amber-400/25"
             >
-              문제 풀고 과학 코어 충전하기 (남은 {remainingQuestions}문항)
+              {!allQuestionsSolved
+                ? `문제 풀고 과학 코어 충전하기 (남은 ${remainingQuestions}문항)`
+                : '무한 문제 풀고 과학 코어 추가 충전하기 (순환 모드)'}
             </button>
           )}
         </section>
@@ -1248,7 +1271,9 @@ export function TowerDefenseGame({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-lg bg-cyan-400 px-2.5 py-0.5 font-mono text-xs font-black text-slate-950">
-                    Q{nextQuestionIdx + 1} / {questions.length}
+                    {isLoopingExtra
+                      ? `순환 보너스 #${nextQuestionIdx + 1}`
+                      : `Q${nextQuestionIdx + 1} / ${questions.length}`}
                   </span>
                   <span className="rounded-lg bg-white/15 px-2.5 py-0.5 text-xs font-bold">
                     {getUnitTitle(activeQuestion.unitNumber)}
@@ -1327,7 +1352,7 @@ export function TowerDefenseGame({
               {activeQuestion.type === 'multiple_choice' && activeQuestion.choices && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {activeQuestion.choices.map((choice, cIdx) => {
-                    const selected = responses[activeQuestion.id] === cIdx;
+                    const selected = currentQuizValue === cIdx;
                     const isRight = quizOutcome && activeQuestion.answer === cIdx;
                     const isWrongPick = quizOutcome && selected && activeQuestion.answer !== cIdx;
                     return (
@@ -1337,7 +1362,7 @@ export function TowerDefenseGame({
                         disabled={Boolean(quizOutcome)}
                         onClick={() => {
                           gameSound.playSelect();
-                          setResponses((prev) => ({ ...prev, [activeQuestion.id]: cIdx }));
+                          setCurrentQuizValue(cIdx);
                         }}
                         className={`arcade-btn-3d flex min-h-[60px] items-center gap-3 rounded-2xl border-2 border-b-4 px-3.5 py-2.5 text-left text-sm font-semibold ${
                           isRight
@@ -1372,7 +1397,7 @@ export function TowerDefenseGame({
               {activeQuestion.type === 'true_false' && activeQuestion.choices && (
                 <div className="grid grid-cols-2 gap-3">
                   {activeQuestion.choices.map((choice, cIdx) => {
-                    const selected = responses[activeQuestion.id] === cIdx;
+                    const selected = currentQuizValue === cIdx;
                     const isRight = quizOutcome && activeQuestion.answer === cIdx;
                     const isWrongPick = quizOutcome && selected && activeQuestion.answer !== cIdx;
                     return (
@@ -1382,7 +1407,7 @@ export function TowerDefenseGame({
                         disabled={Boolean(quizOutcome)}
                         onClick={() => {
                           gameSound.playSelect();
-                          setResponses((prev) => ({ ...prev, [activeQuestion.id]: cIdx }));
+                          setCurrentQuizValue(cIdx);
                         }}
                         className={`arcade-btn-3d font-arcade rounded-2xl border-2 border-b-4 py-7 text-3xl ${
                           isRight
@@ -1405,12 +1430,10 @@ export function TowerDefenseGame({
                 <input
                   type="text"
                   disabled={Boolean(quizOutcome)}
-                  value={String(responses[activeQuestion.id] ?? '')}
+                  value={String(currentQuizValue ?? '')}
                   onPaste={onBlockedPaste}
                   onDrop={(e) => e.preventDefault()}
-                  onChange={(e) =>
-                    setResponses((prev) => ({ ...prev, [activeQuestion.id]: e.target.value }))
-                  }
+                  onChange={(e) => setCurrentQuizValue(e.target.value)}
                   placeholder="정답을 직접 입력하세요"
                   className="select-text w-full rounded-2xl border-2 border-slate-300 px-4 py-3.5 text-base font-bold focus:border-blue-500 focus:outline-none disabled:bg-slate-50"
                 />
@@ -1420,12 +1443,10 @@ export function TowerDefenseGame({
                 <textarea
                   rows={4}
                   disabled={Boolean(quizOutcome)}
-                  value={String(responses[activeQuestion.id] ?? '')}
+                  value={String(currentQuizValue ?? '')}
                   onPaste={onBlockedPaste}
                   onDrop={(e) => e.preventDefault()}
-                  onChange={(e) =>
-                    setResponses((prev) => ({ ...prev, [activeQuestion.id]: e.target.value }))
-                  }
+                  onChange={(e) => setCurrentQuizValue(e.target.value)}
                   placeholder="배운 과학 원리와 핵심 용어를 넣어 자세히 써 보세요."
                   className="select-text w-full rounded-2xl border-2 border-slate-300 px-4 py-3 text-sm leading-relaxed focus:border-blue-500 focus:outline-none disabled:bg-slate-50"
                 />
@@ -1488,8 +1509,8 @@ export function TowerDefenseGame({
                 <button
                   type="button"
                   disabled={
-                    typeof responses[activeQuestion.id] !== 'number' &&
-                    String(responses[activeQuestion.id] ?? '').trim().length === 0
+                    typeof currentQuizValue !== 'number' &&
+                    String(currentQuizValue ?? '').trim().length === 0
                   }
                   onClick={handleLockQuizAnswer}
                   className="arcade-btn-3d font-arcade w-full rounded-2xl border-b-4 border-blue-800 bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 text-lg text-white shadow-md hover:brightness-110 disabled:opacity-45"
@@ -1506,18 +1527,16 @@ export function TowerDefenseGame({
                     <Shield className="h-5 w-5" />
                     방어 기지로 (코어 {td.cores})
                   </button>
-                  {nextQuestionIdx + 1 < questions.length && (
-                    <button
-                      type="button"
-                      onClick={handleContinueNextQuiz}
-                      className="arcade-btn-3d font-arcade inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-orange-800 bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-base text-white hover:brightness-105"
-                    >
-                      <Flame className="h-5 w-5" />
-                      {quizOutcome.isCorrect
-                        ? `연속 도전! (${td.streak + 1}연속 보너스)`
-                        : '다음 문제 바로 풀기'}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleContinueNextQuiz}
+                    className="arcade-btn-3d font-arcade inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-orange-800 bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-base text-white hover:brightness-105"
+                  >
+                    <Flame className="h-5 w-5" />
+                    {quizOutcome.isCorrect
+                      ? `연속 도전! (${td.streak + 1}연속 보너스)`
+                      : '다음 문제 바로 풀기'}
+                  </button>
                 </div>
               )}
             </div>

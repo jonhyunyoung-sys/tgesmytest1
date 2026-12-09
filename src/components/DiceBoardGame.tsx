@@ -149,6 +149,8 @@ export function DiceBoardGame({
   const [quizOutcome, setQuizOutcome] = useState<QuizBoardRewardResult | null>(null);
   const [itemBagOpen, setItemBagOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [shopNotice, setShopNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [loopDraftAnswer, setLoopDraftAnswer] = useState<string | number | undefined>(undefined);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [precisionPickOpen, setPrecisionPickOpen] = useState<string | null>(null); // item uid
 
@@ -170,9 +172,26 @@ export function DiceBoardGame({
   const ownedLabCount = Object.keys(board.ownedLabs).length;
   const remainingQuestions = Math.max(0, questions.length - nextQuestionIdx);
   const allQuestionsSolved = remainingQuestions === 0;
-  const activeQuestion = questions[nextQuestionIdx] ?? null;
-  const progressRatio = questions.length > 0 ? nextQuestionIdx / questions.length : 0;
+  const isLoopingExtra = questions.length > 0 && nextQuestionIdx >= questions.length;
+  const activeQuestionIdx = questions.length > 0 ? nextQuestionIdx % questions.length : 0;
+  const activeQuestion = questions[activeQuestionIdx] ?? null;
+  const progressRatio = questions.length > 0 ? Math.min(1, nextQuestionIdx / questions.length) : 0;
   const dangerTier = getBoardDangerTier(progressRatio, board.laps);
+
+  const currentQuizValue = isLoopingExtra
+    ? loopDraftAnswer
+    : activeQuestion
+      ? responses[activeQuestion.id]
+      : undefined;
+
+  const setCurrentQuizValue = (val: number | string) => {
+    if (!activeQuestion) return;
+    if (isLoopingExtra) {
+      setLoopDraftAnswer(val);
+    } else {
+      setResponses((prev) => ({ ...prev, [activeQuestion.id]: val }));
+    }
+  };
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -191,15 +210,18 @@ export function DiceBoardGame({
   };
 
   const openQuizModal = () => {
-    if (allQuestionsSolved || isMoving) return;
+    if (questions.length === 0 || isMoving) return;
     setQuizOutcome(null);
+    if (isLoopingExtra) {
+      setLoopDraftAnswer(undefined);
+    }
     quizStartMsRef.current = Date.now();
     setQuizOpen(true);
   };
 
   const handleLockQuizAnswer = () => {
     if (!activeQuestion || quizOutcome) return;
-    const val = responses[activeQuestion.id];
+    const val = currentQuizValue;
     const hasAnswer =
       typeof val === 'number' || (typeof val === 'string' && val.trim().length > 0);
     if (!hasAnswer) return;
@@ -233,19 +255,26 @@ export function DiceBoardGame({
     const nextIdx = nextQuestionIdx + 1;
     setNextQuestionIdx(nextIdx);
     setQuizOutcome(null);
-    if (nextIdx >= questions.length) {
-      setQuizOpen(false);
-      showToast('모든 문제를 완료했습니다! 남은 주사위를 굴린 뒤 [최종 제출]을 눌러주세요!', 'gold');
-    } else {
-      quizStartMsRef.current = Date.now();
+    setLoopDraftAnswer(undefined);
+    quizStartMsRef.current = Date.now();
+    if (nextIdx === questions.length) {
+      showToast(
+        '모든 공식 문제를 1회차 완료했습니다! [최종 제출하기]가 활성화되었으며, 계속 풀며 주사위를 모을 수 있습니다!',
+        'gold'
+      );
     }
   };
 
   const handleReturnToBoardFromQuiz = () => {
     if (quizOutcome) {
-      setNextQuestionIdx((prev) => prev + 1);
+      const nextIdx = nextQuestionIdx + 1;
+      setNextQuestionIdx(nextIdx);
+      if (nextIdx === questions.length) {
+        showToast('모든 공식 문제를 완료했습니다! 주사위를 굴린 뒤 [최종 제출]할 수 있습니다!', 'gold');
+      }
     }
     setQuizOutcome(null);
+    setLoopDraftAnswer(undefined);
     setQuizOpen(false);
   };
 
@@ -457,23 +486,35 @@ export function DiceBoardGame({
 
   const handleBuyShopItem = (itemId: BoardItemId) => {
     const def = BOARD_ITEMS[itemId];
-    if (board.gold < def.shopPrice) {
+    let insufficient = false;
+    setBoard((prev) => {
+      if (prev.gold < def.shopPrice) {
+        insufficient = true;
+        return prev;
+      }
+      return {
+        ...prev,
+        gold: prev.gold - def.shopPrice,
+        inventory: [
+          ...prev.inventory,
+          { uid: `shop-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId },
+        ],
+        eventLogs: [`비밀 상점에서 [${def.name}] 구입! (-${def.shopPrice}G)`, ...prev.eventLogs].slice(
+          0,
+          8
+        ),
+      };
+    });
+    if (insufficient) {
+      setShopNotice({ tone: 'err', text: `골드가 부족합니다! (필요: ${def.shopPrice}G)` });
       showToast(`골드가 부족합니다! (필요: ${def.shopPrice}G)`, 'danger');
       return;
     }
     gameSound.playUpgradeBuy();
-    setBoard((prev) => ({
-      ...prev,
-      gold: prev.gold - def.shopPrice,
-      inventory: [
-        ...prev.inventory,
-        { uid: `shop-${Date.now()}-${Math.floor(Math.random() * 999)}`, itemId },
-      ],
-      eventLogs: [`비밀 상점에서 [${def.name}] 구입! (-${def.shopPrice}G)`, ...prev.eventLogs].slice(
-        0,
-        8
-      ),
-    }));
+    setShopNotice({
+      tone: 'ok',
+      text: `[${def.name}] 구입 완료! 아이템 가방에 추가되었습니다.`,
+    });
     showToast(`[${def.name}] 아이템을 구입했습니다!`, 'gold');
   };
 
@@ -603,7 +644,7 @@ export function DiceBoardGame({
               <span className="hidden text-[11px] text-slate-300 sm:inline">주사위</span>
             </div>
 
-            {/* 4. 핵심 [문제 풀기] 버튼 (또는 모든 문제 풀이 완료 시 [최종 제출]) */}
+            {/* 4. 핵심 [문제 풀기] 버튼 (1회차 이후에도 무한 순환 문제 풀이 + [최종 제출하기]) */}
             {!allQuestionsSolved ? (
               <button
                 type="button"
@@ -617,15 +658,28 @@ export function DiceBoardGame({
                 <span>문제 풀기 ({remainingQuestions})</span>
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={submitting || isMoving}
-                onClick={handleFinishAndSubmit}
-                className="arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-emerald-800 bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm text-white shadow-[0_0_22px_rgba(16,185,129,0.6)] hover:brightness-110 disabled:opacity-50 lg:text-base"
-              >
-                <Send className="h-4 w-4" />
-                <span>{submitting ? '제출 중...' : '최종 제출하기'}</span>
-              </button>
+              <>
+                {questions.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isMoving}
+                    onClick={openQuizModal}
+                    className="arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-amber-700 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-2 text-xs text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.45)] hover:brightness-110 disabled:opacity-50 lg:text-sm"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    <span>추가 문제 ({Math.floor(nextQuestionIdx / questions.length) + 1}회차)</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={submitting || isMoving}
+                  onClick={handleFinishAndSubmit}
+                  className="arcade-btn-3d font-arcade inline-flex items-center gap-1.5 rounded-xl border-b-4 border-emerald-800 bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm text-white shadow-[0_0_22px_rgba(16,185,129,0.6)] hover:brightness-110 disabled:opacity-50 lg:text-base"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{submitting ? '제출 중...' : '최종 제출하기'}</span>
+                </button>
+              </>
             )}
 
             {/* 실시간 순위표 & 음소거 */}
@@ -969,7 +1023,10 @@ export function DiceBoardGame({
                   {landingEvent.openShop && (
                     <button
                       type="button"
-                      onClick={() => setShopOpen(true)}
+                      onClick={() => {
+                        setShopNotice(null);
+                        setShopOpen(true);
+                      }}
                       className="arcade-btn-3d inline-flex shrink-0 items-center gap-1.5 rounded-xl border-b-4 border-cyan-700 bg-cyan-400 px-4 py-2 text-xs font-black text-slate-950 hover:brightness-110"
                     >
                       <ShoppingBag className="h-4 w-4" />
@@ -999,7 +1056,9 @@ export function DiceBoardGame({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-lg bg-amber-400 px-2.5 py-0.5 font-mono text-xs font-black text-slate-950">
-                    Q{nextQuestionIdx + 1} / {questions.length}
+                    {isLoopingExtra
+                      ? `무한 순환 ${Math.floor(nextQuestionIdx / questions.length) + 1}회차 · Q${activeQuestionIdx + 1}/${questions.length}`
+                      : `Q${nextQuestionIdx + 1} / ${questions.length}`}
                   </span>
                   <span className="rounded-lg bg-white/15 px-2.5 py-0.5 text-xs font-bold">
                     {getUnitTitle(activeQuestion.unitNumber)}
@@ -1092,7 +1151,7 @@ export function DiceBoardGame({
               {activeQuestion.type === 'multiple_choice' && activeQuestion.choices && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {activeQuestion.choices.map((choice, cIdx) => {
-                    const selected = responses[activeQuestion.id] === cIdx;
+                    const selected = currentQuizValue === cIdx;
                     const isRight = quizOutcome && activeQuestion.answer === cIdx;
                     const isWrongPick = quizOutcome && selected && activeQuestion.answer !== cIdx;
                     return (
@@ -1102,7 +1161,7 @@ export function DiceBoardGame({
                         disabled={Boolean(quizOutcome)}
                         onClick={() => {
                           gameSound.playSelect();
-                          setResponses((prev) => ({ ...prev, [activeQuestion.id]: cIdx }));
+                          setCurrentQuizValue(cIdx);
                         }}
                         className={`arcade-btn-3d flex min-h-[60px] items-center gap-3 rounded-2xl border-2 border-b-4 px-3.5 py-2.5 text-left text-sm font-semibold transition ${
                           isRight
@@ -1138,7 +1197,7 @@ export function DiceBoardGame({
               {activeQuestion.type === 'true_false' && activeQuestion.choices && (
                 <div className="grid grid-cols-2 gap-3">
                   {activeQuestion.choices.map((choice, cIdx) => {
-                    const selected = responses[activeQuestion.id] === cIdx;
+                    const selected = currentQuizValue === cIdx;
                     const isRight = quizOutcome && activeQuestion.answer === cIdx;
                     const isWrongPick = quizOutcome && selected && activeQuestion.answer !== cIdx;
                     return (
@@ -1148,7 +1207,7 @@ export function DiceBoardGame({
                         disabled={Boolean(quizOutcome)}
                         onClick={() => {
                           gameSound.playSelect();
-                          setResponses((prev) => ({ ...prev, [activeQuestion.id]: cIdx }));
+                          setCurrentQuizValue(cIdx);
                         }}
                         className={`arcade-btn-3d font-arcade rounded-2xl border-2 border-b-4 py-7 text-3xl transition ${
                           isRight
@@ -1172,12 +1231,10 @@ export function DiceBoardGame({
                 <input
                   type="text"
                   disabled={Boolean(quizOutcome)}
-                  value={String(responses[activeQuestion.id] ?? '')}
+                  value={String(currentQuizValue ?? '')}
                   onPaste={onBlockedPaste}
                   onDrop={(e) => e.preventDefault()}
-                  onChange={(e) =>
-                    setResponses((prev) => ({ ...prev, [activeQuestion.id]: e.target.value }))
-                  }
+                  onChange={(e) => setCurrentQuizValue(e.target.value)}
                   placeholder="정답을 직접 입력하세요"
                   className="select-text w-full rounded-2xl border-2 border-slate-300 px-4 py-3.5 text-base font-bold focus:border-blue-500 focus:outline-none disabled:bg-slate-50"
                 />
@@ -1189,12 +1246,10 @@ export function DiceBoardGame({
                   <textarea
                     rows={4}
                     disabled={Boolean(quizOutcome)}
-                    value={String(responses[activeQuestion.id] ?? '')}
+                    value={String(currentQuizValue ?? '')}
                     onPaste={onBlockedPaste}
                     onDrop={(e) => e.preventDefault()}
-                    onChange={(e) =>
-                      setResponses((prev) => ({ ...prev, [activeQuestion.id]: e.target.value }))
-                    }
+                    onChange={(e) => setCurrentQuizValue(e.target.value)}
                     placeholder="배운 과학 원리와 핵심 용어를 넣어 자세히 써 보세요."
                     className="select-text w-full rounded-2xl border-2 border-slate-300 px-4 py-3 text-sm leading-relaxed focus:border-blue-500 focus:outline-none disabled:bg-slate-50"
                   />
@@ -1308,8 +1363,8 @@ export function DiceBoardGame({
                 <button
                   type="button"
                   disabled={
-                    typeof responses[activeQuestion.id] !== 'number' &&
-                    String(responses[activeQuestion.id] ?? '').trim().length === 0
+                    typeof currentQuizValue !== 'number' &&
+                    String(currentQuizValue ?? '').trim().length === 0
                   }
                   onClick={handleLockQuizAnswer}
                   className="arcade-btn-3d font-arcade w-full rounded-2xl border-b-4 border-blue-800 bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 text-lg text-white shadow-md hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
@@ -1326,7 +1381,7 @@ export function DiceBoardGame({
                     <Dices className="h-5 w-5" />
                     말판으로 (주사위 {board.dice}개)
                   </button>
-                  {nextQuestionIdx + 1 < questions.length && (
+                  {questions.length > 0 && (
                     <button
                       type="button"
                       onClick={handleContinueNextQuiz}
@@ -1436,11 +1491,13 @@ export function DiceBoardGame({
       {shopOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
-          onClick={() => setShopOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShopOpen(false);
+          }}
         >
           <div
             className="animate-game-pop w-full max-w-2xl overflow-hidden rounded-3xl border-2 border-amber-400/70 bg-slate-900 text-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
               <div className="flex items-center gap-2">
@@ -1458,6 +1515,18 @@ export function DiceBoardGame({
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {shopNotice && (
+              <div
+                className={`border-b px-5 py-2 text-xs font-bold ${
+                  shopNotice.tone === 'ok'
+                    ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-200'
+                    : 'border-rose-500/40 bg-rose-950/80 text-rose-200'
+                }`}
+              >
+                {shopNotice.text}
+              </div>
+            )}
 
             <div className="grid max-h-[65dvh] grid-cols-1 gap-2.5 overflow-y-auto p-5 sm:grid-cols-2">
               {(
@@ -1508,12 +1577,16 @@ export function DiceBoardGame({
                     </div>
                     <button
                       type="button"
-                      disabled={!canBuy}
-                      onClick={() => handleBuyShopItem(id)}
-                      className="arcade-btn-3d mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border-b-4 border-amber-700 bg-amber-400 py-2 text-xs font-black text-slate-950 hover:brightness-110 disabled:opacity-40"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleBuyShopItem(id);
+                      }}
+                      className={`arcade-btn-3d mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border-b-4 border-amber-700 bg-amber-400 py-2 text-xs font-black text-slate-950 hover:brightness-110 ${
+                        canBuy ? '' : 'opacity-45'
+                      }`}
                     >
                       <img src="images/kenney/coin_gold.png" alt="" className="h-4 w-4 object-contain" />
-                      {def.shopPrice}G 구입
+                      {def.shopPrice}G 구입 {!canBuy && '(골드 부족)'}
                     </button>
                   </div>
                 );

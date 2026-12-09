@@ -5,6 +5,7 @@ import {
   CLASS_PROMOTIONS,
   DUNGEON_BOONS,
   getEffectiveClassName,
+  getEffectiveHeroImage,
   HERO_CLASSES,
   type AwakeningId,
   type DungeonBoonId,
@@ -208,7 +209,15 @@ export function LoadHeroModal({
               <div
                 className={`pixel-sprite-box flex h-16 w-16 shrink-0 items-center justify-center bg-gradient-to-br ${cls.accentGradient} p-1`}
               >
-                <img src={cls.image} alt={cls.name} className="pixel-art h-14 w-auto object-contain" />
+                <img
+                  src={getEffectiveHeroImage(
+                    (foundHero.heroClass as HeroClassId) ?? 'knight',
+                    foundHero.promotionId,
+                    foundHero.awakeningId
+                  )}
+                  alt={cls.name}
+                  className="pixel-art h-14 w-auto object-contain"
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
