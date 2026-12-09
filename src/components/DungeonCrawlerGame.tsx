@@ -143,6 +143,8 @@ interface FloatingNumber {
   tone: 'dmg' | 'crit' | 'heal' | 'gold' | 'debuff' | 'level';
 }
 
+type MainCommandId = 'attack' | 'skill' | 'guard' | 'item' | 'flee' | 'rest';
+
 const RARITY_BORDER: Record<'common' | 'rare' | 'legendary', string> = {
   common: 'border-slate-500/50 bg-slate-800/85',
   rare: 'border-cyan-400/70 bg-cyan-950/35 shadow-[0_0_14px_rgba(34,211,238,0.14)]',
@@ -197,9 +199,8 @@ export function DungeonCrawlerGame({
   const [doorChoices, setDoorChoices] = useState<DungeonDoorOption[] | null>(null);
   const [boonDraft, setBoonDraft] = useState<DungeonBoonDef[] | null>(null);
   const [targetIdx, setTargetIdx] = useState(0);
-  const [inspectedAction, setInspectedAction] = useState<
-    'attack' | 'skill' | 'skill2' | 'guard' | 'bag' | 'overwhelm' | 'flee' | null
-  >(null);
+  const [activeCommandMenu, setActiveCommandMenu] = useState<MainCommandId | null>(null);
+  const [inspectedAction, setInspectedAction] = useState<MainCommandId | null>(null);
 
   // Combat & RPG Visual Juice
   const [heroAnim, setHeroAnim] = useState<'idle' | 'lunge' | 'hit'>('idle');
@@ -291,7 +292,7 @@ export function DungeonCrawlerGame({
         seen.set(entry.itemId, { itemId: entry.itemId, firstUid: entry.uid, count: 1 });
       }
     }
-    return Array.from(seen.values()).slice(0, 3);
+    return Array.from(seen.values()).slice(0, 4);
   }, [dungeon.inventory]);
 
   const scheduleTimeout = (fn: () => void, ms: number) => {
@@ -1334,6 +1335,7 @@ export function DungeonCrawlerGame({
     const { next: leveled, leveledUp } = applyExpAndLevelUp(baseState, expEarned);
     const finalState = applyTurnTick(leveled, cost);
     setDungeon(finalState);
+    setActiveCommandMenu(null);
 
     spawnFloat('hero', `+${goldEarned}G`, 'gold', 240);
     if (autoFilterHeal > 0) spawnFloat('hero', `+${autoFilterHeal} HP`, 'heal', 300);
@@ -1451,6 +1453,105 @@ export function DungeonCrawlerGame({
     showBanner(`방어 태세! 피해 반감 + HP +6 · ⚡+1!`, 'heal');
   };
 
+  // ACTION 1R: Combat Rest (⚡0 -> HP +10 + EN +1 + Debuff -1 turn, no guard damage reduction)
+  const handleCombatRest = () => {
+    if (!inActiveCombat || !monster) return;
+    gameSound.playShieldActivate();
+    triggerSlash('heal');
+    triggerImpactJuice('heal', false);
+
+    const alive = roomMonsters.filter((m) => m.hp > 0);
+    const nextHpHeal = Math.min(dungeon.maxHp, dungeon.hp + 10);
+    const fragileMult = dungeon.debuff?.kind === 'fragile' ? 1.4 : 1;
+    const shieldMult = dungeon.shieldBuffTurns > 0 ? 0.5 : 1;
+    const packCoordMult = alive.length >= 2 ? 0.72 : 1.0;
+
+    let totalCounterDmg = 0;
+    let nextDebuff = dungeon.debuff
+      ? dungeon.debuff.turnsLeft > 1
+        ? { ...dungeon.debuff, turnsLeft: dungeon.debuff.turnsLeft - 1 }
+        : null
+      : null;
+    let poisonedThisTurn = false;
+    for (const surv of alive) {
+      if (surv.stunnedTurns > 0) continue;
+      const enrageMult = surv.trait === 'enrage' && surv.hp <= surv.maxHp * 0.5 ? 1.35 : 1;
+      const overwhelmDefMult = surv.masteryMode === 'conquered_overwhelm' ? 0.65 : 1;
+      const hitDmg = Math.max(
+        2,
+        Math.round(
+          (surv.atk * enrageMult * packCoordMult - dungeon.def) *
+            fragileMult *
+            shieldMult *
+            overwhelmDefMult
+        )
+      );
+      totalCounterDmg += hitDmg;
+      if (surv.trait === 'venom' && Math.random() < 0.25) {
+        nextDebuff = { ...DEBUFF_CATALOG.poison, turnsLeft: 2 };
+        poisonedThisTurn = true;
+      }
+    }
+
+    if (totalCounterDmg > 0) {
+      scheduleTimeout(() => {
+        triggerMonsterAnim('lunge');
+        triggerHeroAnim('hit');
+        triggerImpactJuice('danger');
+        spawnFloat('hero', `-${totalCounterDmg}`, 'dmg');
+      }, 180);
+    }
+
+    setDungeon(
+      applyTurnTick(
+        {
+          ...dungeon,
+          hp: nextHpHeal - totalCounterDmg,
+          energy: dungeon.energy + 1,
+          debuff: nextDebuff,
+          logs: [
+            `[전투 휴식] +10 HP · ⚡+1${dungeon.debuff ? ' · 디버프 -1턴' : ''}! (${
+              totalCounterDmg > 0 ? `반격 HP -${totalCounterDmg}` : '적 기절로 무피해'
+            }${poisonedThisTurn ? ' + 중독' : ''})`,
+            ...dungeon.logs,
+          ],
+        },
+        0
+      )
+    );
+    spawnFloat('hero', '휴식 +10 HP ⚡+1', 'heal');
+    showBanner(
+      totalCounterDmg === 0 ? '안전 휴식 성공! HP +10 · ⚡+1!' : `전투 휴식! HP +10 · ⚡+1 (피격 -${totalCounterDmg})`,
+      'heal'
+    );
+  };
+
+  // ACTION 1F: Field Rest outside combat in non-camp rooms (⚡1, once per room)
+  const handleFieldRest = () => {
+    if (inActiveCombat || currentRoom.kind === 'camp' || currentRoom.fieldRestUsed) return;
+    if (!requireEnergy(1)) return;
+
+    gameSound.playShieldActivate();
+    triggerSlash('heal');
+    const updatedRooms = dungeon.rooms.map((r, idx) =>
+      idx === dungeon.roomIndex ? { ...r, fieldRestUsed: true } : r
+    );
+    const healed = Math.min(dungeon.maxHp, dungeon.hp + 12);
+    setDungeon(
+      applyTurnTick(
+        {
+          ...dungeon,
+          hp: healed,
+          rooms: updatedRooms,
+          logs: ['[간이 휴식] 통로에서 잠시 쉬어 HP +12 회복!', ...dungeon.logs],
+        },
+        1
+      )
+    );
+    spawnFloat('hero', '+12 HP', 'heal');
+    showBanner('간이 휴식 완료! HP +12 회복!', 'heal');
+  };
+
   // ACTION 2: Flee from Combat (⚡1)
   const handleFlee = () => {
     if (!inActiveCombat || !monster) return;
@@ -1472,6 +1573,7 @@ export function DungeonCrawlerGame({
           1
         )
       );
+      setActiveCommandMenu(null);
       showBanner('무사히 도망쳤습니다! 앞으로 나아갈 수 있어요.', 'heal');
     } else {
       gameSound.playCurseHit();
@@ -1633,6 +1735,7 @@ export function DungeonCrawlerGame({
 
       gameSound.playTokenHop(dungeon.roomIndex + 1);
       setTargetIdx(0);
+      setActiveCommandMenu(null);
       const nextRoom = dungeon.rooms[nextRoomIdx];
       if (nextRoom.kind === 'boss') {
         gameSound.playBossIntro();
@@ -1667,6 +1770,7 @@ export function DungeonCrawlerGame({
         dungeon.previousBestFloor > 0 && nextFloor === dungeon.previousBestFloor + 1;
       gameSound.playUnitClear();
       setTargetIdx(0);
+      setActiveCommandMenu(null);
       setDungeon(
         applyTurnTick(
           {
@@ -1701,6 +1805,7 @@ export function DungeonCrawlerGame({
   const handlePickDoor = (door: DungeonDoorOption) => {
     setDoorChoices(null);
     setTargetIdx(0);
+    setActiveCommandMenu(null);
     const nextRoomIdx = dungeon.roomIndex + 1;
     const updatedRooms = dungeon.rooms.map((rm, idx) => (idx === nextRoomIdx ? door.room : rm));
     gameSound.playTokenHop(nextRoomIdx + 1);
@@ -2221,7 +2326,7 @@ export function DungeonCrawlerGame({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex h-dvh w-screen flex-col overflow-hidden bg-slate-950 text-white select-none"
+      className="fixed inset-0 z-30 flex h-dvh w-screen flex-col overflow-hidden bg-slate-950 text-white select-none break-keep"
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* === LAYERED 16-BIT PIXEL BIOME BACKDROP === */}
@@ -2256,10 +2361,10 @@ export function DungeonCrawlerGame({
       )}
 
       {/* === A. LARGE TOP RPG HUD BAR === */}
-      <header className="relative z-20 shrink-0 border-b-2 border-amber-300/20 bg-slate-950/95 px-4 py-2.5 shadow-lg backdrop-blur-md md:px-6 sm:py-3">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3">
+      <header className="relative z-20 shrink-0 border-b-2 border-amber-300/20 bg-slate-950/95 px-3 py-2 shadow-lg backdrop-blur-md md:px-5">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-nowrap items-center justify-between gap-2 overflow-x-auto">
           {/* Left: Larger Pixel Hero Portrait Medallion + Segmented HP & EXP */}
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2.5">
             <div
               onClick={onSecretLogoTap}
               className="relative shrink-0 cursor-pointer"
@@ -2276,11 +2381,11 @@ export function DungeonCrawlerGame({
               </span>
             </div>
 
-            <div className="w-44 sm:w-56">
-              <div className="flex items-center justify-between gap-1 text-xs font-black sm:text-sm">
-                <span className="font-pixel truncate text-white">{effectiveClassTitle}</span>
+            <div className="min-w-[160px] sm:min-w-[205px]">
+              <div className="flex items-center justify-between gap-2 text-xs font-black sm:text-sm">
+                <span className="font-pixel whitespace-nowrap text-white">{effectiveClassTitle}</span>
                 <span
-                  className={`shrink-0 font-mono ${
+                  className={`shrink-0 whitespace-nowrap font-mono ${
                     hpPct <= 30 ? 'animate-pulse text-rose-400' : 'text-rose-200'
                   }`}
                 >
@@ -2304,7 +2409,7 @@ export function DungeonCrawlerGame({
                     style={{ width: `${expPct}%` }}
                   />
                 </div>
-                <span className="font-mono text-[11px] font-bold text-emerald-300">
+                <span className="whitespace-nowrap font-mono text-[11px] font-bold text-emerald-300">
                   EXP {expPct}%
                 </span>
               </div>
@@ -2312,17 +2417,19 @@ export function DungeonCrawlerGame({
           </div>
 
           {/* Center: Connected Dungeon Minimap Path + Floor Badge */}
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="hidden shrink-0 items-center gap-2.5 xl:flex">
             <div className="flex flex-col items-end text-right">
-              <span className="font-mono text-sm font-black text-amber-300 sm:text-base">
+              <span className="whitespace-nowrap font-mono text-sm font-black text-amber-300">
                 B{dungeon.floor}F · {biome.name}
               </span>
-              <span className={`mt-0.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${threatTier.badgeStyle}`}>
+              <span
+                className={`mt-0.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${threatTier.badgeStyle}`}
+              >
                 {threatTier.label}
               </span>
             </div>
 
-            <div className="flex items-center rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2">
+            <div className="flex items-center rounded-2xl border border-white/15 bg-white/5 px-3 py-1.5">
               {dungeon.rooms.map((rm, idx) => {
                 const active = idx === dungeon.roomIndex;
                 const cleared = rm.cleared && idx < dungeon.roomIndex;
@@ -2330,7 +2437,7 @@ export function DungeonCrawlerGame({
                   <div key={idx} className="flex items-center">
                     <div
                       title={`${idx + 1}. ${rm.label}`}
-                      className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
+                      className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
                         active
                           ? 'scale-110 border-amber-300 bg-amber-400/25 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.55)]'
                           : cleared
@@ -2339,17 +2446,17 @@ export function DungeonCrawlerGame({
                       }`}
                     >
                       {cleared ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                        <CheckCircle2 className="h-4 w-4 text-emerald-300" />
                       ) : rm.kind === 'treasure' ? (
-                        <img src="images/dungeon/px_crate_gold.png" alt="" className="pixel-art h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_crate_gold.png" alt="" className="pixel-art h-4 w-4 object-contain" />
                       ) : rm.kind === 'camp' ? (
-                        <img src="images/dungeon/px_rpg_campfire.png" alt="" className="pixel-art h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_rpg_campfire.png" alt="" className="pixel-art h-4 w-4 object-contain" />
                       ) : rm.kind === 'event' ? (
                         <Sparkles className="h-4 w-4 text-fuchsia-300" />
                       ) : rm.kind === 'boss' ? (
-                        <img src="images/dungeon/px_icon_crown.png" alt="" className="pixel-art h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_icon_crown.png" alt="" className="pixel-art h-4 w-4 object-contain" />
                       ) : rm.kind === 'stairs' ? (
-                        <img src="images/dungeon/px_rpg_tower.png" alt="" className="pixel-art h-5 w-5 object-contain" />
+                        <img src="images/dungeon/px_rpg_tower.png" alt="" className="pixel-art h-4 w-4 object-contain" />
                       ) : idx === 2 ? (
                         <Skull className="h-4 w-4 text-rose-300" />
                       ) : (
@@ -2363,7 +2470,7 @@ export function DungeonCrawlerGame({
                     </div>
                     {idx < dungeon.rooms.length - 1 && (
                       <div
-                        className={`h-0.5 w-5 ${
+                        className={`h-0.5 w-4 ${
                           cleared ? 'bg-emerald-400/70' : 'bg-white/15'
                         }`}
                       />
@@ -2375,18 +2482,18 @@ export function DungeonCrawlerGame({
           </div>
 
           {/* Right: Bigger Resources + Quiz CTA + Controls */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <div className="flex items-center gap-1.5 rounded-xl border border-cyan-300/60 bg-cyan-500/20 px-3 py-2 text-sm font-black text-cyan-200">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-cyan-300/60 bg-cyan-500/20 px-2.5 py-1.5 text-sm font-black text-cyan-200">
               <Zap className="h-4 w-4 fill-cyan-300 text-cyan-200" />
-              <span className="font-mono text-base">{dungeon.energy}</span>
+              <span className="font-mono text-sm sm:text-base">{dungeon.energy}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-2 text-sm font-black text-amber-300">
-              <img src="images/dungeon/px_coin_gold.png" alt="골드" className="pixel-art h-5 w-5 object-contain" />
-              <span className="font-mono text-base">{dungeon.gold}G</span>
+            <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-amber-300/50 bg-amber-500/15 px-2.5 py-1.5 text-sm font-black text-amber-300">
+              <img src="images/dungeon/px_coin_gold.png" alt="골드" className="pixel-art h-4 w-4 object-contain sm:h-5 sm:w-5" />
+              <span className="font-mono text-sm sm:text-base">{dungeon.gold}G</span>
             </div>
 
-            <span className="hidden rounded border border-white/15 bg-black/50 px-3 py-2 font-mono text-sm font-black text-sky-200 sm:inline-block">
+            <span className="hidden shrink-0 whitespace-nowrap rounded border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-xs font-black text-sky-200 sm:inline-block">
               {examConfig.totalSets > 1 ? `S${currentSetIndex + 1}/${examConfig.totalSets} · ` : ''}
               {Math.min(nextQuestionIdx, questions.length)}/{questions.length}
               {isLoopingExtra ? ` (+${nextQuestionIdx - questions.length})` : ''}
@@ -2395,13 +2502,13 @@ export function DungeonCrawlerGame({
             <button
               type="button"
               onClick={openQuizModal}
-              className={`arcade-btn-3d font-arcade inline-flex items-center gap-2 rounded border-b-4 border-orange-800 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-4 py-2 text-sm text-white shadow-[0_0_20px_rgba(249,115,22,0.5)] hover:brightness-110 sm:px-5 ${
+              className={`arcade-btn-3d font-arcade inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border-b-4 border-orange-800 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-3 py-1.5 text-xs text-white shadow-[0_0_20px_rgba(249,115,22,0.5)] hover:brightness-110 sm:px-4 sm:py-2 sm:text-sm ${
                 dungeon.energy === 0 ? 'animate-pulse ring-2 ring-amber-200' : ''
               }`}
             >
-              <BookOpen className="h-5 w-5" />
+              <BookOpen className="h-4 w-4 shrink-0" />
               <span>
-                {!allQuestionsSolved ? `문제 풀기 (${remainingQuestions})` : '무한 충전 (순환)'}
+                {!allQuestionsSolved ? `문제 풀기 (${remainingQuestions})` : '무한 충전'}
               </span>
             </button>
             {allQuestionsSolved && (
@@ -2409,10 +2516,10 @@ export function DungeonCrawlerGame({
                 type="button"
                 disabled={submitting}
                 onClick={handleFinishDungeon}
-                className="arcade-btn-3d font-arcade inline-flex items-center gap-2 rounded border-b-4 border-emerald-800 bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm text-white shadow-lg hover:brightness-110 sm:px-5"
+                className="arcade-btn-3d font-arcade inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border-b-4 border-emerald-800 bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1.5 text-xs text-white shadow-lg hover:brightness-110 sm:px-4 sm:py-2 sm:text-sm"
               >
-                <Send className="h-5 w-5" />
-                <span>{submitting ? '제출 중...' : '최종 제출하기'}</span>
+                <Send className="h-4 w-4 shrink-0" />
+                <span>{submitting ? '제출 중' : '최종 제출'}</span>
               </button>
             )}
 
@@ -2433,23 +2540,23 @@ export function DungeonCrawlerGame({
             <button
               type="button"
               onClick={toggleMute}
-              className="rounded-xl border border-white/15 bg-white/10 p-2.5 text-white hover:bg-white/20"
+              className="shrink-0 rounded-xl border border-white/15 bg-white/10 p-2 text-white hover:bg-white/20"
               aria-label="소리 켜기/끄기"
             >
-              {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              {muted ? <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" /> : <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile/Tablet compact floor + room strip */}
-        <div className="mx-auto mt-1.5 flex w-full max-w-[1440px] items-center gap-1.5 lg:hidden">
-          <span className="shrink-0 rounded-lg bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-black text-amber-200">
+        {/* Mobile/Tablet/Laptop (<1280px) compact floor + room strip */}
+        <div className="mx-auto mt-1.5 flex w-full max-w-[1440px] items-center gap-1.5 xl:hidden">
+          <span className="shrink-0 whitespace-nowrap rounded-lg bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-black text-amber-200">
             B{dungeon.floor}F
           </span>
           {dungeon.rooms.map((rm, idx) => (
             <div
               key={idx}
-              className={`flex-1 truncate rounded-lg border px-1.5 py-0.5 text-center text-[10px] font-bold ${
+              className={`flex-1 whitespace-nowrap rounded-lg border px-1.5 py-0.5 text-center text-[10px] font-bold ${
                 idx === dungeon.roomIndex
                   ? 'border-amber-300 bg-amber-400/25 text-amber-100'
                   : rm.cleared && idx < dungeon.roomIndex
@@ -2507,142 +2614,143 @@ export function DungeonCrawlerGame({
           <div className="pixel-floor-tiles pointer-events-none absolute inset-x-0 bottom-0 h-28" />
 
           {/* Top Arena Status Pills & Boss Ribbon */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="relative z-10 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto px-4 pt-2.5">
+            <div className="flex flex-nowrap items-center gap-1.5 text-xs">
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-black ${
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-black ${
                   isFever
                     ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow'
                     : 'bg-amber-400/20 text-amber-200'
                 }`}
               >
                 <Flame className="h-3.5 w-3.5" />
-                연속 정답 {dungeon.streak}회{isFever ? ' (피버!)' : ''}
+                연속 {dungeon.streak}회{isFever ? ' 피버' : ''}
               </span>
 
               {dungeon.shieldBuffTurns > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/50 bg-sky-500/25 px-2.5 py-1 font-bold text-sky-100">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-sky-400/50 bg-sky-500/25 px-2.5 py-0.5 font-bold text-sky-100">
                   <Shield className="h-3.5 w-3.5 text-sky-300" />
-                  단열 방어막 ({dungeon.shieldBuffTurns}턴)
+                  방어막 {dungeon.shieldBuffTurns}턴
                 </span>
               )}
 
               {dungeon.atkBuffTurns > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/50 bg-orange-500/25 px-2.5 py-1 font-bold text-orange-100">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-orange-400/50 bg-orange-500/25 px-2.5 py-0.5 font-bold text-orange-100">
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  공격 강화 ({dungeon.atkBuffTurns}턴)
+                  공업 {dungeon.atkBuffTurns}턴
                 </span>
               )}
 
               {dungeon.boons.length > 0 && (
                 <span
                   title={dungeon.boons.map((id) => DUNGEON_BOONS[id].name).join(', ')}
-                  className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/50 bg-fuchsia-500/20 px-2.5 py-1 font-bold text-fuchsia-200"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-fuchsia-400/50 bg-fuchsia-500/20 px-2.5 py-0.5 font-bold text-fuchsia-200"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
-                  축복 {dungeon.boons.length}개
+                  축복 {dungeon.boons.length}
                 </span>
               )}
 
               {dungeon.previousBestFloor > 0 && dungeon.floor <= dungeon.previousBestFloor ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/60 bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300/60 bg-emerald-500/20 px-2.5 py-0.5 font-bold text-emerald-200">
                   <Crown className="h-3.5 w-3.5 text-amber-300" />
-                  정복 구역 (B1F~B{dungeon.previousBestFloor}F) · 압도 가능
+                  정복 B1F~B{dungeon.previousBestFloor}F
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-bold text-cyan-200">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-0.5 font-bold text-cyan-200">
                   <Swords className="h-3.5 w-3.5 text-cyan-300" />
                   {difficultyScale.label}
-                  {difficultyScale.scalingFactor > 1.05 ? ` (×${difficultyScale.scalingFactor})` : ''}
+                  {difficultyScale.scalingFactor > 1.05 ? ` ×${difficultyScale.scalingFactor}` : ''}
                 </span>
               )}
 
               {dungeon.debuff && (
                 <span
                   title={dungeon.debuff.description}
-                  className="inline-flex animate-pulse items-center gap-1 rounded-full bg-purple-600/85 px-2.5 py-1 font-black text-white shadow"
+                  className="inline-flex shrink-0 animate-pulse items-center gap-1 whitespace-nowrap rounded-full bg-purple-600/85 px-2.5 py-0.5 font-black text-white shadow"
                 >
                   <Skull className="h-3.5 w-3.5" />
-                  {dungeon.debuff.name} ({dungeon.debuff.turnsLeft}턴) ·{' '}
-                  <span className="hidden text-[10px] font-medium opacity-90 sm:inline">
-                    {dungeon.debuff.description}
-                  </span>
+                  {dungeon.debuff.name} {dungeon.debuff.turnsLeft}턴
                 </span>
               )}
             </div>
 
             {isBossCombat && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/70 bg-gradient-to-r from-rose-600 to-amber-500 px-3.5 py-1 font-arcade text-xs text-white shadow-lg">
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-300/70 bg-gradient-to-r from-rose-600 to-amber-500 px-3 py-0.5 font-arcade text-xs text-white shadow-lg">
                 <Crown className="h-3.5 w-3.5" />
-                BOSS ENCOUNTER · B{dungeon.floor}F
+                BOSS · B{dungeon.floor}F
               </span>
             )}
 
-            <span className="hidden rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[11px] font-bold text-slate-300 sm:inline-block">
+            <span className="hidden shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-black/45 px-2.5 py-0.5 text-[11px] font-bold text-slate-300 md:inline-block">
               {getDifficultyLabel(currentDifficulty)} · {biome.unitLabel}
             </span>
           </div>
 
           {/* RPG Maker Top Help / Battle Message Bar */}
-          <div className="relative z-10 mx-4 mt-2">
-            <div className="rm-window-dark flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="font-pixel shrink-0 bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
-                  {inActiveCombat
-                    ? inspectedAction === 'attack'
-                      ? '공격'
-                      : inspectedAction === 'skill'
-                        ? cls.skillName
-                        : inspectedAction === 'skill2'
-                          ? cls.secondarySkill.name
-                          : inspectedAction === 'guard'
-                            ? '방어 태세'
-                            : inspectedAction === 'bag'
-                              ? '아이템'
-                              : inspectedAction === 'overwhelm'
-                                ? '압도 돌파'
-                                : inspectedAction === 'flee'
-                                  ? '도망치기'
-                                  : '전투 지휘'
-                    : currentRoom.label}
-                </span>
-                <p className="font-pixel truncate font-bold text-slate-100">
-                  {inActiveCombat
-                    ? inspectedAction === 'attack'
-                      ? `적 1체에게 약 ${combatPreview.normalMinDmg} (치명타 ${combatPreview.normalCritDmg}) 피해를 입힙니다.`
-                      : inspectedAction === 'skill'
-                        ? cls.skillDesc
-                        : inspectedAction === 'skill2'
-                          ? `${cls.secondarySkill.desc} (예상 ~${combatPreview.secondarySkillDmg}${
-                              combatPreview.secondarySkillHeal > 0
-                                ? ` · 회복 +${combatPreview.secondarySkillHeal}`
-                                : ''
-                            })`
-                          : inspectedAction === 'guard'
-                            ? '⚡0 · 2턴 단열 방어막(피해 50% 감소) + 즉시 HP +6 · ⚡+1 충전!'
-                            : inspectedAction === 'bag'
-                              ? '포션·해독제·폭탄·전투/영구 강화 유물을 사용합니다.'
-                              : inspectedAction === 'overwhelm'
-                                ? `기존 정복 구역의 적(${combatPreview.aliveEnemyCount}체)을 ⚡1로 즉시 격파합니다!`
-                                : inspectedAction === 'flee'
-                                  ? '78% 확률로 전투에서 벗어나 다음 방으로 진행합니다.'
-                                  : `▶ ${monster?.name}이(가) 나타났다! (예상 반격 ~${combatPreview.expectedCounterDmg})`
-                    : dungeon.logs[0]}
-                </p>
+          {(() => {
+            const focusedCmd = inspectedAction ?? activeCommandMenu;
+            const helpTag = inActiveCombat
+              ? focusedCmd === 'attack'
+                ? '일반공격'
+                : focusedCmd === 'skill'
+                  ? '스킬'
+                  : focusedCmd === 'guard'
+                    ? '방어'
+                    : focusedCmd === 'item'
+                      ? '아이템'
+                      : focusedCmd === 'flee'
+                        ? '도망'
+                        : focusedCmd === 'rest'
+                          ? '휴식'
+                          : '전투 지휘'
+              : currentRoom.label;
+            const helpText = inActiveCombat
+              ? focusedCmd === 'attack'
+                ? `일반공격(⚡1) 또는 정복 구역 압도돌파! 대상 [${monster?.name}] 예상 피해 ${combatPreview.normalMinDmg}~${combatPreview.normalCritDmg}`
+                : focusedCmd === 'skill'
+                  ? `고유 스킬 [${cls.skillName}](⚡${cls.skillCost}) · 보조 스킬 [${cls.secondarySkill.name}](⚡${cls.secondarySkill.cost}) 중 선택하세요!`
+                  : focusedCmd === 'guard'
+                    ? '단열 방어(⚡0): 2턴간 적 피해 50% 감소 + 즉시 HP +6 · ⚡+1 충전!'
+                    : focusedCmd === 'item'
+                      ? '포션·폭탄 등 소비 아이템 사용 또는 무기·방어구 장비 창을 엽니다.'
+                      : focusedCmd === 'flee'
+                        ? '전투에서 78% 확률로 벗어나 다음 방으로 이동합니다. (⚡1)'
+                        : focusedCmd === 'rest'
+                          ? '전투 휴식(⚡0): HP +10 · ⚡+1 · 디버프 1턴 감소 (방어막 없음 · 적 기절 시 유리!)'
+                          : `▶ ${monster?.name}이(가) 나타났다! (예상 반격 ~${combatPreview.expectedCounterDmg}) 아래 6가지 명령 중 선택하세요.`
+              : focusedCmd === 'rest'
+                ? currentRoom.kind === 'camp'
+                  ? '캠프파이어 휴식(HP +28 · 정화) 또는 상점 이용이 가능합니다.'
+                  : '통로 간이 휴식(HP +12 · 방당 1회) 및 문제 풀이 충전이 가능합니다.'
+                : dungeon.logs[0];
+
+            return (
+              <div className="relative z-10 mx-4 mt-2">
+                <div className="rm-window-dark flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="font-pixel shrink-0 whitespace-nowrap bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                      {helpTag}
+                    </span>
+                    <p className="font-pixel break-keep leading-snug font-bold text-slate-100">
+                      {helpText}
+                    </p>
+                  </div>
+                  {inActiveCombat && combatPreview.aliveEnemyCount >= 2 && (
+                    <span className="font-pixel shrink-0 whitespace-nowrap bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                      {cls.id === 'mage'
+                        ? '⚡ 전체 광역+기절'
+                        : cls.id === 'knight'
+                          ? `💥 충격파 ${combatPreview.skillSplashDmg}`
+                          : cls.id === 'ranger'
+                            ? '🎯 처치 시 연쇄'
+                            : '💚 생존 치유'}
+                    </span>
+                  )}
+                </div>
               </div>
-              {inActiveCombat && combatPreview.aliveEnemyCount >= 2 && (
-                <span className="font-pixel shrink-0 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-200">
-                  {cls.id === 'mage'
-                    ? '⚡ 전체 광역+기절'
-                    : cls.id === 'knight'
-                      ? `💥 충격파 ${combatPreview.skillSplashDmg}`
-                      : cls.id === 'ranger'
-                        ? '🎯 처치 시 연쇄'
-                        : '💚 생존 치유'}
-                </span>
-              )}
-            </div>
-          </div>
+            );
+          })()}
 
           {/* === ARENA DUEL / ROOM STAGE === */}
           <div className="relative z-10 grid flex-1 grid-cols-12 items-center gap-2 px-4 py-2 sm:px-8">
@@ -2719,7 +2827,7 @@ export function DungeonCrawlerGame({
               <div className="-mt-1 h-3 w-28 bg-black/80 sm:w-36" />
 
               {/* Underfoot Hero Stat Plate */}
-              <div className="pixel-panel mt-1.5 flex items-center gap-2 border border-white/25 bg-slate-950/95 px-3 py-1 font-mono text-xs font-black">
+              <div className="pixel-panel mt-1.5 flex items-center gap-2 whitespace-nowrap border border-white/25 bg-slate-950/95 px-3 py-1 font-mono text-xs font-black">
                 <span className="inline-flex items-center gap-1 text-amber-300">
                   <img src="images/dungeon/px_rpg_sword.png" alt="" className="pixel-art h-3.5 w-3.5 object-contain" />
                   ATK {dungeon.atk}
@@ -2742,13 +2850,13 @@ export function DungeonCrawlerGame({
                   setBagTab('equip');
                   setBagOpen(true);
                 }}
-                className="mt-1 flex max-w-xs items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/85 px-2.5 py-0.5 text-[10px] font-bold text-slate-200 transition hover:border-amber-300"
+                className="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-slate-950/85 px-2.5 py-0.5 text-[10px] font-bold text-slate-200 transition hover:border-amber-300"
               >
-                <span className="truncate text-amber-300">
+                <span className="whitespace-nowrap text-amber-300">
                   ⚔️ {dungeon.equippedWeapon ? DUNGEON_ITEMS[dungeon.equippedWeapon].name : '무기 없음'}
                 </span>
                 <span className="text-slate-600">·</span>
-                <span className="truncate text-cyan-300">
+                <span className="whitespace-nowrap text-cyan-300">
                   🛡️ {dungeon.equippedArmor ? DUNGEON_ITEMS[dungeon.equippedArmor].name : '방어구 없음'}
                 </span>
               </button>
@@ -2867,7 +2975,7 @@ export function DungeonCrawlerGame({
                           >
                             <img src={m.image} alt={m.name} className="pixel-art h-full w-full object-cover" />
                           </div>
-                          <p className="font-pixel mt-1.5 w-full truncate text-xs text-white sm:text-sm">
+                          <p className="font-pixel mt-1.5 w-full break-keep text-xs leading-tight text-white sm:text-sm">
                             {m.name}
                           </p>
                           <div className="pixel-hp-track mt-1 h-2.5 w-full">
@@ -2876,7 +2984,7 @@ export function DungeonCrawlerGame({
                               style={{ width: `${mHpPct}%` }}
                             />
                           </div>
-                          <div className="mt-1 flex w-full items-center justify-between font-mono text-[10px] font-bold text-rose-200">
+                          <div className="mt-1 flex w-full items-center justify-between whitespace-nowrap font-mono text-[10px] font-bold text-rose-200">
                             <span>
                               {m.hp}/{m.maxHp}
                             </span>
@@ -2888,7 +2996,7 @@ export function DungeonCrawlerGame({
                   </div>
                 </div>
               ) : inActiveCombat && monster ? (
-                <div className="flex w-full max-w-[300px] flex-col items-center">
+                <div className="flex w-full max-w-[340px] flex-col items-center">
                   {/* Live Enemy Intent Badge */}
                   <div className="mb-1.5 flex flex-wrap items-center justify-center gap-1">
                     {monster.stunnedTurns > 0 ? (
@@ -2972,10 +3080,10 @@ export function DungeonCrawlerGame({
                   {/* Monster Name + Pixel RPG HP Bar */}
                   <div className="pixel-panel mt-1.5 w-full border border-white/25 bg-slate-950/90 px-3 py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-pixel truncate text-sm text-white sm:text-base">
+                      <h3 className="font-pixel break-keep text-sm leading-tight text-white sm:text-base">
                         {monster.name}
                       </h3>
-                      <span className="shrink-0 font-mono text-[11px] font-black text-amber-300">
+                      <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-black text-amber-300">
                         ATK {monster.atk}
                       </span>
                     </div>
@@ -2987,12 +3095,12 @@ export function DungeonCrawlerGame({
                         }}
                       />
                     </div>
-                    <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] font-bold text-rose-200">
+                    <div className="mt-0.5 flex items-center justify-between gap-2 whitespace-nowrap font-mono text-[10px] font-bold text-rose-200">
                       <span>
                         HP {monster.hp}/{monster.maxHp}
                       </span>
                       <span className="text-slate-400">
-                        보상 +{monster.goldReward}G · +{monster.expReward}EXP
+                        +{monster.goldReward}G · +{monster.expReward}EXP
                       </span>
                     </div>
                   </div>
@@ -3120,202 +3228,569 @@ export function DungeonCrawlerGame({
           </div>
         </section>
 
-        {/* === C. CLASSIC RPG MAKER (알만툴) 3-WINDOW COMMAND DOCK === */}
+        {/* === C. CLASSIC RPG MAKER (알만툴) 6-COMMAND 2-STAGE DOCK === */}
         <section className="grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-12">
-          {/* LEFT (5 cols): RPG Maker 2x3 Command Window */}
-          <div className="rm-window flex flex-col justify-between gap-2 p-2.5 md:col-span-5">
-            {inActiveCombat ? (
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {/* CMD 1: Attack */}
-                <button
-                  type="button"
-                  data-active={inspectedAction === 'attack'}
-                  onMouseEnter={() => setInspectedAction('attack')}
-                  onMouseLeave={() => setInspectedAction(null)}
-                  onClick={() => handleCombatAttack(false)}
-                  className="rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left"
-                >
-                  <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                  <img
-                    src="images/dungeon/skill_normal_attack.png?v=px2"
-                    alt="공격"
-                    className="pixel-art h-8 w-8 shrink-0 border border-white/30 bg-slate-950 object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-pixel text-xs font-black text-white">공격</span>
-                      <span className="font-mono text-[10px] font-black text-cyan-300">⚡1</span>
-                    </div>
-                    <p className="truncate font-mono text-[10px] font-bold text-amber-200">
-                      ~{combatPreview.normalMinDmg}
-                    </p>
-                  </div>
-                </button>
+          {/* LEFT (4 cols): Strictly 6 Top-Level RPG Maker Commands */}
+          <div className="rm-window flex flex-col justify-between gap-1.5 p-2.5 md:col-span-4">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-2">
+              {(
+                [
+                  {
+                    id: 'attack' as MainCommandId,
+                    label: '일반공격',
+                    icon: 'images/dungeon/skill_normal_attack.png?v=px2',
+                    color: 'text-white',
+                  },
+                  {
+                    id: 'skill' as MainCommandId,
+                    label: '스킬',
+                    icon: cls.skillIcon,
+                    color: 'text-amber-200',
+                  },
+                  {
+                    id: 'guard' as MainCommandId,
+                    label: '방어',
+                    icon: 'images/dungeon/px_icon_shield.png',
+                    color: 'text-sky-200',
+                  },
+                  {
+                    id: 'item' as MainCommandId,
+                    label: '아이템',
+                    icon: 'images/dungeon/px_icon_flask.png',
+                    color: 'text-cyan-200',
+                    badge: dungeon.inventory.length,
+                  },
+                  {
+                    id: 'flee' as MainCommandId,
+                    label: '도망',
+                    icon: 'images/dungeon/px_rpg_flag.png',
+                    color: 'text-slate-200',
+                  },
+                  {
+                    id: 'rest' as MainCommandId,
+                    label: '휴식',
+                    icon: 'images/dungeon/px_rpg_campfire.png',
+                    color: 'text-emerald-200',
+                  },
+                ]
+              ).map((cmd) => {
+                const isActive = activeCommandMenu === cmd.id;
+                return (
+                  <button
+                    key={cmd.id}
+                    type="button"
+                    data-active={isActive}
+                    onMouseEnter={() => setInspectedAction(cmd.id)}
+                    onMouseLeave={() => setInspectedAction(null)}
+                    onClick={() => {
+                      gameSound.playSelect();
+                      setActiveCommandMenu((prev) => (prev === cmd.id ? null : cmd.id));
+                    }}
+                    className="rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left"
+                  >
+                    <span
+                      className={`rm-cursor text-xs ${
+                        isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      ▶
+                    </span>
+                    <img
+                      src={cmd.icon}
+                      alt={cmd.label}
+                      className="pixel-art h-7 w-7 shrink-0 border border-white/25 bg-slate-950 p-0.5 object-contain"
+                    />
+                    <span className={`font-pixel whitespace-nowrap text-xs font-black sm:text-sm ${cmd.color}`}>
+                      {cmd.label}
+                    </span>
+                    {cmd.badge !== undefined && (
+                      <span className="ml-auto shrink-0 rounded bg-cyan-500/25 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-200">
+                        {cmd.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-                {/* CMD 2: Primary Skill */}
+            {dungeon.energy === 0 && (
+              <button
+                type="button"
+                onClick={openQuizModal}
+                className="animate-pulse whitespace-nowrap border border-amber-300 bg-amber-400/20 px-2 py-1.5 text-center text-[11px] font-black text-amber-200 hover:bg-amber-400/30"
+              >
+                ⚡ 에너지 부족! [문제 풀기]로 즉시 충전하기
+              </button>
+            )}
+          </div>
+
+          {/* CENTER (5 cols): Contextual Sub-Command Drawer (Revealed by Clicking 6 Main Commands) */}
+          <div className="rm-window-dark flex flex-col justify-between gap-2 p-2.5 md:col-span-5">
+            <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-1.5">
+              <span className="font-pixel whitespace-nowrap text-xs font-black text-amber-300">
+                {activeCommandMenu === 'attack'
+                  ? '▶ 일반공격 명령'
+                  : activeCommandMenu === 'skill'
+                    ? `▶ ${cls.name} 스킬 선택`
+                    : activeCommandMenu === 'guard'
+                      ? '▶ 방어 · 수비 태세'
+                      : activeCommandMenu === 'item'
+                        ? `▶ 아이템 · 장비 (${dungeon.inventory.length}개)`
+                        : activeCommandMenu === 'flee'
+                          ? inActiveCombat
+                            ? '▶ 전투 이탈 · 도망'
+                            : '▶ 다음 구역 이동'
+                          : activeCommandMenu === 'rest'
+                            ? '▶ 휴식 · 재정비'
+                            : inActiveCombat
+                              ? `▶ 전투 지휘 · ${monster?.name}`
+                              : `▶ ${currentRoom.label} 행동`}
+              </span>
+              {activeCommandMenu !== null ? (
                 <button
                   type="button"
-                  data-active={inspectedAction === 'skill'}
-                  onMouseEnter={() => setInspectedAction('skill')}
-                  onMouseLeave={() => setInspectedAction(null)}
-                  onClick={() => handleCombatAttack(true)}
-                  className={`rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left ${
-                    dungeon.energy < cls.skillCost ? 'opacity-65' : ''
-                  }`}
+                  onClick={() => setActiveCommandMenu(null)}
+                  className="shrink-0 whitespace-nowrap rounded border border-white/25 bg-white/10 px-2 py-0.5 text-[10px] font-black text-slate-200 hover:bg-white/20"
                 >
-                  <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                  <img
-                    src={cls.skillIcon}
-                    alt={cls.skillName}
-                    className="pixel-art h-8 w-8 shrink-0 border border-amber-300/70 bg-slate-950 object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-pixel truncate text-xs font-black text-amber-200">
+                  ◀ 닫기
+                </button>
+              ) : (
+                <span className="whitespace-nowrap font-mono text-[10px] font-bold text-slate-400">
+                  {inActiveCombat ? `예상 반격 ~${combatPreview.expectedCounterDmg}` : `B${dungeon.floor}F`}
+                </span>
+              )}
+            </div>
+
+            {activeCommandMenu === 'attack' ? (
+              <div className="flex flex-1 flex-col justify-between gap-2">
+                {inActiveCombat ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCombatAttack(false)}
+                        className="rm-cmd-btn flex items-center justify-between gap-2 border-amber-300/60 bg-slate-900/75 px-3 py-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-pixel break-keep text-xs font-black text-white">
+                            일반 공격 실행
+                          </p>
+                          <p className="mt-0.5 break-keep text-[11px] font-bold text-amber-200">
+                            {monster?.name} · 피해 {combatPreview.normalMinDmg}~{combatPreview.normalCritDmg}
+                          </p>
+                        </div>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-300">
+                          ⚡1
+                        </span>
+                      </button>
+
+                      {combatPreview.canOverwhelmSkip && (
+                        <button
+                          type="button"
+                          onClick={handleOverwhelmCrush}
+                          className="rm-cmd-btn flex items-center justify-between gap-2 border-emerald-300/70 bg-emerald-950/55 px-3 py-2 text-left"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-pixel break-keep text-xs font-black text-emerald-200">
+                              압도 돌파
+                            </p>
+                            <p className="mt-0.5 break-keep text-[11px] font-bold text-emerald-100">
+                              정복 구역 적 {combatPreview.aliveEnemyCount}체 즉시 격파
+                            </p>
+                          </div>
+                          <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-emerald-300">
+                            ⚡1
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {aliveMonsters.length >= 2 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="whitespace-nowrap text-[10px] font-black text-slate-300">
+                          🎯 공격 대상:
+                        </span>
+                        {roomMonsters.map((m, i) => {
+                          if (m.hp <= 0) return null;
+                          const selected = i === activeTargetIdx;
+                          return (
+                            <button
+                              key={`${m.name}-${i}`}
+                              type="button"
+                              onClick={() => setTargetIdx(i)}
+                              className={`whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-black transition ${
+                                selected
+                                  ? 'border-amber-300 bg-amber-400 text-slate-950'
+                                  : 'border-white/20 bg-white/10 text-slate-200 hover:border-amber-300/60'
+                              }`}
+                            >
+                              {m.name} ({m.hp})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-between gap-2">
+                    <p className="break-keep text-xs font-bold text-slate-300">
+                      현재 전투 중인 몬스터가 없습니다. 탐험을 계속하세요!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={
+                        currentRoom.kind === 'treasure' && !currentRoom.chestOpened
+                          ? handleOpenChest
+                          : handleMoveForward
+                      }
+                      className="rm-cmd-btn flex items-center justify-between gap-2 border-cyan-300/60 bg-indigo-950/60 px-3 py-2 text-left"
+                    >
+                      <span className="font-pixel text-xs font-black text-white">
+                        {currentRoom.kind === 'treasure' && !currentRoom.chestOpened
+                          ? '▶ 황금 보물상자 열기'
+                          : dungeon.roomIndex === dungeon.rooms.length - 1
+                            ? `▶ 지하 ${dungeon.floor + 1}층 하강`
+                            : '▶ 다음 방으로 전진'}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">
+                        ⚡1
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : activeCommandMenu === 'skill' ? (
+              <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={!inActiveCombat}
+                  onClick={() => handleCombatAttack(true)}
+                  className="rm-cmd-btn flex flex-col justify-between border-amber-300/60 bg-slate-900/75 px-3 py-2 text-left disabled:opacity-50"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={cls.skillIcon}
+                        alt={cls.skillName}
+                        className="pixel-art h-8 w-8 shrink-0 border border-amber-300/70 bg-slate-950 object-cover"
+                      />
+                      <span className="font-pixel break-keep text-xs font-black text-amber-200">
                         {cls.skillName}
                       </span>
-                      <span className="ml-1 shrink-0 font-mono text-[10px] font-black text-amber-300">
-                        ⚡{cls.skillCost}
-                      </span>
                     </div>
-                    <p className="truncate font-mono text-[10px] font-bold text-slate-200">
-                      {combatPreview.skillHeal > 0 ? `+${combatPreview.skillHeal}HP` : `~${combatPreview.skillDmg}`}
-                    </p>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-amber-300">
+                      ⚡{cls.skillCost}
+                    </span>
                   </div>
+                  <p className="mt-1 break-keep text-[11px] font-bold text-slate-200">
+                    {cls.skillTag} ·{' '}
+                    {combatPreview.skillHeal > 0
+                      ? `HP +${combatPreview.skillHeal} 회복`
+                      : `예상 ~${combatPreview.skillDmg}`}
+                  </p>
                 </button>
 
-                {/* CMD 3: Secondary Tactical Skill */}
                 <button
                   type="button"
-                  data-active={inspectedAction === 'skill2'}
-                  onMouseEnter={() => setInspectedAction('skill2')}
-                  onMouseLeave={() => setInspectedAction(null)}
+                  disabled={!inActiveCombat}
                   onClick={handleSecondarySkill}
-                  className={`rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left ${
-                    dungeon.energy < cls.secondarySkill.cost ? 'opacity-65' : ''
-                  }`}
+                  className="rm-cmd-btn flex flex-col justify-between border-fuchsia-300/60 bg-slate-900/75 px-3 py-2 text-left disabled:opacity-50"
                 >
-                  <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                  <img
-                    src={cls.secondarySkill.icon}
-                    alt={cls.secondarySkill.name}
-                    className="pixel-art h-8 w-8 shrink-0 border border-fuchsia-300/70 bg-slate-950 p-0.5 object-contain"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-pixel truncate text-xs font-black text-fuchsia-200">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={cls.secondarySkill.icon}
+                        alt={cls.secondarySkill.name}
+                        className="pixel-art h-8 w-8 shrink-0 border border-fuchsia-300/70 bg-slate-950 p-0.5 object-contain"
+                      />
+                      <span className="font-pixel break-keep text-xs font-black text-fuchsia-200">
                         {cls.secondarySkill.name}
                       </span>
-                      <span className="ml-1 shrink-0 font-mono text-[10px] font-black text-fuchsia-300">
-                        ⚡{cls.secondarySkill.cost}
-                      </span>
                     </div>
-                    <p className="truncate font-mono text-[10px] font-bold text-slate-200">
-                      ~{combatPreview.secondarySkillDmg}
-                    </p>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-fuchsia-300">
+                      ⚡{cls.secondarySkill.cost}
+                    </span>
                   </div>
+                  <p className="mt-1 break-keep text-[11px] font-bold text-slate-200">
+                    {cls.secondarySkill.tag} · ~{combatPreview.secondarySkillDmg}
+                    {combatPreview.secondarySkillHeal > 0 ? ` · +${combatPreview.secondarySkillHeal}HP` : ''}
+                  </p>
                 </button>
-
-                {/* CMD 4: Guard Stance (⚡0) */}
-                <button
-                  type="button"
-                  data-active={inspectedAction === 'guard'}
-                  onMouseEnter={() => setInspectedAction('guard')}
-                  onMouseLeave={() => setInspectedAction(null)}
-                  onClick={handleGuard}
-                  className="rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left"
-                >
-                  <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                  <img
-                    src="images/dungeon/px_icon_shield.png"
-                    alt="방어"
-                    className="pixel-art h-8 w-8 shrink-0 border border-sky-300/70 bg-slate-950 p-0.5 object-contain"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-pixel text-xs font-black text-sky-200">방어</span>
-                      <span className="font-mono text-[10px] font-black text-emerald-300">⚡0</span>
-                    </div>
-                    <p className="truncate font-mono text-[10px] font-bold text-sky-100">
-                      반감 +6HP ⚡+1
-                    </p>
-                  </div>
-                </button>
-
-                {/* CMD 5: Item Bag */}
-                <button
-                  type="button"
-                  data-active={inspectedAction === 'bag'}
-                  onMouseEnter={() => setInspectedAction('bag')}
-                  onMouseLeave={() => setInspectedAction(null)}
-                  onClick={() => setBagOpen(true)}
-                  className="rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left"
-                >
-                  <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                  <img
-                    src="images/dungeon/px_icon_flask.png"
-                    alt="아이템"
-                    className="pixel-art h-8 w-8 shrink-0 border border-cyan-300/70 bg-slate-950 p-0.5 object-contain"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-pixel text-xs font-black text-cyan-200">장비·가방</span>
-                      <span className="font-mono text-[10px] font-black text-cyan-300">
-                        {dungeon.inventory.length}
-                      </span>
-                    </div>
-                    <p className="truncate font-mono text-[10px] text-slate-300">가방 열기</p>
-                  </div>
-                </button>
-
-                {/* CMD 6: Overwhelm or Flee */}
-                {combatPreview.canOverwhelmSkip ? (
+              </div>
+            ) : activeCommandMenu === 'guard' ? (
+              <div className="flex flex-1 flex-col justify-between gap-2">
+                {inActiveCombat ? (
                   <button
                     type="button"
-                    data-active={inspectedAction === 'overwhelm'}
-                    onMouseEnter={() => setInspectedAction('overwhelm')}
-                    onMouseLeave={() => setInspectedAction(null)}
-                    onClick={handleOverwhelmCrush}
-                    className="rm-cmd-btn group flex items-center gap-2 border-emerald-300/60 bg-emerald-950/50 px-2.5 py-2 text-left"
+                    onClick={handleGuard}
+                    className="rm-cmd-btn flex items-center justify-between gap-3 border-sky-300/70 bg-sky-950/45 px-3.5 py-2.5 text-left"
                   >
-                    <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                    <img
-                      src="images/dungeon/skill_overwhelm.png?v=px2"
-                      alt="압도"
-                      className="pixel-art h-8 w-8 shrink-0 border border-emerald-300 bg-slate-950 object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-pixel text-xs font-black text-emerald-200">압도돌파</span>
-                        <span className="font-mono text-[10px] font-black text-emerald-300">⚡1</span>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src="images/dungeon/px_icon_shield.png"
+                        alt="방어"
+                        className="pixel-art h-9 w-9 shrink-0 border border-sky-300/70 bg-slate-950 p-1 object-contain"
+                      />
+                      <div>
+                        <p className="font-pixel text-xs font-black text-sky-200">단열 방어 태세</p>
+                        <p className="mt-0.5 break-keep text-[11px] font-bold text-slate-200">
+                          2턴 적 피해 50% 경감 · 즉시 HP +6 · ⚡+1 충전!
+                        </p>
                       </div>
-                      <p className="truncate font-mono text-[10px] text-emerald-100">즉시 격파</p>
                     </div>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-emerald-300">
+                      ⚡0
+                    </span>
+                  </button>
+                ) : (
+                  <p className="break-keep text-xs font-bold text-slate-300">
+                    현재 DEF {dungeon.def} · 단열 방어막 {dungeon.shieldBuffTurns}턴 활성 중입니다.
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBagTab('equip');
+                      setBagOpen(true);
+                    }}
+                    className="rm-cmd-btn flex-1 whitespace-nowrap border-cyan-300/50 px-3 py-1.5 text-xs font-black text-cyan-200"
+                  >
+                    🛡️ 방어구 · 장비 교체 (⚡0)
+                  </button>
+                  {(() => {
+                    const cloak = dungeon.inventory.find((it) => it.itemId === 'convection_cloak');
+                    if (!cloak) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleUseItem(cloak.uid, 'convection_cloak')}
+                        className="rm-cmd-btn whitespace-nowrap border-sky-300/60 px-3 py-1.5 text-xs font-black text-sky-200"
+                      >
+                        대류 단열 망토 사용 (⚡1)
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
+            ) : activeCommandMenu === 'item' ? (
+              <div className="flex flex-1 flex-col justify-between gap-2">
+                {quickSlots.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {quickSlots.map((slot) => {
+                      const def = DUNGEON_ITEMS[slot.itemId];
+                      const disabled =
+                        (['thermal_bomb', 'cryo_grenade', 'magnet_emp', 'typhoon_scroll'].includes(slot.itemId) &&
+                          !inActiveCombat) ||
+                        dungeon.energy < def.energyCost;
+                      return (
+                        <button
+                          key={slot.itemId}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => handleUseItem(slot.firstUid, slot.itemId)}
+                          className="rm-cmd-btn flex items-center justify-between gap-2 px-2.5 py-1.5 text-left disabled:opacity-40"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <img
+                              src={def.image}
+                              alt={def.name}
+                              className="pixel-art h-7 w-7 shrink-0 border border-white/25 bg-slate-950 p-0.5 object-contain"
+                            />
+                            <span className="break-keep text-xs font-black leading-tight text-white">
+                              {def.name}
+                            </span>
+                          </div>
+                          <span className="shrink-0 whitespace-nowrap font-mono text-[10px] font-black text-cyan-300">
+                            ×{slot.count} ⚡{def.energyCost}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="break-keep text-xs font-bold text-slate-300">
+                    가방에 소비 아이템이 없습니다. 아래 전체 가방에서 무기·방어구를 확인해 보세요!
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBagTab('equip');
+                      setBagOpen(true);
+                    }}
+                    className="rm-cmd-btn flex-1 whitespace-nowrap border-amber-300/60 bg-amber-950/35 px-3 py-1.5 text-xs font-black text-amber-200"
+                  >
+                    🎒 장비 교체 · 전체 가방 ({dungeon.inventory.length})
+                  </button>
+                  {currentRoom.kind === 'camp' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShopNotice(null);
+                        setShopOpen(true);
+                      }}
+                      className="rm-cmd-btn whitespace-nowrap border-cyan-300/60 px-3 py-1.5 text-xs font-black text-cyan-200"
+                    >
+                      🛍️ 상점 열기
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : activeCommandMenu === 'flee' ? (
+              <div className="flex flex-1 flex-col justify-between gap-2">
+                {inActiveCombat ? (
+                  <button
+                    type="button"
+                    onClick={handleFlee}
+                    className="rm-cmd-btn flex items-center justify-between gap-3 border-slate-300/60 bg-slate-900/80 px-3.5 py-2.5 text-left"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src="images/dungeon/px_rpg_flag.png"
+                        alt="도망"
+                        className="pixel-art h-9 w-9 shrink-0 border border-white/30 bg-slate-950 p-1 object-contain"
+                      />
+                      <div>
+                        <p className="font-pixel text-xs font-black text-white">전투에서 도망치기</p>
+                        <p className="mt-0.5 break-keep text-[11px] font-bold text-slate-300">
+                          성공 확률 78% · 성공 시 현재 방을 통과합니다.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-300">
+                      ⚡1
+                    </span>
                   </button>
                 ) : (
                   <button
                     type="button"
-                    data-active={inspectedAction === 'flee'}
-                    onMouseEnter={() => setInspectedAction('flee')}
-                    onMouseLeave={() => setInspectedAction(null)}
-                    onClick={handleFlee}
-                    className="rm-cmd-btn group flex items-center gap-2 px-2.5 py-2 text-left"
+                    onClick={handleMoveForward}
+                    className="rm-cmd-btn flex items-center justify-between gap-3 border-cyan-300/60 bg-indigo-950/60 px-3.5 py-2.5 text-left"
                   >
-                    <span className="rm-cursor text-xs opacity-0 group-hover:opacity-100">▶</span>
-                    <img
-                      src="images/dungeon/px_rpg_flag.png"
-                      alt="도망"
-                      className="pixel-art h-8 w-8 shrink-0 border border-white/30 bg-slate-950 p-0.5 object-contain"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-pixel text-xs font-black text-slate-200">도망</span>
-                        <span className="font-mono text-[10px] font-black text-cyan-300">⚡1</span>
-                      </div>
-                      <p className="truncate font-mono text-[10px] text-slate-400">성공 78%</p>
+                    <div>
+                      <p className="font-pixel text-sm font-black text-white">
+                        {dungeon.roomIndex === dungeon.rooms.length - 1
+                          ? `지하 ${dungeon.floor + 1}층으로 하강`
+                          : '다음 방으로 전진'}
+                      </p>
+                      <p className="mt-0.5 break-keep text-[11px] font-bold text-cyan-200">
+                        {dungeon.roomIndex + 1 <= 2 ? '3갈래 문 선택' : '더 깊은 던전 구역으로 이동'}
+                      </p>
                     </div>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">
+                      ⚡1
+                    </span>
                   </button>
                 )}
+              </div>
+            ) : activeCommandMenu === 'rest' ? (
+              <div className="flex flex-1 flex-col justify-between gap-2">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {currentRoom.kind === 'camp' ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={currentRoom.campUsed}
+                        onClick={handleCampRest}
+                        className="rm-cmd-btn flex items-center justify-between gap-2 border-emerald-300/60 bg-emerald-950/45 px-3 py-2 text-left disabled:opacity-40"
+                      >
+                        <div>
+                          <p className="font-pixel text-xs font-black text-emerald-200">
+                            {currentRoom.campUsed ? '캠프 휴식 완료' : '캠프파이어 휴식'}
+                          </p>
+                          <p className="break-keep text-[10px] font-bold text-slate-200">
+                            HP +28 회복 · 디버프 정화
+                          </p>
+                        </div>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">
+                          ⚡1
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShopNotice(null);
+                          setShopOpen(true);
+                        }}
+                        className="rm-cmd-btn flex items-center justify-between gap-2 border-amber-300/60 px-3 py-2 text-left"
+                      >
+                        <div>
+                          <p className="font-pixel text-xs font-black text-amber-200">던전 캠프 상점</p>
+                          <p className="break-keep text-[10px] font-bold text-slate-300">
+                            무기 · 방어구 · 포션 구입
+                          </p>
+                        </div>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-amber-300">
+                          {dungeon.gold}G
+                        </span>
+                      </button>
+                    </>
+                  ) : inActiveCombat ? (
+                    <button
+                      type="button"
+                      onClick={handleCombatRest}
+                      className="rm-cmd-btn col-span-full flex items-center justify-between gap-2 border-emerald-300/60 bg-emerald-950/45 px-3 py-2 text-left"
+                    >
+                      <div>
+                        <p className="font-pixel text-xs font-black text-emerald-200">숨 고르기 휴식</p>
+                        <p className="break-keep text-[11px] font-bold text-slate-200">
+                          HP +10 · ⚡+1 · 디버프 1턴 감소 (방어막 없음 · 적 기절 시 유리)
+                        </p>
+                      </div>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-emerald-300">
+                        ⚡0
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={currentRoom.fieldRestUsed}
+                      onClick={handleFieldRest}
+                      className="rm-cmd-btn col-span-full flex items-center justify-between gap-2 border-emerald-300/60 bg-emerald-950/45 px-3 py-2 text-left disabled:opacity-40"
+                    >
+                      <div>
+                        <p className="font-pixel text-xs font-black text-emerald-200">
+                          {currentRoom.fieldRestUsed ? '이 방에서 이미 휴식함' : '간이 정비 휴식'}
+                        </p>
+                        <p className="break-keep text-[11px] font-bold text-slate-200">
+                          통로에서 잠시 쉬어 HP +12 회복 (방당 1회)
+                        </p>
+                      </div>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">
+                        ⚡1
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openQuizModal}
+                  className="rm-cmd-btn flex items-center justify-between gap-2 border-amber-300/60 bg-amber-950/35 px-3 py-1.5 text-left"
+                >
+                  <span className="font-pixel text-xs font-black text-amber-200">
+                    📖 문제 풀고 에너지 · 골드 충전하기
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-[10px] font-black text-cyan-300">
+                    ⚡+2~+5
+                  </span>
+                </button>
+              </div>
+            ) : inActiveCombat ? (
+              <div className="flex flex-1 flex-col justify-between gap-1.5 text-xs">
+                <p className="break-keep font-bold leading-snug text-cyan-200">
+                  ◀ 왼쪽 6가지 명령(일반공격 · 스킬 · 방어 · 아이템 · 도망 · 휴식) 중 하나를 클릭해 세부 행동을 실행하세요!
+                </p>
+                <div className="space-y-1 border-t border-white/15 pt-1.5 text-[11px]">
+                  <p className="break-keep font-bold text-amber-200">{dungeon.logs[0]}</p>
+                  {dungeon.logs[1] && (
+                    <p className="break-keep text-slate-300">{dungeon.logs[1]}</p>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="flex flex-wrap items-stretch gap-2">
@@ -3323,20 +3798,20 @@ export function DungeonCrawlerGame({
                   <button
                     type="button"
                     onClick={handleOpenChest}
-                    className="rm-cmd-btn flex flex-1 items-center justify-between gap-2 border-amber-300/60 bg-amber-950/45 px-3 py-2.5 text-left"
+                    className="rm-cmd-btn flex flex-1 items-center justify-between gap-2 border-amber-300/60 bg-amber-950/45 px-3 py-2 text-left"
                   >
                     <div className="flex items-center gap-2">
                       <img
                         src="images/dungeon/px_crate_gold.png"
                         alt=""
-                        className="pixel-art h-9 w-9 object-contain"
+                        className="pixel-art h-8 w-8 shrink-0 object-contain"
                       />
                       <div>
                         <p className="font-pixel text-xs font-black text-amber-200">보물상자 열기</p>
-                        <p className="text-[10px] text-slate-300">골드 + 과학 유물</p>
+                        <p className="text-[10px] text-slate-300">골드 + 과학 유물·장비</p>
                       </div>
                     </div>
-                    <span className="font-mono text-xs font-black text-cyan-200">⚡1</span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">⚡1</span>
                   </button>
                 )}
 
@@ -3346,18 +3821,18 @@ export function DungeonCrawlerGame({
                       type="button"
                       disabled={currentRoom.campUsed}
                       onClick={handleCampRest}
-                      className="rm-cmd-btn flex flex-1 items-center justify-between gap-2 px-3 py-2.5 text-left disabled:opacity-40"
+                      className="rm-cmd-btn flex flex-1 items-center justify-between gap-2 px-3 py-2 text-left disabled:opacity-40"
                     >
                       <div className="flex items-center gap-2">
-                        <Heart className="h-5 w-5 text-emerald-400" />
+                        <Heart className="h-5 w-5 shrink-0 text-emerald-400" />
                         <div>
-                          <p className="font-pixel text-xs font-black text-emerald-200">
+                          <p className="font-pixel whitespace-nowrap text-xs font-black text-emerald-200">
                             {currentRoom.campUsed ? '휴식 완료' : '캠프 휴식'}
                           </p>
-                          <p className="text-[10px] text-slate-300">HP +28 · 정화</p>
+                          <p className="whitespace-nowrap text-[10px] text-slate-300">HP +28 · 정화</p>
                         </div>
                       </div>
-                      <span className="font-mono text-xs font-black text-cyan-200">⚡1</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">⚡1</span>
                     </button>
                     <button
                       type="button"
@@ -3365,9 +3840,9 @@ export function DungeonCrawlerGame({
                         setShopNotice(null);
                         setShopOpen(true);
                       }}
-                      className="rm-cmd-btn flex flex-1 items-center justify-center gap-2 border-amber-300/50 px-3 py-2.5 font-pixel text-xs font-black text-amber-200"
+                      className="rm-cmd-btn flex flex-1 items-center justify-center gap-2 whitespace-nowrap border-amber-300/50 px-3 py-2 font-pixel text-xs font-black text-amber-200"
                     >
-                      <ShoppingBag className="h-4 w-4 text-amber-300" />
+                      <ShoppingBag className="h-4 w-4 shrink-0 text-amber-300" />
                       던전 상점 열기
                     </button>
                   </>
@@ -3384,15 +3859,15 @@ export function DungeonCrawlerGame({
                         onClick={() => handleEventChoice(idx)}
                         className="rm-cmd-btn flex flex-1 flex-col justify-between px-3 py-2 text-left"
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-pixel text-xs font-black text-fuchsia-200">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-pixel break-keep text-xs font-black text-fuchsia-200">
                             ▶ {ch.label}
                           </span>
-                          <span className="bg-black/50 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                          <span className="shrink-0 whitespace-nowrap bg-black/50 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
                             {ch.riskTag}
                           </span>
                         </div>
-                        <p className="mt-1 text-[10px] text-slate-300">{ch.hint}</p>
+                        <p className="mt-1 break-keep text-[10px] text-slate-300">{ch.hint}</p>
                       </button>
                     ));
                   })()
@@ -3400,199 +3875,117 @@ export function DungeonCrawlerGame({
                   <button
                     type="button"
                     onClick={handleMoveForward}
-                    className="rm-cmd-btn flex flex-[1.5] items-center justify-between gap-2 border-cyan-300/60 bg-indigo-950/60 px-3.5 py-2.5 text-left"
+                    className="rm-cmd-btn flex flex-[1.5] items-center justify-between gap-2 border-cyan-300/60 bg-indigo-950/60 px-3.5 py-2 text-left"
                   >
                     <div className="flex items-center gap-2">
                       {dungeon.roomIndex === dungeon.rooms.length - 1 ? (
-                        <ArrowDownCircle className="h-6 w-6 text-amber-300" />
+                        <ArrowDownCircle className="h-5 w-5 shrink-0 text-amber-300" />
                       ) : (
-                        <ArrowRight className="h-6 w-6 text-amber-300" />
+                        <ArrowRight className="h-5 w-5 shrink-0 text-amber-300" />
                       )}
                       <div>
-                        <p className="font-pixel text-sm font-black text-white">
+                        <p className="font-pixel whitespace-nowrap text-sm font-black text-white">
                           {dungeon.roomIndex === dungeon.rooms.length - 1
                             ? `지하 ${dungeon.floor + 1}층 하강!`
                             : '▶ 다음 방 전진'}
                         </p>
-                        <p className="text-[10px] text-cyan-200">
+                        <p className="whitespace-nowrap text-[10px] text-cyan-200">
                           {dungeon.roomIndex + 1 <= 2 ? '3갈래 문 선택' : '더 깊은 던전 탐험'}
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono text-xs font-black text-cyan-200">⚡1</span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-black text-cyan-200">⚡1</span>
                   </button>
                 )}
               </div>
             )}
-
-            {dungeon.energy === 0 && (
-              <button
-                type="button"
-                onClick={openQuizModal}
-                className="animate-pulse border border-amber-300 bg-amber-400/20 py-1.5 text-center text-[11px] font-black text-amber-200 hover:bg-amber-400/30"
-              >
-                ⚡ 에너지 부족! [문제 풀기]로 즉시 ⚡+2~+5 충전하기
-              </button>
-            )}
           </div>
 
-          {/* CENTER (4 cols): RPG Maker Actor Status Window */}
-          <div className="rm-window flex items-center gap-3 p-2.5 md:col-span-4">
-            <button
-              type="button"
-              onClick={() => {
-                setBagTab('equip');
-                setBagOpen(true);
-              }}
-              title="장비 · 가방 열기"
-              className="relative shrink-0"
-            >
-              <HeroEquipmentAvatar
-                heroImage={activeHeroImage}
-                alt={effectiveClassTitle}
-                weaponId={dungeon.equippedWeapon}
-                armorId={dungeon.equippedArmor}
-                size="md"
-                showEquipPips
-              />
-              <span className="font-pixel absolute right-0 bottom-0 z-40 bg-amber-400 px-1 text-[9px] font-black text-slate-950">
-                Lv{dungeon.level}
-              </span>
-            </button>
-
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="font-pixel truncate text-xs font-black text-amber-200">
-                  {effectiveClassTitle}
+          {/* RIGHT (3 cols): Clean RPG Maker Actor Status Window */}
+          <div className="rm-window flex flex-col justify-between gap-1.5 p-2.5 md:col-span-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setBagTab('equip');
+                  setBagOpen(true);
+                }}
+                title="장비 · 가방 열기"
+                className="relative shrink-0"
+              >
+                <HeroEquipmentAvatar
+                  heroImage={activeHeroImage}
+                  alt={effectiveClassTitle}
+                  weaponId={dungeon.equippedWeapon}
+                  armorId={dungeon.equippedArmor}
+                  size="sm"
+                />
+                <span className="font-pixel absolute right-0 bottom-0 z-40 bg-amber-400 px-1 text-[9px] font-black text-slate-950">
+                  Lv{dungeon.level}
                 </span>
-                <span className="font-mono text-[10px] font-black text-slate-300">
-                  ATK {dungeon.atk} · DEF {dungeon.def}
-                </span>
-              </div>
-              {(dungeon.equippedWeapon || dungeon.equippedArmor) && (
-                <div className="flex items-center gap-1.5 truncate text-[9px] font-bold">
-                  {dungeon.equippedWeapon && (
-                    <span className="truncate rounded bg-amber-500/20 px-1.5 py-0 text-amber-200">
-                      ⚔️ {DUNGEON_ITEMS[dungeon.equippedWeapon].name}
-                    </span>
-                  )}
-                  {dungeon.equippedArmor && (
-                    <span className="truncate rounded bg-sky-500/20 px-1.5 py-0 text-sky-200">
-                      🛡️ {DUNGEON_ITEMS[dungeon.equippedArmor].name}
-                    </span>
-                  )}
-                </div>
-              )}
+              </button>
 
-              {/* HP Gauge */}
-              <div className="flex items-center gap-2">
-                <span className="w-6 font-mono text-[10px] font-black text-rose-300">HP</span>
-                <div className="rm-gauge-track h-3 flex-1">
-                  <div
-                    className={`rm-gauge-fill transition-all duration-300 ${
-                      hpPct <= 30 ? 'bg-red-500' : 'bg-emerald-400'
-                    }`}
-                    style={{ width: `${hpPct}%` }}
-                  />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-pixel break-keep text-xs font-black text-amber-200">
+                    {effectiveClassTitle}
+                  </span>
+                  <span className="whitespace-nowrap font-mono text-[10px] font-black text-slate-300">
+                    ATK {dungeon.atk} · DEF {dungeon.def}
+                  </span>
                 </div>
-                <span className="w-16 text-right font-mono text-[10px] font-black text-white">
-                  {dungeon.hp}/{dungeon.maxHp}
-                </span>
-              </div>
 
-              {/* EN (Energy) Gauge */}
-              <div className="flex items-center gap-2">
-                <span className="w-6 font-mono text-[10px] font-black text-cyan-300">EN</span>
-                <div className="rm-gauge-track h-2.5 flex-1">
-                  <div
-                    className="rm-gauge-fill bg-cyan-400 transition-all duration-300"
-                    style={{ width: `${Math.min(100, Math.round((dungeon.energy / 8) * 100))}%` }}
-                  />
+                {/* HP Gauge */}
+                <div className="flex items-center gap-1.5">
+                  <span className="w-5 font-mono text-[10px] font-black text-rose-300">HP</span>
+                  <div className="rm-gauge-track h-2.5 flex-1">
+                    <div
+                      className={`rm-gauge-fill transition-all duration-300 ${
+                        hpPct <= 30 ? 'bg-red-500' : 'bg-emerald-400'
+                      }`}
+                      style={{ width: `${hpPct}%` }}
+                    />
+                  </div>
+                  <span className="whitespace-nowrap font-mono text-[10px] font-black text-white">
+                    {dungeon.hp}/{dungeon.maxHp}
+                  </span>
                 </div>
-                <div className="flex w-16 items-center justify-end gap-1">
-                  <span className="font-mono text-[10px] font-black text-cyan-200">
+
+                {/* EN & EX */}
+                <div className="flex items-center gap-1.5">
+                  <span className="w-5 font-mono text-[10px] font-black text-cyan-300">EN</span>
+                  <div className="rm-gauge-track h-2 flex-1">
+                    <div
+                      className="rm-gauge-fill bg-cyan-400 transition-all duration-300"
+                      style={{ width: `${Math.min(100, Math.round((dungeon.energy / 8) * 100))}%` }}
+                    />
+                  </div>
+                  <span className="whitespace-nowrap font-mono text-[10px] font-black text-cyan-200">
                     ⚡{dungeon.energy}
                   </span>
-                  {dungeon.energy <= 1 && (
-                    <button
-                      type="button"
-                      onClick={openQuizModal}
-                      className="bg-amber-400 px-1 text-[9px] font-black text-slate-950"
-                    >
-                      +
-                    </button>
-                  )}
                 </div>
               </div>
-
-              {/* EXP Gauge */}
-              <div className="flex items-center gap-2">
-                <span className="w-6 font-mono text-[10px] font-black text-amber-300">EX</span>
-                <div className="rm-gauge-track h-2 flex-1">
-                  <div
-                    className="rm-gauge-fill bg-amber-400 transition-all duration-300"
-                    style={{ width: `${expPct}%` }}
-                  />
-                </div>
-                <span className="w-16 text-right font-mono text-[10px] font-bold text-amber-200">
-                  {expPct}%
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT (3 cols): Quick Item Bar & RPG Maker Battle Log */}
-          <div className="rm-window-dark flex flex-col justify-between gap-2 p-2.5 text-xs md:col-span-3">
-            <div className="flex items-center gap-1.5">
-              {quickSlots.map((slot) => {
-                const def = DUNGEON_ITEMS[slot.itemId];
-                const disabled =
-                  (['thermal_bomb', 'cryo_grenade', 'magnet_emp', 'typhoon_scroll'].includes(slot.itemId) &&
-                    !inActiveCombat) ||
-                  dungeon.energy < def.energyCost;
-                return (
-                  <button
-                    key={slot.itemId}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => handleUseItem(slot.firstUid, slot.itemId)}
-                    title={`${def.name}: ${def.description} (⚡${def.energyCost})`}
-                    className="rm-cmd-btn flex h-11 flex-1 items-center gap-1.5 px-1.5 text-left disabled:opacity-40"
-                  >
-                    <img
-                      src={def.image}
-                      alt={def.name}
-                      className="pixel-art h-7 w-7 shrink-0 border border-white/25 bg-slate-950 p-0.5 object-contain"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[10px] font-black text-white">{def.name}</p>
-                      <p className="font-mono text-[9px] font-bold text-cyan-300">
-                        ×{slot.count} ⚡{def.energyCost}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => setBagOpen(true)}
-                className="rm-cmd-btn flex h-11 shrink-0 flex-col items-center justify-center border-cyan-300/60 px-2 text-[10px] font-black text-cyan-200"
-              >
-                <Backpack className="h-4 w-4" />
-                <span>{dungeon.inventory.length}</span>
-              </button>
             </div>
 
-            <div className="space-y-0.5 border-t border-white/15 pt-1">
-              <p className="truncate font-bold text-amber-200">{dungeon.logs[0]}</p>
-              {dungeon.logs[1] && (
-                <p className="truncate text-[10px] text-slate-300">{dungeon.logs[1]}</p>
-              )}
-              <div className="flex items-center justify-between pt-0.5 font-mono text-[10px] font-black text-slate-300">
-                <span className="text-rose-300">처치 {dungeon.monstersDefeated}</span>
-                <span className="text-amber-300">상자 {dungeon.chestsOpened}</span>
-                <span className="text-cyan-300">{dungeonScore.toLocaleString()} RP</span>
+            {(dungeon.equippedWeapon || dungeon.equippedArmor) && (
+              <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                {dungeon.equippedWeapon && (
+                  <span className="whitespace-nowrap rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-200">
+                    ⚔️ {DUNGEON_ITEMS[dungeon.equippedWeapon].name}
+                  </span>
+                )}
+                {dungeon.equippedArmor && (
+                  <span className="whitespace-nowrap rounded bg-sky-500/20 px-1.5 py-0.5 text-sky-200">
+                    🛡️ {DUNGEON_ITEMS[dungeon.equippedArmor].name}
+                  </span>
+                )}
               </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-1 whitespace-nowrap font-mono text-[10px] font-black text-slate-300">
+              <span className="text-rose-300">처치 {dungeon.monstersDefeated}</span>
+              <span className="text-amber-300">상자 {dungeon.chestsOpened}</span>
+              <span className="text-cyan-300">{dungeonScore.toLocaleString()} RP</span>
             </div>
           </div>
         </section>

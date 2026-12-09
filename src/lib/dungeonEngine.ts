@@ -1234,6 +1234,7 @@ export interface DungeonRoom {
   monsters?: DungeonMonster[];
   chestOpened?: boolean;
   campUsed?: boolean;
+  fieldRestUsed?: boolean;
   eventId?: string;
   eventResolved?: boolean;
 }

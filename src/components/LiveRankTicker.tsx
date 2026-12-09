@@ -149,7 +149,7 @@ export function LiveRankTicker({
       type="button"
       onClick={onOpenLeaderboard}
       title="실시간 리더보드 열기"
-      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-400/15 px-2.5 py-1.5 text-xs font-black text-amber-200 transition hover:bg-amber-400/25"
+      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-300/50 bg-amber-400/15 px-2.5 py-1.5 text-xs font-black text-amber-200 transition hover:bg-amber-400/25"
     >
       {liveCount > 0 && (
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
